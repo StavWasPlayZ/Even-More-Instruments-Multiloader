@@ -1,0 +1,89 @@
+plugins {
+    id 'multiloader-common'
+}
+
+configurations {
+    commonJava{
+        canBeResolved = true
+    }
+    // Not compiled here: each loader feeds it to the source set that suits it - Forge folds it
+    // into main, Fabric into its split client source set.
+    commonClientJava{
+        canBeResolved = true
+    }
+    commonResources{
+        canBeResolved = true
+    }
+}
+
+dependencies {
+    compileOnly(project(':common')) {
+        capabilities {
+            requireCapability "$group:$mod_id"
+        }
+    }
+    commonJava project(path: ':common', configuration: 'commonJava')
+    commonClientJava project(path: ':common', configuration: 'commonClientJava')
+    commonResources project(path: ':common', configuration: 'commonResources')
+}
+
+tasks.named('compileJava', JavaCompile) {
+    dependsOn(configurations.commonJava)
+    source(configurations.commonJava)
+}
+
+processResources {
+    dependsOn(configurations.commonResources)
+    from(configurations.commonResources)
+}
+
+tasks.named('javadoc', Javadoc).configure {
+    dependsOn(configurations.commonJava)
+    source(configurations.commonJava)
+    dependsOn(configurations.commonClientJava)
+    source(configurations.commonClientJava)
+}
+
+tasks.named('sourcesJar', Jar) {
+    dependsOn(configurations.commonJava)
+    from(configurations.commonJava)
+    dependsOn(configurations.commonClientJava)
+    from(configurations.commonClientJava)
+    dependsOn(configurations.commonResources)
+    from(configurations.commonResources)
+}
+
+// Server-only jar: the shipped jar minus assets/**, which a dedicated server never reads
+// (the sounds alone are ~7 MB). Classes stay - client ones are simply never loaded there.
+// A Zip, not a Jar, so every entry - the manifest included - is copied byte for byte.
+def serverJar = tasks.register('serverJar', Zip) {
+    group = 'build'
+    description = 'Builds the shipped jar without assets/**, for dedicated servers.'
+    archiveBaseName = base.archivesName
+    archiveClassifier = 'server'
+    archiveExtension = 'jar'
+    destinationDirectory = layout.buildDirectory.dir('libs')
+    exclude 'assets/**'
+}
+
+// The shipped jar is the remapped one: Loom's remapJar on Fabric, ModDevGradle's reobfJar on
+// Forge. Looked up after evaluation, since those plugins are applied after this one.
+afterEvaluate {
+    def shippedJarName = ['remapJar', 'reobfJar'].find { tasks.names.contains(it) } ?: 'jar'
+    def shippedJarFile = tasks.named(shippedJarName, AbstractArchiveTask)
+            .flatMap { it.archiveFile }
+
+    serverJar.configure {
+        // Manifest first, as in any jar - JarInputStream only finds it there
+        from(zipTree(shippedJarFile)) {
+            include 'META-INF/MANIFEST.MF'
+        }
+        from(zipTree(shippedJarFile)) {
+            exclude 'META-INF/MANIFEST.MF'
+        }
+    }
+}
+
+tasks.named('assemble') {
+    dependsOn serverJar
+}

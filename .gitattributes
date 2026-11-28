@@ -1,0 +1,26 @@
+* text eol=lf
+*.bat text eol=crlf
+*.patch text eol=lf
+*.java text eol=lf
+*.gradle text eol=crlf
+*.png binary
+*.gif binary
+*.jpg binary
+*.jpeg binary
+*.ico binary
+# Audio assets are the bulk of this mod. Without these, the catch-all
+# "* text eol=lf" above would line-ending-normalise them and corrupt the files.
+*.ogg binary
+*.wav binary
+*.mp3 binary
+*.mid binary
+*.ttf binary
+*.nbt binary
+*.exe binary
+*.dll binary
+*.jar binary
+*.lzma binary
+*.zip binary
+*.pyd binary
+*.cfg text eol=lf
+*.jks binary
