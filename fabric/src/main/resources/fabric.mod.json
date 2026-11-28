@@ -1,0 +1,44 @@
+{
+	"schemaVersion": 1,
+	"id": "evenmoreinstruments",
+	"version": "${version}",
+	"name": "Even More Instruments!",
+	"description": "A mod that expands on the capabilities of the Genshin Instruments mod with new instruments, tools and other cool stuff",
+	"authors": [
+		"StavWasPlayZ"
+	],
+	"contact": {
+		"homepage": "https://www.curseforge.com/minecraft/mc-mods/even-more-instruments",
+		"sources": "https://github.com/StavWasPlayZ/Even-More-Instruments-Fabric",
+		"issues": "https://github.com/StavWasPlayZ/Even-More-Instruments-Fabric/issues"
+	},
+	"contributors": [
+		"GenMode"
+	],
+
+	"license": "All rights reserved",
+	"icon": "icon.png",
+	"environment": "*",
+	"entrypoints": {
+		"main": [
+			"com.cstav.evenmoreinstruments.EMIMain"
+		],
+		"client": [
+			"com.cstav.evenmoreinstruments.client.ClientInitiator"
+		]
+	},
+	"mixins": [
+		"mixins.evenmoreinstruments.required.json",
+		"mixins.evenmoreinstruments.optional.json"
+	],
+	"depends": {
+		"genshinstrument": ">=4.0",
+
+		"fabricloader": ">=0.14.21",
+		"minecraft": ["1.20", "1.20.1"],
+		"java": ">=17",
+
+		"fabric-api": "*",
+		"forgeconfigapiport": "*"
+	}
+}
