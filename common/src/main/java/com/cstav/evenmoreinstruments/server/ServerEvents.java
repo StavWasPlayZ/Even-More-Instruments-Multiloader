@@ -8,15 +8,19 @@ import net.minecraft.server.level.ServerPlayer;
 public class ServerEvents {
 
     public static void register() {
-        InstrumentOpenStateChangedEvent.EVENT.register(ServerEvents::onInstrumentClosedStateClosed);
+        InstrumentOpenStateChangedEvent.EVENT.register(ServerEvents::onInstrumentOpenStateChanged);
     }
 
-    public static void onInstrumentClosedStateClosed(final InstrumentOpenStateChangedEventArgs args) {
-        if (args.player.level().isClientSide)
+    /**
+     * Stops recording to a looper once the instrument closes
+     */
+    @SuppressWarnings("resource")
+    public static void onInstrumentOpenStateChanged(final InstrumentOpenStateChangedEventArgs args) {
+        if (args.player().level().isClientSide)
             return;
 
-        if (!args.isOpen) {
-            LooperRecordStateUtil.handle((ServerPlayer) args.player, args.hand, false);
+        if (!args.isOpen()) {
+            LooperRecordStateUtil.handle((ServerPlayer) args.player(), args.hand(), false);
         }
     }
 

@@ -51,12 +51,14 @@ public class CommonUtil {
             if (newKey == null)
                 return; // idk why this is even a case..
 
-            if (compound.contains(key, Tag.TAG_COMPOUND))
+            if (compound.contains(key, Tag.TAG_COMPOUND)) {
                 result.put(newKey, deepConvertCompound(compound.getCompound(key), oldToNewMapper));
-            else if (compound.contains(key, Tag.TAG_LIST))
+            } else if (compound.contains(key, Tag.TAG_LIST)) {
                 result.put(newKey, deepConvertList((ListTag) compound.get(key), oldToNewMapper));
-            else
+            } else {
+                //noinspection DataFlowIssue
                 result.put(newKey, compound.get(key).copy());
+            }
         });
 
         return result;
@@ -81,6 +83,9 @@ public class CommonUtil {
 
     public static void moveTags(final CompoundTag source, final CompoundTag dest, final String key) {
         final Tag value = source.get(key);
+        if (value == null)
+            return;
+
         dest.put(key, value);
         source.remove(key);
     }

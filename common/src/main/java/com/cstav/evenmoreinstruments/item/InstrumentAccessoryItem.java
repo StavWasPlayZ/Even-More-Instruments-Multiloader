@@ -7,6 +7,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
+import org.jetbrains.annotations.NotNull;
 
 /**
  * An item acting for an {@link AccessoryInstrumentItem}
@@ -19,7 +20,7 @@ public class InstrumentAccessoryItem extends Item {
     }
 
     @Override
-    public boolean mineBlock(ItemStack pStack, Level pLevel, BlockState pState, BlockPos pPos, LivingEntity pMiningEntity) {
+    public boolean mineBlock(ItemStack pStack, @NotNull Level pLevel, BlockState pState, @NotNull BlockPos pPos, @NotNull LivingEntity pMiningEntity) {
         pStack.hurtAndBreak(
             pState.getDestroySpeed(pLevel, pPos) == 0 ? 3 : 10,
             pMiningEntity,

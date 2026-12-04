@@ -6,12 +6,12 @@ import com.cstav.evenmoreinstruments.block.blockentity.LooperBlockEntity;
 import com.cstav.evenmoreinstruments.block.partial.IDoubleBlock;
 import com.cstav.evenmoreinstruments.networking.EMIPacketHandler;
 import com.cstav.evenmoreinstruments.networking.packet.SyncModTagPacket;
+import com.cstav.evenmoreinstruments.util.ClientBridge;
 import com.cstav.evenmoreinstruments.util.CommonUtil;
 import com.cstav.evenmoreinstruments.util.LooperUtil;
 import com.cstav.genshinstrument.block.partial.AbstractInstrumentBlock;
 import com.cstav.genshinstrument.block.partial.InstrumentBlockEntity;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtUtils;
@@ -28,10 +28,12 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 
+@SuppressWarnings("resource")
 public class LooperAdapterItem extends Item {
     private static final String BLOCK_INSTRUMENT_POS_TAG = "instrument_block",
         LOOPER_POS_TAG = "looper";
@@ -42,15 +44,19 @@ public class LooperAdapterItem extends Item {
 
 
     @Override
-    public InteractionResult useOn(UseOnContext pContext) {
+    public @NotNull InteractionResult useOn(UseOnContext pContext) {
         if (pContext.getLevel().isClientSide)
             return InteractionResult.CONSUME_PARTIAL;
+
+        // Null when used by a non-player, e.g. a dispenser
+        final Player player = pContext.getPlayer();
+        if (player == null)
+            return InteractionResult.PASS;
 
         final BlockPos pos = pContext.getClickedPos();
         final Block block = pContext.getLevel().getBlockState(pContext.getClickedPos()).getBlock();
 
         final CompoundTag adapterTag = CommonUtil.getOrCreateElementTag(EMIMain.modTag(pContext.getItemInHand()), "looperAdapter");
-        final Player player = pContext.getPlayer();
 
         boolean pairSucceed;
         if (block instanceof AbstractInstrumentBlock)
@@ -190,8 +196,9 @@ public class LooperAdapterItem extends Item {
 
 
     @Override
-    public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltipComponents, TooltipFlag isAdvanced) {
-        if (!Screen.hasShiftDown()) {
+    public void appendHoverText(@NotNull ItemStack stack, @Nullable Level level, @NotNull List<Component> tooltipComponents, @NotNull TooltipFlag isAdvanced) {
+        // Tooltips are only built on the client
+        if (!ClientBridge.get().hasShiftDown()) {
             tooltipComponents.add(
                 Component.translatable("item.shift.hint.show")
                     .withStyle(ChatFormatting.YELLOW)

@@ -11,7 +11,7 @@ public enum PipaSoundType implements CyclableSoundType<PipaSoundType> {
     TREMOLO(() -> ModSounds.PIPA_TERMOLO);
 
     private final Supplier<NoteSound[]> soundArr;
-    private PipaSoundType(final Supplier<NoteSound[]> soundType) {
+    PipaSoundType(final Supplier<NoteSound[]> soundType) {
         this.soundArr = soundType;
     }
 

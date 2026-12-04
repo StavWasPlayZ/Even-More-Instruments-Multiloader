@@ -70,6 +70,7 @@ public class LooperUtil {
     }
 
 
+    @SuppressWarnings({"resource", "OptionalGetWithoutIsPresent"})
     public static CompoundTag getLooperTagFromEvent(final InstrumentPlayedEventArgs<?> args) {
         if (!args.isByPlayer())
             return new CompoundTag();
@@ -83,6 +84,7 @@ public class LooperUtil {
     }
 
     @Nullable
+    @SuppressWarnings("OptionalGetWithoutIsPresent")
     public static LooperBlockEntity getFromEvent(final InstrumentPlayedEventArgs<?> args) {
         if (!args.isByPlayer())
             return null;
@@ -166,17 +168,14 @@ public class LooperUtil {
      * @return Whether {@code looperTag} contains any position, and if it's equal to {@code pos}
      */
     public static boolean isSameBlock(final CompoundTag looperTag, final BlockPos pos) {
-        try {
-            return getLooperPos(looperTag).equals(pos);
-        } catch (NullPointerException e) {
-            return false;
-        }
+        return looperTag.contains(POS_TAG, Tag.TAG_COMPOUND) && getLooperPos(looperTag).equals(pos);
     }
 
-    @Nullable
+    /**
+     * @return The looper position in {@code looperTag}; the origin if it holds none
+     */
     public static BlockPos getLooperPos(final CompoundTag looperTag) {
-        final CompoundTag looperPosTag = looperTag.getCompound(POS_TAG);
-        return (looperPosTag == null) ? null : NbtUtils.readBlockPos(looperPosTag);
+        return NbtUtils.readBlockPos(looperTag.getCompound(POS_TAG));
     }
 
     public static void setRecording(final Player player, final BlockPos looperPos) {
@@ -218,7 +217,7 @@ public class LooperUtil {
      * To be burned into a record.
      */
     public static Optional<CompoundTag> migrateLegacyLooper(final LooperBlockEntity lbe) {
-        final CompoundTag lbed = lbe.getPersistentData();
+        final CompoundTag lbed = lbe.getLooperData();
 
         if (!lbed.contains("channel", Tag.TAG_COMPOUND))
             return Optional.empty();
@@ -236,6 +235,7 @@ public class LooperUtil {
             .forEach(lbed::remove);
 
         // Add everything back except for the channel; which belongs to a record
+        //noinspection DataFlowIssue
         looperData.getAllKeys().stream()
             .filter((key) -> !key.equals(EMIRecordItem.CHANNEL_TAG))
             .forEach((key) -> lbed.put(key, looperData.get(key)));

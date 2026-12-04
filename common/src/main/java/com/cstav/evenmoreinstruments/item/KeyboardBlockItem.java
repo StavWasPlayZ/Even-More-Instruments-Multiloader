@@ -8,6 +8,7 @@ import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
+import org.jetbrains.annotations.NotNull;
 
 public class KeyboardBlockItem extends CreditableBlockInstrumentItem {
 
@@ -16,7 +17,7 @@ public class KeyboardBlockItem extends CreditableBlockInstrumentItem {
     }
     
     @Override
-    public InteractionResult useOn(UseOnContext pContext) {
+    public @NotNull InteractionResult useOn(UseOnContext pContext) {
         final Level level = pContext.getLevel();
         
         final BlockPos pos = pContext.getClickedPos();
@@ -28,7 +29,7 @@ public class KeyboardBlockItem extends CreditableBlockInstrumentItem {
                 return InteractionResult.FAIL;
             
             level.setBlock(pos, bs.setValue(KeyboardStandBlock.HAS_KEYBOARD, true), 3);
-            pContext.getPlayer().getItemInHand(pContext.getHand()).shrink(1);
+            pContext.getItemInHand().shrink(1);
             return InteractionResult.SUCCESS;
         }
         

@@ -1,0 +1,37 @@
+package com.cstav.evenmoreinstruments.forge.platform;
+
+import com.cstav.evenmoreinstruments.EMIMain;
+import com.cstav.evenmoreinstruments.platform.services.IModDataHelper;
+import com.cstav.evenmoreinstruments.util.CommonUtil;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.block.entity.BlockEntity;
+
+/**
+ * Backed by Forge's own persistent data, as the Forge donor stored block-entity data.
+ * Player recording state moved here from the donor's capability; it is cleared on logout,
+ * so nothing of it needs carrying over.
+ */
+public class ForgeModDataHelper implements IModDataHelper {
+
+    @Override
+    public CompoundTag getModTag(final Entity entity) {
+        return CommonUtil.getOrCreateElementTag(entity.getPersistentData(), EMIMain.MODID);
+    }
+
+    @Override
+    public CompoundTag getPersistentData(final BlockEntity blockEntity) {
+        return blockEntity.getPersistentData();
+    }
+
+    @Override
+    public CompoundTag getModTag(final BlockEntity blockEntity) {
+        return CommonUtil.getOrCreateElementTag(blockEntity.getPersistentData(), EMIMain.MODID);
+    }
+
+    @Override
+    public void setModTag(final BlockEntity blockEntity, final CompoundTag tag) {
+        blockEntity.getPersistentData().put(EMIMain.MODID, tag);
+    }
+
+}

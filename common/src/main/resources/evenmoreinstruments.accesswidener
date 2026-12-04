@@ -1,3 +1,5 @@
 accessWidener v2 named
 
-#accessible  field   net/minecraft/server/MinecraftServer    storageSource   Lnet/minecraft/world/level/storage/LevelStorageSource$LevelStorageAccess;
+accessible method net/minecraft/world/level/GameRules register (Ljava/lang/String;Lnet/minecraft/world/level/GameRules$Category;Lnet/minecraft/world/level/GameRules$Type;)Lnet/minecraft/world/level/GameRules$Key;
+accessible method net/minecraft/world/level/GameRules$IntegerValue create (I)Lnet/minecraft/world/level/GameRules$Type;
+accessible method net/minecraft/client/gui/screens/Screen removeWidget (Lnet/minecraft/client/gui/components/events/GuiEventListener;)V

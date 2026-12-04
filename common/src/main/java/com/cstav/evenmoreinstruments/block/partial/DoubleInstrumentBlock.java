@@ -18,6 +18,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition.Builder;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
+import org.jetbrains.annotations.NotNull;
 
 public abstract class DoubleInstrumentBlock extends AbstractInstrumentBlock implements IDoubleBlock {
 
@@ -34,19 +35,20 @@ public abstract class DoubleInstrumentBlock extends AbstractInstrumentBlock impl
     }
 
     @Override
-    public RenderShape getRenderShape(BlockState pState) {
+    @SuppressWarnings("deprecation")
+    public @NotNull RenderShape getRenderShape(@NotNull BlockState pState) {
         return RenderShape.MODEL;
     }
 
     @Override
-    public InstrumentBlockEntity newBlockEntity(BlockPos arg0, BlockState arg1) {
+    public InstrumentBlockEntity newBlockEntity(@NotNull BlockPos arg0, @NotNull BlockState arg1) {
         return new ModInstrumentBlockEntity(arg0, arg1);
     }
 
 
     // Handle 2 blocks
     @Override
-    public void setPlacedBy(Level pLevel, BlockPos pPos, BlockState pState, LivingEntity pPlacer, ItemStack pStack) {
+    public void setPlacedBy(@NotNull Level pLevel, @NotNull BlockPos pPos, @NotNull BlockState pState, LivingEntity pPlacer, @NotNull ItemStack pStack) {
         super.setPlacedBy(pLevel, pPos, pState, pPlacer, pStack);
         if (pLevel.isClientSide)
             return;
@@ -62,7 +64,8 @@ public abstract class DoubleInstrumentBlock extends AbstractInstrumentBlock impl
     }
 
     @Override
-    public void onRemove(BlockState pState, Level pLevel, BlockPos pPos, BlockState pNewState, boolean pMovedByPiston) {
+    @SuppressWarnings("deprecation")
+    public void onRemove(@NotNull BlockState pState, @NotNull Level pLevel, @NotNull BlockPos pPos, @NotNull BlockState pNewState, boolean pMovedByPiston) {
         super.onRemove(pState, pLevel, pPos, pNewState, pMovedByPiston);
         if (pLevel.isClientSide)
             return;
@@ -102,11 +105,11 @@ public abstract class DoubleInstrumentBlock extends AbstractInstrumentBlock impl
     }
 
 
-    public static enum BlockPart implements StringRepresentable {
+    public enum BlockPart implements StringRepresentable {
         LEFT, RIGHT;
 
         @Override
-        public String getSerializedName() {
+        public @NotNull String getSerializedName() {
             return toString().toLowerCase();
         }
     }

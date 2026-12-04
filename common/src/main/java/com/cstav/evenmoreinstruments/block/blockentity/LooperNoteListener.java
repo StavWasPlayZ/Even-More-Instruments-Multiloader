@@ -6,6 +6,7 @@ import com.cstav.genshinstrument.event.HeldNoteSoundPlayedEvent.HeldNoteSoundPla
 import com.cstav.genshinstrument.event.InstrumentPlayedEvent.InstrumentPlayedEventArgs;
 import com.cstav.genshinstrument.event.NoteSoundPlayedEvent;
 import com.cstav.genshinstrument.event.NoteSoundPlayedEvent.NoteSoundPlayedEventArgs;
+import dev.architectury.event.EventResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 
@@ -24,27 +25,31 @@ public class LooperNoteListener {
         HeldNoteSoundPlayedEvent.EVENT.register(LooperNoteListener::onHeldNoteSoundPlayed);
     }
 
-    public static void onNoteSoundPlayed(final NoteSoundPlayedEventArgs args) {
+    public static EventResult onNoteSoundPlayed(final NoteSoundPlayedEventArgs args) {
         getMatchingLooper(args).ifPresent((looperBE) ->
             looperBE.writeNote(args.sound(), args.soundMeta(), looperBE.getTicks())
         );
+        return EventResult.pass();
     }
 
-    public static void onHeldNoteSoundPlayed(final HeldNoteSoundPlayedEventArgs args) {
+    public static EventResult onHeldNoteSoundPlayed(final HeldNoteSoundPlayedEventArgs args) {
         getMatchingLooper(args).ifPresent((looperBE) ->
             looperBE.writeHeldNote(args.sound(), args.phase, args.soundMeta(), looperBE.getTicks())
         );
+        return EventResult.pass();
     }
 
 
     /**
      * @return The looper matching the provided event
      */
+    @SuppressWarnings("resource")
     private static Optional<LooperBlockEntity> getMatchingLooper(final InstrumentPlayedEventArgs<?> event) {
         // Only get player events
         if (!event.isByPlayer())
             return Optional.empty();
 
+        //noinspection OptionalGetWithoutIsPresent
         final Player player = (Player) event.entityInfo().get().entity;
 
         if (event.level().isClientSide || !LooperUtil.isRecording(player))

@@ -8,7 +8,7 @@ import net.minecraft.world.level.block.state.BlockState;
 public class ModInstrumentBlockEntity extends InstrumentBlockEntity {
 
     public ModInstrumentBlockEntity(BlockPos pPos, BlockState pBlockState) {
-        super(ModBlockEntities.INSTRUMENT_BE, pPos, pBlockState);
+        super(ModBlockEntities.INSTRUMENT_BE.get(), pPos, pBlockState);
     }
     
 }

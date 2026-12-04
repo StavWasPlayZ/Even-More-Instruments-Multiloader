@@ -10,8 +10,9 @@ import com.cstav.evenmoreinstruments.item.partial.instrument.CreditableInstrumen
 import com.cstav.evenmoreinstruments.item.partial.instrument.CreditableWindInstrumentItem;
 import com.cstav.genshinstrument.GICreativeModeTabs;
 import com.cstav.genshinstrument.networking.packet.instrument.util.InstrumentPacketUtil;
-import net.minecraft.core.Registry;
-import net.minecraft.core.registries.BuiltInRegistries;
+import dev.architectury.registry.registries.DeferredRegister;
+import dev.architectury.registry.registries.RegistrySupplier;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.BlockItem;
@@ -30,23 +31,28 @@ import java.util.function.Supplier;
 import static com.cstav.genshinstrument.GICreativeModeTabs.addToTab;
 
 public class ModItems {
-    public static void load() {}
 
-    private static void toDefaultInstrumentTabs(Item item, Item appearsBefore) {
+    private static final DeferredRegister<Item> ITEMS = DeferredRegister.create(EMIMain.MODID, Registries.ITEM);
+
+    public static void load() {
+        ITEMS.register();
+    }
+
+    private static void toDefaultInstrumentTabs(Supplier<Item> item, Supplier<Item> appearsBefore) {
         GICreativeModeTabs.addToInstrumentsTab(1, item, appearsBefore);
         addToTab(1, CreativeModeTabs.TOOLS_AND_UTILITIES, item, appearsBefore);
     }
-    private static void toDefaultBlockInstrumentTabs(Item item, Item appearsBefore) {
+    private static void toDefaultBlockInstrumentTabs(Supplier<Item> item, Supplier<Item> appearsBefore) {
         toDefaultInstrumentTabs(item, appearsBefore);
         addToTab(1, CreativeModeTabs.FUNCTIONAL_BLOCKS, item, appearsBefore);
     }
-    private static void toRecordTabs(Item item, Item appearsBefore) {
+    private static void toRecordTabs(Supplier<Item> item, Supplier<Item> appearsBefore) {
         addToTab(1, CreativeModeTabs.TOOLS_AND_UTILITIES, item, appearsBefore);
         addToTab(1, EMIModCreativeModeTabs.MUSIC_PRODUCTION_TAB, item, appearsBefore);
     }
 
 
-    public static final Item
+    public static final RegistrySupplier<Item>
         VIOLIN_BOW = register("violin_bow",
             () -> new InstrumentAccessoryItem(
                 new Properties().stacksTo(1).durability(InstrumentAccessoryItem.MAX_DURABILITY)
@@ -77,7 +83,7 @@ public class ModItems {
                 (player) -> InstrumentPacketUtil.sendOpenPacket(
                     player, loc("shamisen")
                 ),
-                (InstrumentAccessoryItem) BACHI,
+                (InstrumentAccessoryItem) BACHI.get(),
                 "Roland SC-88"
             ),
             ModItems::toDefaultInstrumentTabs,
@@ -86,7 +92,7 @@ public class ModItems {
 
         KOTO = register("koto", () ->
                 new CreditableBlockInstrumentItem(
-                    ModBlocks.KOTO, new Properties().stacksTo(1),
+                    ModBlocks.KOTO.get(), new Properties().stacksTo(1),
                     "DSK Asian DreamZ"
                 ),
             ModItems::toDefaultBlockInstrumentTabs
@@ -106,7 +112,7 @@ public class ModItems {
         )),
         KEYBOARD = register("keyboard", () ->
                 new KeyboardBlockItem(
-                    ModBlocks.KEYBOARD, new Properties().stacksTo(1),
+                    ModBlocks.KEYBOARD.get(), new Properties().stacksTo(1),
                     null
                 ),
             ModItems::toDefaultBlockInstrumentTabs
@@ -117,7 +123,6 @@ public class ModItems {
         ),
 
         LOOPER = registerBlockItem(ModBlocks.LOOPER, (item, appearsBefore) -> {
-            addToTab(1, EMIModCreativeModeTabs.MUSIC_PRODUCTION_TAB, item, appearsBefore);
             addToTab(1, EMIModCreativeModeTabs.MUSIC_PRODUCTION_TAB, item, appearsBefore);
             addToTab(1, CreativeModeTabs.FUNCTIONAL_BLOCKS, item, appearsBefore);
             addToTab(1, CreativeModeTabs.REDSTONE_BLOCKS, item, appearsBefore);
@@ -182,11 +187,11 @@ public class ModItems {
         )
     ;
 
-    public static final Map<NoteBlockInstrument, Item> NOTEBLOCK_INSTRUMENTS = initNoteBlockInstruments();
+    public static final Map<NoteBlockInstrument, RegistrySupplier<Item>> NOTEBLOCK_INSTRUMENTS = initNoteBlockInstruments();
 
-    public static HashMap<NoteBlockInstrument, Item> initNoteBlockInstruments() {
+    private static Map<NoteBlockInstrument, RegistrySupplier<Item>> initNoteBlockInstruments() {
         final NoteBlockInstrument[] instruments = NoteBlockInstrument.values();
-        final HashMap<NoteBlockInstrument, Item> result = new HashMap<>(instruments.length);
+        final HashMap<NoteBlockInstrument, RegistrySupplier<Item>> result = new HashMap<>(instruments.length);
 
         for (final NoteBlockInstrument instrument : instruments) {
             if (!instrument.isTunable())
@@ -208,33 +213,33 @@ public class ModItems {
     }
 
 
-    // private static Item registerBlockItem(final Block block) {
-    //     return registerBlockItem(block, DEFAULT_INSTRUMENT_BLOCK_TABS);
-    // }
-    private static Item registerBlockItem(Block block, BiConsumer<Item, Item> tabConsumer,
-                                          Item appearsBefore) {
+    private static RegistrySupplier<Item> registerBlockItem(RegistrySupplier<Block> block,
+                                                            BiConsumer<Supplier<Item>, Supplier<Item>> tabConsumer,
+                                                            Supplier<Item> appearsBefore) {
         return register(
-            BuiltInRegistries.BLOCK.getKey(block).getPath(),
-            () -> new BlockItem(block, new Properties()),
+            block.getId().getPath(),
+            () -> new BlockItem(block.get(), new Properties()),
             tabConsumer, appearsBefore
         );
     }
-    private static Item registerBlockItem(Block block, BiConsumer<Item, Item> tabConsumer) {
+    private static RegistrySupplier<Item> registerBlockItem(RegistrySupplier<Block> block,
+                                                            BiConsumer<Supplier<Item>, Supplier<Item>> tabConsumer) {
         return registerBlockItem(block, tabConsumer, null);
     }
 
-    // Suppliers will stay for compatibility reasons
-    private static Item register(String name, Supplier<Item> supplier, BiConsumer<Item, Item> tabConsumer,
-                                                 Item appearsBefore) {
-        final Item item = Registry.register(BuiltInRegistries.ITEM, new ResourceLocation(EMIMain.MODID, name), supplier.get());
+    private static RegistrySupplier<Item> register(String name, Supplier<Item> supplier,
+                                                   BiConsumer<Supplier<Item>, Supplier<Item>> tabConsumer,
+                                                   Supplier<Item> appearsBefore) {
+        final RegistrySupplier<Item> item = ITEMS.register(name, supplier);
         tabConsumer.accept(item, appearsBefore);
 
         return item;
     }
-    private static Item register(String name, Supplier<Item> supplier, BiConsumer<Item, Item> tabConsumer) {
+    private static RegistrySupplier<Item> register(String name, Supplier<Item> supplier,
+                                                   BiConsumer<Supplier<Item>, Supplier<Item>> tabConsumer) {
         return register(name, supplier, tabConsumer, null);
     }
-    private static Item register(String name, Supplier<Item> supplier) {
+    private static RegistrySupplier<Item> register(String name, Supplier<Item> supplier) {
         return register(name, supplier, ModItems::toDefaultInstrumentTabs);
     }
 

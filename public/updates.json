@@ -1,0 +1,15 @@
+{
+    "homepage": "https://www.curseforge.com/minecraft/mc-mods/even-more-instruments/",
+    "1.20": {
+        "6.2": "AI-assisted port to Multiloader format: one codebase for Forge and Fabric.\n\nChanges:\n- Requires Genshin Instruments 5.2 and Architectury API\n- Added server-only jars"
+    },
+    "1.20.1": {
+        "6.2": "AI-assisted port to Multiloader format: one codebase for Forge and Fabric.\n\nChanges:\n- Requires Genshin Instruments 5.2 and Architectury API\n- Added server-only jars"
+    },
+    "promos": {
+        "1.20-latest": "6.2",
+        "1.20-recommended": "6.2",
+        "1.20.1-latest": "6.2",
+        "1.20.1-recommended": "6.2"
+    }
+}

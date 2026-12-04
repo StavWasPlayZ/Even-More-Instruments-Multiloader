@@ -5,7 +5,6 @@
     "mixins": [
         "BlockEntityNBTInjector",
         "EntityNBTInjector",
-        "GameRuleIntegerInvoker",
         "ItemInjector",
         "RedstoneWireConnectorInjector"
     ],

@@ -2,43 +2,42 @@
 	"schemaVersion": 1,
 	"id": "evenmoreinstruments",
 	"version": "${version}",
-	"name": "Even More Instruments!",
-	"description": "A mod that expands on the capabilities of the Genshin Instruments mod with new instruments, tools and other cool stuff",
+	"name": "${mod_name}",
+	"description": "${description}",
 	"authors": [
-		"StavWasPlayZ"
+		"${mod_author}"
 	],
 	"contact": {
 		"homepage": "https://www.curseforge.com/minecraft/mc-mods/even-more-instruments",
-		"sources": "https://github.com/StavWasPlayZ/Even-More-Instruments-Fabric",
-		"issues": "https://github.com/StavWasPlayZ/Even-More-Instruments-Fabric/issues"
+		"sources": "https://github.com/StavWasPlayZ/Even-More-Instruments-Multiloader",
+		"issues": "https://github.com/StavWasPlayZ/Even-More-Instruments-Multiloader/issues"
 	},
 	"contributors": [
 		"GenMode"
 	],
-
-	"license": "All rights reserved",
+	"license": "${license}",
 	"icon": "icon.png",
 	"environment": "*",
 	"entrypoints": {
 		"main": [
-			"com.cstav.evenmoreinstruments.EMIMain"
+			"com.cstav.evenmoreinstruments.fabric.EMIFabric"
 		],
 		"client": [
-			"com.cstav.evenmoreinstruments.client.ClientInitiator"
+			"com.cstav.evenmoreinstruments.fabric.EMIFabricClient"
 		]
 	},
+	"accessWidener": "evenmoreinstruments.accesswidener",
 	"mixins": [
 		"mixins.evenmoreinstruments.required.json",
 		"mixins.evenmoreinstruments.optional.json"
 	],
 	"depends": {
-		"genshinstrument": ">=4.0",
-
-		"fabricloader": ">=0.14.21",
+		"fabricloader": ">=${fabric_loader_version}",
 		"minecraft": ["1.20", "1.20.1"],
-		"java": ">=17",
-
+		"java": ">=${java_version}",
 		"fabric-api": "*",
-		"forgeconfigapiport": "*"
+		"architectury": ">=${architectury_version}",
+		"forgeconfigapiport": "*",
+		"genshinstrument": ">=${genshinstrument_version}"
 	}
 }

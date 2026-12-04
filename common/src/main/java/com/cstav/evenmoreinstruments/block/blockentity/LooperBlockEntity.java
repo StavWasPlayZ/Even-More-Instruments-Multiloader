@@ -7,7 +7,7 @@ import com.cstav.evenmoreinstruments.gamerule.ModGameRules;
 import com.cstav.evenmoreinstruments.item.ModItems;
 import com.cstav.evenmoreinstruments.item.emirecord.EMIRecordItem;
 import com.cstav.evenmoreinstruments.item.emirecord.RecordRepository;
-import com.cstav.evenmoreinstruments.mixins.util.InjectedBlockEntity;
+import com.cstav.evenmoreinstruments.platform.Services;
 import com.cstav.evenmoreinstruments.networking.EMIPacketHandler;
 import com.cstav.evenmoreinstruments.networking.packet.LooperPlayStatePacket;
 import com.cstav.evenmoreinstruments.util.CommonUtil;
@@ -24,14 +24,12 @@ import com.cstav.genshinstrument.sound.registrar.HeldNoteSoundRegistrar;
 import com.cstav.genshinstrument.sound.registrar.NoteSoundRegistrar;
 import com.cstav.genshinstrument.util.BiValue;
 import com.mojang.logging.LogUtils;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import dev.architectury.event.events.common.PlayerEvent;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
@@ -41,6 +39,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.ticks.ContainerSingleItem;
+import org.jetbrains.annotations.NotNull;
 import org.slf4j.Logger;
 
 import java.util.HashSet;
@@ -79,8 +78,11 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
     }
 
 
-    public CompoundTag getPersistentData() {
-        return ((InjectedBlockEntity)this).evenmoreinstruments$getModTag();
+    /**
+     * The looper's own state. Not named {@code getPersistentData}
+     */
+    public CompoundTag getLooperData() {
+        return Services.modData().getPersistentData(this);
     }
 
 
@@ -109,11 +111,11 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
         }
     }
     protected ResourceLocation getBurnedMediaLoc() {
-        return new ResourceLocation(recordIn.getTag().getString(BURNED_MEDIA_TAG));
+        return new ResourceLocation(getRecordData().getString(BURNED_MEDIA_TAG));
     }
 
     private void updateRecordNBT() {
-        getPersistentData().put(RECORD_TAG, recordIn.save(new CompoundTag()));
+        getLooperData().put(RECORD_TAG, recordIn.save(new CompoundTag()));
     }
 
     public boolean hasFootage() {
@@ -129,6 +131,7 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
         getChannel().putBoolean(WRITABLE_TAG, writable);
     }
 
+    @SuppressWarnings("BooleanMethodIsAlwaysInverted")
     public boolean isRecordIn() {
         return !recordIn.isEmpty();
     }
@@ -137,9 +140,9 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
     }
 
     @Override
-    public void load(CompoundTag pTag) {
+    public void load(@NotNull CompoundTag pTag) {
         super.load(pTag);
-        recordIn = ItemStack.of(getPersistentData().getCompound(RECORD_TAG));
+        recordIn = ItemStack.of(getLooperData().getCompound(RECORD_TAG));
         updateChannel();
     }
 
@@ -148,7 +151,7 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
     // Assuming for single container, slots irrelevant:
 
     @Override
-    public ItemStack getItem(int pSlot) {
+    public @NotNull ItemStack getItem(int pSlot) {
         return recordIn;
     }
 
@@ -168,25 +171,27 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
 
         updateRecordNBT();
 
+        //noinspection DataFlowIssue
         getLevel().setBlock(getBlockPos(), newState, 3);
         setChanged();
     }
 
     @Override
-    public ItemStack removeItem(int pSlot, int pAmount) {
+    public @NotNull ItemStack removeItem(int pSlot, int pAmount) {
         if (!isRecordIn() || pAmount <= 0)
             return ItemStack.EMPTY;
 
         final ItemStack prev = recordIn;
         recordIn = ItemStack.EMPTY;
 
+        //noinspection DataFlowIssue
         getLevel().setBlock(getBlockPos(),
             setPlaying(false, getBlockState())
                 .setValue(LooperBlock.RECORD_IN, false),
             3
         );
 
-        getPersistentData().remove(RECORD_TAG);
+        getLooperData().remove(RECORD_TAG);
         reset();
 
         return prev;
@@ -198,7 +203,7 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
     }
 
     @Override
-    public boolean stillValid(Player pPlayer) {
+    public boolean stillValid(@NotNull Player pPlayer) {
         return Container.stillValidBlockEntity(this, pPlayer);
     }
 
@@ -208,7 +213,7 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
     }
 
     @Override
-    public boolean canTakeItem(Container pTarget, int pIndex, ItemStack pStack) {
+    public boolean canTakeItem(@NotNull Container pTarget, int pIndex, @NotNull ItemStack pStack) {
         return !isRecordIn();
     }
 
@@ -216,12 +221,12 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
 
 
     public LooperBlockEntity(BlockPos pPos, BlockState pBlockState) {
-        super(ModBlockEntities.LOOPER, pPos, pBlockState);
-        this.looperInitiatorID = new InitiatorID("block",
+        super(ModBlockEntities.LOOPER.get(), pPos, pBlockState);
+        this.looperInitiatorID = new InitiatorID(InitiatorID.Type.BLOCK,
             String.format("x%sy%sz%s", pPos.getX(), pPos.getY(), pPos.getZ())
         );
 
-        final CompoundTag data = getPersistentData();
+        final CompoundTag data = getLooperData();
 
         if (!data.contains(TICKS_TAG, CompoundTag.TAG_INT))
             setTicks(0);
@@ -229,11 +234,11 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
 
 
     public void setRecording(final boolean recording) {
-        getPersistentData().putBoolean(RECORDING_TAG, recording);
+        getLooperData().putBoolean(RECORDING_TAG, recording);
     }
 
     public void setTicks(final int ticks) {
-        getPersistentData().putInt(TICKS_TAG, ticks);
+        getLooperData().putInt(TICKS_TAG, ticks);
     }
 
     /**
@@ -241,6 +246,7 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
      * if the track finished playing.
      * @return The new tick value
      */
+    @SuppressWarnings("UnusedReturnValue")
     public int incrementTick() {
         int ticks = getTicks();
         final int repTick = getRepeatTick();
@@ -264,8 +270,10 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
      */
     public int onLooperEnd() {
         // If we don't loop, disable playing
-        if (!getBlockState().getValue(LooperBlock.LOOPING))
+        if (!getBlockState().getValue(LooperBlock.LOOPING)) {
+            //noinspection DataFlowIssue
             getLevel().setBlockAndUpdate(getBlockPos(), setPlaying(false, getBlockState()));
+        }
 
         stopAndClearHeldSounds();
 
@@ -314,7 +322,7 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
         return lockedByAnyone() || locked;
     }
     public boolean isRecording() {
-        return getPersistentData().getBoolean(RECORDING_TAG);
+        return getLooperData().getBoolean(RECORDING_TAG);
     }
 
     public boolean isAllowedToRecord(final Player player) {
@@ -328,7 +336,7 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
     }
 
     public int getTicks() {
-        return getPersistentData().getInt(TICKS_TAG);
+        return getLooperData().getInt(TICKS_TAG);
     }
     public int getRepeatTick() {
         final CompoundTag channel = getChannel();
@@ -350,6 +358,7 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
         final BlockState newState = state.setValue(LooperBlock.PLAYING, isPlaying);
 
         // If it's the server;
+        //noinspection DataFlowIssue
         if (!getLevel().isClientSide) {
             // Update the clients
             getLevel().players().forEach((player) ->
@@ -364,6 +373,7 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
     }
 
     private void notifyHeldNotesPhase(final HeldSoundPhase phase) {
+        //noinspection DataFlowIssue
         cachedHeldNotes.forEach((bi) ->
             HeldNoteSoundPacketUtil.sendPlayNotePackets(
                 level,
@@ -423,9 +433,10 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
     }
 
 
-    public void tick(Level pLevel, BlockPos pPos, BlockState pState) {
+    public void tick(Level pLevel, BlockPos pPos) {
         // idk why the state isn't updated but here we are
         final LooperBlockEntity lbe = LooperUtil.getFromPos(pLevel, pPos);
+        //noinspection DataFlowIssue
         final boolean isPlaying = lbe.getBlockState().getValue(LooperBlock.PLAYING);
 
         if (!isPlaying && !lbe.isRecording())
@@ -483,6 +494,7 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
         final ResourceLocation soundLocation = new ResourceLocation(noteTag.getString(SOUND_TYPE_TAG));
         final int soundIndex = noteTag.getInt(SOUND_INDEX_TAG);
 
+        //noinspection DataFlowIssue
         NoteSoundPacketUtil.sendPlayNotePackets(
             level,
             NoteSoundRegistrar.getSounds(soundLocation)[soundIndex],
@@ -500,6 +512,7 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
 
         final HeldSoundPhase phase = HeldSoundPhase.valueOf(noteTag.getString(HELD_PHASE));
 
+        //noinspection DataFlowIssue
         HeldNoteSoundPacketUtil.sendPlayNotePackets(
             level, sound,
             meta, phase, looperInitiatorID
@@ -524,14 +537,16 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
     }
 
     public void triggerEmitNoteParticle(final int pitch) {
-        getLevel().blockEvent(getBlockPos(), ModBlocks.LOOPER, 42, pitch);
+        //noinspection DataFlowIssue
+        getLevel().blockEvent(getBlockPos(), ModBlocks.LOOPER.get(), 42, pitch);
     }
 
 
+    @SuppressWarnings("DataFlowIssue")
     public void popRecord() {
         final CompoundTag recordData = getRecordData();
 
-        if (recordIn.is(ModItems.RECORD_WRITABLE)) {
+        if (recordIn.is(ModItems.RECORD_WRITABLE.get())) {
             // Record ejected while player writing to the record; remove notes
             if (isWritable())
                 recordData.remove(NOTES_TAG);
@@ -561,9 +576,8 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
     }
 
 
-    // Subscribe to event
-    static {
-        ServerPlayConnectionEvents.DISCONNECT.register(LooperBlockEntity::onPlayerLeave);
+    public static void register() {
+        PlayerEvent.PLAYER_QUIT.register(LooperBlockEntity::onPlayerLeave);
     }
 
     /**
@@ -578,17 +592,21 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
 
 
     // If the player leaves the world, we shouldn't record anymore
-    public static void onPlayerLeave(final ServerGamePacketListenerImpl handler, MinecraftServer server) {
-        final Player player = handler.getPlayer();
+    @SuppressWarnings("resource")
+    public static void onPlayerLeave(final ServerPlayer player) {
         if (!LooperRecordEntityData.isRecording(player))
             return;
 
+        final BlockPos looperPos = LooperRecordEntityData.getLooperPos(player);
+        if (looperPos == null)
+            return;
+
         player.level()
-            .getBlockEntity(LooperRecordEntityData.getLooperPos(player), ModBlockEntities.LOOPER)
+            .getBlockEntity(looperPos, ModBlockEntities.LOOPER.get())
             .filter((lbe) -> lbe.lockedBy.equals(player))
             .ifPresent((lbe) -> {
                 lbe.reset();
-                lbe.getPersistentData().putBoolean(RECORDING_TAG, false);
+                lbe.getLooperData().putBoolean(RECORDING_TAG, false);
             });
 
         LooperUtil.setNotRecording(player);

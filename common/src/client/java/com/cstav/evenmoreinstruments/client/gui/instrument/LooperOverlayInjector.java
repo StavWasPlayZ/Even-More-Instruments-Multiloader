@@ -9,9 +9,11 @@ import com.cstav.genshinstrument.client.gui.screen.instrument.partial.Instrument
 import com.cstav.genshinstrument.util.InstrumentEntityData;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
-import net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents;
-import net.fabricmc.fabric.api.client.screen.v1.Screens;
+import dev.architectury.event.CompoundEventResult;
+import dev.architectury.event.EventResult;
+import dev.architectury.event.events.client.ClientGuiEvent;
+import dev.architectury.event.events.client.ClientScreenInputEvent;
+import dev.architectury.hooks.client.screen.ScreenAccess;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
@@ -27,8 +29,9 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 @Environment(EnvType.CLIENT)
 public class LooperOverlayInjector {
     public static void load() {
-        ScreenEvents.AFTER_INIT.register(LooperOverlayInjector::afterScreenInit);
-        ScreenEvents.BEFORE_INIT.register(LooperOverlayInjector::beforeScreenInit);
+        ClientGuiEvent.INIT_POST.register(LooperOverlayInjector::afterScreenInit);
+        ClientGuiEvent.SET_SCREEN.register(LooperOverlayInjector::onSetScreen);
+        ClientScreenInputEvent.KEY_PRESSED_PRE.register(LooperOverlayInjector::onKeyboardPress);
     }
 
     private static final int REC_BTN_WIDTH = 120;
@@ -38,14 +41,19 @@ public class LooperOverlayInjector {
     private static Button recordBtn;
 
     @SuppressWarnings("resource")
-    public static void afterScreenInit(Minecraft client, Screen screen, int scaledWidth, int scaledHeight) {
+    public static void afterScreenInit(final Screen screen, final ScreenAccess access) {
         if (!(screen instanceof InstrumentScreen instrumentScreen))
             return;
 
         final Player player = Minecraft.getInstance().player;
+        if (player == null)
+            return;
 
         if (InstrumentEntityData.isItem(player)) {
             final InteractionHand hand = InstrumentEntityData.getHand(player);
+            if (hand == null)
+                return;
+
             final ItemStack instrumentItem = player.getItemInHand(hand);
 
             if (!LooperUtil.hasLooperTag(instrumentItem))
@@ -54,6 +62,9 @@ public class LooperOverlayInjector {
             EMIPacketHandler.sendToServer(new DoesLooperExistPacket(hand));
         } else {
             final BlockPos instrumentBlockPos = InstrumentEntityData.getBlockPos(player);
+            if (instrumentBlockPos == null)
+                return;
+
             final BlockEntity instrumentBE = player.level().getBlockEntity(instrumentBlockPos);
 
             if (!LooperUtil.hasLooperTag(instrumentBE))
@@ -64,7 +75,7 @@ public class LooperOverlayInjector {
 
         LooperOverlayInjector.screen = instrumentScreen;
 
-        Screens.getButtons(instrumentScreen).add(
+        access.addRenderableWidget(
             recordBtn = Button.builder(
                     appendRecordKeyHint(Component.translatable("button.evenmoreinstruments.record")),
                     LooperOverlayInjector::onRecordPress
@@ -73,14 +84,6 @@ public class LooperOverlayInjector {
                 .pos((instrumentScreen.width - REC_BTN_WIDTH) / 2, 5)
                 .build()
         );
-
-        ScreenEvents.remove(instrumentScreen).register(LooperOverlayInjector::onScreenClose);
-    }
-    public static void beforeScreenInit(Minecraft client, Screen screen, int scaledWidth, int scaledHeight) {
-        if (!(screen instanceof InstrumentScreen))
-            return;
-
-        ScreenKeyboardEvents.beforeKeyPress(screen).register(LooperOverlayInjector::onKeyboardPress);
     }
 
     public static void handleLooperRemoved() {
@@ -95,40 +98,46 @@ public class LooperOverlayInjector {
             .append(")");
     }
 
-    private static void onKeyboardPress(Screen screen, int key, int scancode, int modifiers) {
-        if (KeyMappings.RECORD.matches(key, scancode)) {
-
-            if (recordBtn != null) {
-                recordBtn.playDownSound(Minecraft.getInstance().getSoundManager());
-                recordBtn.onPress();
-            }
-
+    private static EventResult onKeyboardPress(Minecraft minecraft, Screen screen, int key, int scancode, int modifiers) {
+        if ((screen instanceof InstrumentScreen) && KeyMappings.RECORD.matches(key, scancode) && (recordBtn != null)) {
+            recordBtn.playDownSound(minecraft.getSoundManager());
+            recordBtn.onPress();
         }
+
+        return EventResult.pass();
     }
 
-    private static void onScreenClose(final Screen screen) {
-        if (LooperOverlayInjector.screen != screen)
-            return;
+    /**
+     * Fires before a screen replaces the current one - including the instrument's own
+     * options screen, as the Fabric donor's removal hook did.
+     */
+    private static CompoundEventResult<Screen> onSetScreen(final Screen newScreen) {
+        if ((screen != null) && (Minecraft.getInstance().screen == screen) && (newScreen != screen)) {
+            isRecording = false;
+            screen = null;
+        }
 
-        isRecording = false;
-        LooperOverlayInjector.screen = null;
+        return CompoundEventResult.pass();
     }
 
-    @SuppressWarnings("resource")
     private static void onRecordPress(final Button btn) {
         final LocalPlayer player = Minecraft.getInstance().player;
 
+        if (player == null)
+            return;
+
         final boolean isItem = InstrumentEntityData.isItem(player);
         final InteractionHand hand = isItem ?
-            InstrumentEntityData.getHand(Minecraft.getInstance().player)
+            InstrumentEntityData.getHand(player)
             : null;
 
 
         if (isRecording) {
             removeRecordButton();
             screen = null;
-        } else
+        } else {
             btn.setMessage(appendRecordKeyHint(Component.translatable("button.evenmoreinstruments.stop")));
+        }
 
         isRecording = !isRecording;
         EMIPacketHandler.sendToServer(new LooperRecordStatePacket(isRecording, hand));
@@ -146,7 +155,7 @@ public class LooperOverlayInjector {
         if (screen == null)
             return;
 
-        Screens.getButtons(screen).remove(recordBtn);
+        screen.removeWidget(recordBtn);
         recordBtn = null;
     }
 }

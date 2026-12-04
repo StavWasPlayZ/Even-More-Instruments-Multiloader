@@ -7,7 +7,7 @@ import net.minecraft.world.entity.player.Player;
 public class ServerUtil {
 
     // According to Forge
-    @SuppressWarnings("deprecation")
+    @SuppressWarnings({"deprecation", "resource"})
     public static boolean isMaliciousPos(final Player player, final CompoundTag looperTag) {
         final BlockPos looperPos = LooperUtil.getLooperPos(looperTag);
         return !player.level().hasChunkAt(looperPos);

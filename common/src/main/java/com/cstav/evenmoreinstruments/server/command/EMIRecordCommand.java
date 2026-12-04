@@ -100,7 +100,7 @@ public class EMIRecordCommand {
         }
 
 
-        final Optional<ItemStack> record = CommonUtil.getItemInBothHands(target, ModItems.RECORD_WRITABLE);
+        final Optional<ItemStack> record = CommonUtil.getItemInBothHands(target, ModItems.RECORD_WRITABLE.get());
 
         if (record.isEmpty()) {
             throw ERROR_NO_ITEM.create(target.getDisplayName());
@@ -139,7 +139,7 @@ public class EMIRecordCommand {
     }
 
     private static int loadRecordToHand(CommandContext<CommandSourceStack> stack, Player target) throws CommandSyntaxException {
-        final Optional<ItemStack> record = CommonUtil.getItemInBothHands(target, ModItems.RECORD_WRITABLE);
+        final Optional<ItemStack> record = CommonUtil.getItemInBothHands(target, ModItems.RECORD_WRITABLE.get());
 
         if (record.isEmpty()) {
             throw ERROR_NO_ITEM.create(target.getDisplayName());

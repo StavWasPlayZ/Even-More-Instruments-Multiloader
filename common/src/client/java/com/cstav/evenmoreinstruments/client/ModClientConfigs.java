@@ -10,6 +10,8 @@ import net.minecraftforge.common.ForgeConfigSpec.EnumValue;
 
 @Environment(EnvType.CLIENT)
 public class ModClientConfigs {
+    public static final String FILE_NAME = "evenmore_instrument_configs.toml";
+
     public static final ForgeConfigSpec CONFIGS;
 
     public static final EnumValue<ViolinSoundType> VIOLIN_SOUND_TYPE;

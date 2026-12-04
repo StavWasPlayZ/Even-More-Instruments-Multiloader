@@ -23,6 +23,9 @@ dependencies {
     modCompileOnly "dev.architectury:architectury-forge:${architectury_version}"
     // @Environment is class-retention, so it compiles here and is silently ignored on Forge at runtime.
     compileOnly "net.fabricmc:fabric-loader:${fabric_loader_version}"
+
+    // GI's published common jar carries its client classes too, which EMI's client code extends
+    compileOnly "com.cstav:genshinstrument-common-1.20.1:${genshinstrument_version}"
 }
 
 // Client-only code. Nothing enforces the split here - this project compiles against a

@@ -1,9 +1,7 @@
 package com.cstav.evenmoreinstruments.networking.packet;
 
-import com.cstav.evenmoreinstruments.mixins.util.InjectedBlockEntity;
+import com.cstav.evenmoreinstruments.platform.Services;
 import com.cstav.genshinstrument.networking.IModPacket;
-import net.fabricmc.fabric.api.networking.v1.PacketSender;
-import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
@@ -37,10 +35,11 @@ public class SyncModTagPacket implements IModPacket {
 
     @SuppressWarnings("resource")
     @Override
-    public void handle(Player player, PacketSender responseSender) {
-        final BlockEntity be = Minecraft.getInstance().player.level().getBlockEntity(pos);
+    public void handle(final Player player) {
+        final BlockEntity be = player.level().getBlockEntity(pos);
 
-        if (be != null)
-            ((InjectedBlockEntity) be).evenmoreinstruments$setModTag(modTag);
+        if (be != null) {
+            Services.modData().setModTag(be, modTag);
+        }
     }
 }

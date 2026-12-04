@@ -3,6 +3,7 @@ package com.cstav.evenmoreinstruments.item;
 import com.cstav.evenmoreinstruments.item.partial.instrument.CreditableInstrumentItem;
 import com.cstav.evenmoreinstruments.util.CommonUtil;
 import com.cstav.genshinstrument.event.InstrumentPlayedEvent;
+import dev.architectury.event.EventResult;
 import com.cstav.genshinstrument.event.InstrumentPlayedEvent.InstrumentPlayedEventArgs;
 import com.cstav.genshinstrument.networking.OpenInstrumentPacketSender;
 import com.cstav.genshinstrument.networking.packet.instrument.util.InstrumentPacketUtil;
@@ -14,6 +15,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import org.jetbrains.annotations.NotNull;
 
 /**
  * An instrument that requires the usage of a {@link InstrumentAccessoryItem}
@@ -36,7 +38,7 @@ public class AccessoryInstrumentItem extends CreditableInstrumentItem {
     }
 
     @Override
-    public InteractionResultHolder<ItemStack> use(Level pLevel, Player pPlayer, InteractionHand pUsedHand) {
+    public @NotNull InteractionResultHolder<ItemStack> use(@NotNull Level pLevel, Player pPlayer, @NotNull InteractionHand pUsedHand) {
         final ItemStack handItem = pPlayer.getItemInHand(pUsedHand);
 
         if (!pPlayer.getItemInHand(CommonUtil.getOffhand(pUsedHand)).is(getAccessoryItem())) {
@@ -56,6 +58,7 @@ public class AccessoryInstrumentItem extends CreditableInstrumentItem {
         return super.use(pLevel, pPlayer, pUsedHand);
     }
 
+    @SuppressWarnings("resource")
     public void onAccessoryUsed(final InstrumentPlayedEventArgs<?> args, final ItemStack accessory) {
         if (!accessory.isDamageableItem())
             return;
@@ -66,6 +69,7 @@ public class AccessoryInstrumentItem extends CreditableInstrumentItem {
         //TODO entities in general (fix following)
         if (!args.isByPlayer())
             return;
+        //noinspection OptionalGetWithoutIsPresent
         final Player player = (Player) args.entityInfo().get().entity;
 
         accessory.hurtAndBreak(
@@ -84,10 +88,14 @@ public class AccessoryInstrumentItem extends CreditableInstrumentItem {
 
 
     // Call AccessoryInstrumentItem#onAccessoryUsed
-    static {
-        InstrumentPlayedEvent.EVENT.register(AccessoryInstrumentItem::onInstrumentPlayedEvent);
+    public static void register() {
+        InstrumentPlayedEvent.EVENT.register((args) -> {
+            onInstrumentPlayedEvent(args);
+            return EventResult.pass();
+        });
     }
 
+    @SuppressWarnings({"resource", "OptionalGetWithoutIsPresent"})
     public static void onInstrumentPlayedEvent(final InstrumentPlayedEventArgs<?> args) {
         if (args.level().isClientSide)
             return;

@@ -1,0 +1,207 @@
+# Even More Instruments — 1.20.1 Multiloader Migration Plan
+
+> **Status:** Phases 0–1 committed. Phase 2 done and **uncommitted, for review**: both loaders build
+> (`./gradlew build`, incl. server jars). Nothing launched in-game.
+> This port follows Genshin Instruments' (GI) finished multiloader migration and applies what it learned
+> from the start, instead of rediscovering it. GI's plan: `../Genshin-Instruments-Multiloader/docs/MIGRATION_PLAN.md`.
+
+## Donors
+
+| | Forge | Fabric |
+|---|---|---|
+| Repo | `Even-More-Instruments` (archived), branch `1.20.1` | `Even-More-Instruments-Fabric` (archived), branch `1.20.1` |
+| Version | 6.1.4 | 6.1.4 |
+| Java files | 78 | 87 |
+| Built on | GI Forge 5.0 | GI Fabric 5.0 |
+
+Both are read-only references. Resources are identical apart from loader metadata and the mixin configs
+(252 `.ogg`, same list, same bytes).
+
+## What EMI contains
+
+- **Instruments:** violin (+ bow accessory), guitar, pipa, shamisen (+ bachi accessory), koto (block),
+  trombone, saxophone, keyboard (block, on a keyboard stand), and the note-block instrument (one screen
+  per vanilla note-block sound). Screens extend GI's grid/held screens; sounds go through GI's
+  `NoteSoundRegistrar` / `HeldNoteSoundRegistrar`.
+- **The looper:** a block entity that records notes played near it onto a writable record and loops them,
+  driven by redstone; the looper adapter item; record cloning recipe; burned (pre-recorded) records loaded
+  from data packs (`RecordRepository`); the `/emirecord` command; a `looperMaxNotes` game rule; a
+  "record injected" advancement trigger; a record button injected into GI's instrument screens
+  (`LooperOverlayInjector`); a parrot-dances-to-looper mixin.
+- **Networking:** 6 packets (4 S2C, 2 C2S) on GI's `IModPacket`.
+- **Client config:** sound type per instrument (violin, pipa), via Forge Config API.
+
+## How the donors diverge
+
+Fabric is canonical where they differ, as it was for GI: its code already avoids loader types in most
+places. Divergence, largest first:
+
+- **Registration** (`ModItems`, `ModBlocks`, `ModBlockEntities`, `ModSounds`, `ModRecipeSerializers`,
+  `EMIModCreativeModeTabs`): Forge `DeferredRegister`/`RegistryObject.get()` vs Fabric direct `Registry`.
+  The creative tab id also differs: Forge `music_production_tab`, Fabric `instrument_accessories_tab`.
+- **Networking** (`EMIPacketHandler` + every packet's `handle`): Forge `SimpleChannel` (protocol `1.1`)
+  vs Fabric `FabricPacket`/`PacketSender`.
+- **Events:** Forge `@SubscribeEvent` vs Fabric callbacks, for GI's events and for game events (logout,
+  commands, server lifecycle, screen init/keypress/close, resource reload, keybinds).
+- **Player recording state:** Forge capability (`RecordingCapability`) vs Fabric entity NBT mixin
+  (`LooperRecordEntityData`). Same two fields.
+- **Block-entity mod tag:** Forge `BlockEntity#getPersistentData()` vs Fabric `BlockEntityNBTInjector` mixin.
+- **Forge hooks Fabric re-creates with mixins:** `IForgeItem#getMaxStackSize(ItemStack)` →
+  `ItemInjector` + `IDynamicStackSize`; `IForgeBlock#canConnectRedstone` → `RedstoneWireConnectorInjector`
+  + `IRedstoneWireConnector`; AT on `GameRules.IntegerValue#create` → `GameRuleIntegerInvoker`.
+- **`KeyboardStandBlock`:** Forge drops the keyboard in `onDestroyedByPlayer` (skips creative); Fabric in
+  `onRemove` (any removal, no creative check).
+- **`LooperBlockEntity`:** Fabric moved `stopAndClearHeldSounds()` from the start of recording to the reset.
+  Fabric also adds `REDSTONE_PLAY_SIGNAL_TOGGLE` docs on `LooperBlock`.
+- **`RecordRepository`:** Forge `SimpleJsonResourceReloadListener` vs Fabric listener with its own path
+  stripping (`stripFullPath`), so record ids differ in shape between the two. Reconcile in Phase 3.
+- **Forge mixins exist too:** `ParrotLooperDanceInjector` (both) and `ScreenAccessor` (Forge, used to
+  remove the record button).
+
+## Design (what GI taught, applied from day one)
+
+1. **Architectury API is a hard dependency from the start** (GI 5.2 requires it anyway). No hand-rolled
+   service layer: `DeferredRegister`/`RegistrySupplier`, `NetworkManager`, `KeyMappingRegistry`,
+   `ReloadListenerRegistry`, `CreativeTabRegistry`, `CommandRegistrationEvent`, `PlayerEvent`,
+   `ClientGuiEvent`/`ClientScreenInputEvent`, `GameInstance.getServer()`, `Platform`.
+2. **Client/server source split from the start**: `common/src/client` + Fabric `splitEnvironmentSourceSets`.
+   Packet handlers with client bodies go through an EMI `ClientBridge` (main) / `ClientBridgeImpl`
+   (client), mirroring GI.
+3. **Only two real seams remain**, as in GI: player entity data and block-entity data. Same minimal shape
+   (`getModTag(...)`), loaded with `ServiceLoader`. Forge backs both with Forge's `getPersistentData()`
+   (no capability, no mixin; the block-entity one is what the Forge donor already used, so old Forge
+   worlds keep their looper data). Fabric keeps its two NBT mixins.
+4. **Forge hooks without mixins:** declare the Forge-signature methods in common (`getMaxStackSize(ItemStack)`,
+   `canConnectRedstone(BlockState, BlockGetter, BlockPos, Direction)`) - they override `IForgeItem` /
+   `IForgeBlock` defaults at runtime on Forge, and the Fabric mixins call the same methods. Access via
+   AT (common/Forge) + access widener (Fabric) instead of invoker mixins.
+5. **Mixins only fire events or call one method.** `ScreenAccessor` is replaced by an AT/AW on
+   `Screen#removeWidget`, and `GameRuleIntegerInvoker` by an AT/AW on `GameRules.IntegerValue#create`.
+   `ParrotLooperDanceInjector` lives in `common/src/client` but is only wired on Fabric for now: wiring it on
+   Forge needs ModDevGradle's mixin setup (annotation processor, refmap, `MixinConfigs`), which GI's Forge
+   build deliberately has none of. **Until then, parrots don't dance to loopers on Forge** - decide in Phase 3
+   whether that is worth Forge's first mixin.
+6. **Registration ordering traps (from GI):** Forge client registration events fire from `Minecraft`'s
+   constructor, before client setup, so client init runs at mod construction. Forge mods construct in
+   parallel - shared static collections stay concurrent.
+7. **Sounds register per namespace** through GI's `NoteSoundRegistrar`; on Forge EMI's constructor calls
+   `EventBuses.registerModEventBus(MODID, bus)` before anything registers, or Architectury throws.
+8. **Protocol handshake:** EMI gets a fresh `PROTOCOL_VERSION` and, on Forge, an empty `SimpleChannel`
+   carrying it, so mismatched EMI versions are refused at login (Architectury negotiates nothing).
+9. **No legacy shims:** GI 5.2 removed them; EMI ports straight onto the new API.
+10. **Server jar** comes with the baseline build (`serverJar`, assets excluded).
+
+## Consuming Genshin Instruments
+
+**`publishToMavenLocal` from `../Genshin-Instruments-Multiloader`**, resolved through an `exclusiveContent`
+`mavenLocal()` repository restricted to group `com.cstav` (`buildSrc/.../multiloader-common.gradle`).
+
+- `forge`: `modImplementation com.cstav:genshinstrument-forge-1.20.1:5.2` (ModDevGradle remaps it).
+- `fabric`: `modImplementation com.cstav:genshinstrument-fabric-1.20.1:5.2` (Loom remaps it).
+- `common`: `compileOnly com.cstav:genshinstrument-common-1.20.1:5.2`. GI's published common jar carries
+  its client classes too (screens, MIDI, themes), which EMI's client source set extends.
+
+A composite build (`includeBuild`) was rejected: it would run GI's ModDevGradle/Loom setup inside this build.
+
+**Release rule (maintainer decision): EMI is not published until GI 5.2 is published.** Before EMI's release,
+switch the GI dependencies from Maven Local to the CurseForge maven (Cursemaven), so the build resolves GI
+from a public repository rather than the maintainer's machine.
+
+## GI changes EMI needed *(made in GI's `feat/emi-api` worktree, unreleased - publish it to Maven Local first)*
+
+1. **GI's common client classes are published**, in the common jar itself. EMI's common client code compiles
+   against the artifact; the former stopgap on GI's build directory is gone.
+2. **`InitiatorID.Type.BLOCK`** (`"block"` on the wire, as the donor's). The looper is
+   `new InitiatorID(Type.BLOCK, "x..y..z..")`, the donor's identifier.
+3. **Packet ids are per mod**: GI's `ModPacketHandler` takes a namespace. `EMIPacketHandler` is one under
+   `evenmoreinstruments`; EMI's packets implement GI's `IModPacket` directly (`EMIModPacket` is gone).
+4. **Forge key conflict context is shared**: EMI's instrument keys use GI's
+   `InstrumentKeyConflictContext.INSTANCE` (Forge module), as the Forge donor shared GI's.
+5. **`GICreativeModeTabs.INSTRUMENTS_TAB` is public.** EMI's tab is ordered after it through the
+   `ICreativeTabHelper` service: Forge's `withTabsBefore`, a no-op on Fabric (Fabric API 1.20.1 has no tab
+   ordering; mod tabs appear in registration order).
+6. **GI no longer declares bare `com.cstav:<project>` capabilities**, nor does its Fabric artifact depend on
+   its common one. EMI's own group (`com.cstav.evenmoreinstruments`) is now no longer needed to avoid the
+   collision, but is kept: reverting it is Stav's call (it changes EMI's published coordinates).
+
+## Phases
+
+### Phase 0 — Baseline *(done, committed)*
+GI's build copied and renamed; private GitHub repo created; nothing pushed.
+
+### Phase 1 — Land the donor *(done, committed raw, does not build)*
+Fabric donor's sources into their final source sets in one raw commit: client packages to
+`common/src/client`, the rest to `common/src/main`, the Fabric mixins and their util interfaces to
+`fabric/src/main` (required) and `fabric/src/client` (parrot), resources to `common/src/main/resources`.
+Forge-only donor files are not landed; their behaviour is folded in during Phase 3.
+
+### Phase 2 — Make it build on GI 5.2 + Architectury *(done, uncommitted)*
+1. Registries → Architectury `DeferredRegister`; Fabric-style direct fields become `RegistrySupplier`s.
+2. Networking → `EMIPacketHandler` on GI's `ModPacketHandler` (own namespace), `ClientBridge`.
+3. GI API breaks: Architectury events (`EventResult`, args records), `InstrumentOpenStateChangedEventArgs`
+   record accessors, `InitiatorID.Type`, `RegistrarParam`, arm poses through `InstrumentArmPoses`,
+   no `NoteButton` constructors on C2S packets, `IModPacket.handle(Player)`.
+4. Game/client events → Architectury.
+5. Seams: player and block-entity mod tag; config registration in each loader entrypoint.
+6. Loader modules: Forge entrypoint (mod bus, empty protocol channel, client init at construction, key
+   conflict context, config), Fabric entrypoints, `fabric.mod.json`, `mods.toml`, AT + AW.
+
+### Phase 3 — Reconcile the divergences
+`KeyboardStandBlock` drop (use vanilla `playerWillDestroy` to keep Forge's creative check, or Fabric's
+`onRemove` - decide), `LooperBlockEntity` held-sound clearing order, `RecordRepository` record ids (Forge's
+listener vs Fabric's `stripFullPath` - must produce identical ids so burned records and `/emirecord` agree),
+creative tab id (`music_production_tab`, Forge's, matching the translation key), the Forge config file name
+(`evenmore_instrument_configs.toml`) on both loaders.
+
+### Phase 3.5 — Triage the donors' GitHub issues
+As GI did: fixed by the port / fix here / out of scope. Open as of 2026-11-29 (Forge repo only; the Fabric
+and NeoForge repos have none): `#23` public TODO list (skim for bugs), `#19` a tag missing an item (check
+1.20.1), `#17` harp/basedrum recipe (reported on 1.21.1 - check 1.20.1), `#20` / `#22` (NeoForge 1.21.1 and
+Fabric 1.21 on ARM - likely out of scope), `#21` / `#14` / `#13` (feature requests - out of scope).
+
+### Phase 4 — Verify in-game *(Stav)*
+Both clients + both dedicated servers (and `-server` jars); every instrument; looper record/play/redstone,
+adapter, cloning, burned records, `/emirecord`; record button on GI screens; parrots; config; keybinds;
+save compatibility with worlds from the old Forge and Fabric jars (looper NBT, records).
+
+- **Data-pack burned records** now load through vanilla's `SimpleJsonResourceReloadListener` instead of the
+  donor's `stripFullPath`. Check that built-in and data-pack records resolve to the same ids as before
+  (`<namespace>:<path>`, no `evenmoreinstruments/records/` prefix, no `.json`), and that `/emirecord` and
+  the record items still find them. Expected differences: a file name with extra dots (`my.song.json`) now
+  keeps them (`my.song`, was `my`); JSON is parsed strictly; a duplicate id logs an error instead of
+  silently overwriting.
+
+### Phase 5 — Cut over
+Changelog (API/behaviour changes, new GI 5.2 + Architectury requirement), publish. Donor repos stay archived
+as they are.
+
+## Phase 2 notes (what changed against the donors)
+
+- **Registries:** every registry class uses an Architectury `DeferredRegister`; items, blocks, block-entity
+  types and the recipe serializer are `RegistrySupplier`s (Forge-donor style, `.get()`), and tab placement
+  goes through GI's `Supplier` overloads of `GICreativeModeTabs`.
+- **Networking:** `EMIPacketHandler` is a GI `ModPacketHandler` under EMI's namespace (receivers per
+  direction, S2C only on a physical client). `LooperPlayStatePacket`
+  and `SyncModTagPacket` use the handler's player instead of `Minecraft.getInstance()`; the two client-bodied
+  packets and `LooperAdapterItem`'s shift check go through `ClientBridge` (replacing `ClientBulgaria`).
+- **Events:** Architectury `PlayerEvent.PLAYER_QUIT` (looper logout), `CommandRegistrationEvent`,
+  `LootEvent.MODIFY_LOOT_TABLE` (built-in tables only), `ReloadListenerRegistry` (burned records),
+  `ClientGuiEvent.INIT_POST` / `SET_SCREEN` + `ClientScreenInputEvent.KEY_PRESSED_PRE` (record button),
+  `KeyMappingRegistry`, `GameInstance.getServer()`. GI's events now return `EventResult`.
+- **Burned records:** the Forge donor's vanilla `SimpleJsonResourceReloadListener` replaces the Fabric
+  donor's listener + `stripFullPath`; both produce `<namespace>:<path without .json>`, so ids are unchanged.
+- **`LooperBlockEntity.getPersistentData()` → `getLooperData()`:** on Forge the old name overrode Forge's own
+  method, which the data seam reads through.
+- **Null safety:** instrument position/hand and the server instance are null-checked where GI 5.2 now
+  marks them nullable.
+- **Build:** EMI's Maven group is `com.cstav.evenmoreinstruments`, not `com.cstav` - GI's published modules
+  declare bare `com.cstav:fabric`/`:forge`/`:common` capabilities, which clash with this build's own
+  projects of the same names (GI change 6 below).
+
+## Decisions
+
+- **Version: 6.2 proposed** (donors are 6.1.4). Only the second number goes up, per Stav's rule that API
+  breaks don't bump the major. Set in `gradle.properties`; confirm before release.
+- **`PROTOCOL_VERSION`: `2.0`** - fresh, differs from the Forge donor's `1.1`, so old and new refuse each other.
+- **Declared license:** the donors declare `All rights reserved` in metadata but ship GPL-3.0 `LICENSE` +
+  `NOTICE.md`. Kept as the donors had it; **Stav to confirm** which is meant.

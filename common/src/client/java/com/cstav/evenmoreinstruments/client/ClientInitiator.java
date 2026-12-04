@@ -1,6 +1,5 @@
 package com.cstav.evenmoreinstruments.client;
 
-import com.cstav.evenmoreinstruments.EMIMain;
 import com.cstav.evenmoreinstruments.client.gui.instrument.LooperOverlayInjector;
 import com.cstav.evenmoreinstruments.client.gui.instrument.guitar.GuitarScreen;
 import com.cstav.evenmoreinstruments.client.gui.instrument.keyboard.KeyboardScreen;
@@ -11,22 +10,19 @@ import com.cstav.evenmoreinstruments.client.gui.instrument.saxophone.SaxophoneSc
 import com.cstav.evenmoreinstruments.client.gui.instrument.shamisen.ShamisenScreen;
 import com.cstav.evenmoreinstruments.client.gui.instrument.trombone.TromboneScreen;
 import com.cstav.evenmoreinstruments.client.gui.instrument.violin.ViolinScreen;
-import com.cstav.evenmoreinstruments.networking.EMIPacketHandler;
+import com.cstav.evenmoreinstruments.util.ClientBridge;
 import com.cstav.genshinstrument.client.gui.screen.instrument.InstrumentScreenRegistry;
 import com.cstav.genshinstrument.client.gui.screen.instrument.partial.InstrumentScreen;
 import com.cstav.genshinstrument.util.CommonUtil;
-import fuzs.forgeconfigapiport.api.config.v2.ForgeConfigRegistry;
-import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraftforge.fml.config.ModConfig;
 
 import java.util.Map;
 import java.util.function.Supplier;
 
 @Environment(EnvType.CLIENT)
-public class ClientInitiator implements ClientModInitializer {
+public class ClientInitiator {
 
     private static final Class<?>[] LOAD_ME = new Class[] {
         // Load this ourselves because it's not included
@@ -47,13 +43,10 @@ public class ClientInitiator implements ClientModInitializer {
     );
 
 
-    @Override
-    public void onInitializeClient() {
-        EMIPacketHandler.registerClientPackets();
-        
-        KeyMappings.load();
+    public static void initClient() {
+        ClientBridge.install(new ClientBridgeImpl());
 
-        ForgeConfigRegistry.INSTANCE.register(EMIMain.MODID, ModConfig.Type.CLIENT, ModClientConfigs.CONFIGS);
+        KeyMappings.load();
 
         CommonUtil.loadClasses(LOAD_ME);
         InstrumentScreenRegistry.register(INSTRUMENTS);

@@ -4,7 +4,7 @@ import com.cstav.evenmoreinstruments.EMIMain;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import dev.architectury.registry.client.keymappings.KeyMappingRegistry;
 import net.minecraft.client.KeyMapping;
 import org.lwjgl.glfw.GLFW;
 
@@ -12,25 +12,27 @@ import org.lwjgl.glfw.GLFW;
 public class KeyMappings {
     public static final String CATEGORY = EMIMain.MODID+".keymaps";
 
-    public static void load() {}
-    
     public static final KeyMapping
-        INSTRUMENT_TYPE_MODIFIER = KeyBindingHelper.registerKeyBinding(
-            new KeyMapping(
-                CATEGORY+".instrument_type_modifier",
-                InputConstants.Type.KEYSYM,
-                GLFW.GLFW_KEY_RIGHT_ALT,
-                CATEGORY
-            )
+        INSTRUMENT_TYPE_MODIFIER = new KeyMapping(
+            CATEGORY+".instrument_type_modifier",
+            InputConstants.Type.KEYSYM,
+            GLFW.GLFW_KEY_RIGHT_ALT,
+            CATEGORY
         ),
-        RECORD = KeyBindingHelper.registerKeyBinding(
-            new KeyMapping(
-                CATEGORY+".record",
-                InputConstants.Type.KEYSYM,
-                GLFW.GLFW_KEY_GRAVE_ACCENT,
-                CATEGORY
-            )
+        RECORD = new KeyMapping(
+            CATEGORY+".record",
+            InputConstants.Type.KEYSYM,
+            GLFW.GLFW_KEY_GRAVE_ACCENT,
+            CATEGORY
         )
     ;
+
+    /**
+     * On Forge, the keys' conflict context is set by the Forge module afterwards
+     */
+    public static void load() {
+        KeyMappingRegistry.register(INSTRUMENT_TYPE_MODIFIER);
+        KeyMappingRegistry.register(RECORD);
+    }
 
 }

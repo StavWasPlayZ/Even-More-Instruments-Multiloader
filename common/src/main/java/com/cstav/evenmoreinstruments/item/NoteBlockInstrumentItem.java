@@ -6,6 +6,7 @@ import com.cstav.genshinstrument.item.InstrumentItem;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.properties.NoteBlockInstrument;
+import org.jetbrains.annotations.NotNull;
 
 public class NoteBlockInstrumentItem extends InstrumentItem {
     public static final String NOTEBLOCK_INSTRUMENT_SUFFIX = "_note_block_instrument";
@@ -21,7 +22,7 @@ public class NoteBlockInstrumentItem extends InstrumentItem {
     
 
     @Override
-    public Component getName(ItemStack pStack) {
+    public @NotNull Component getName(@NotNull ItemStack pStack) {
         return Component.translatable("item.evenmoreinstruments.note_block_instrument", getInstrumentName());
     }
 

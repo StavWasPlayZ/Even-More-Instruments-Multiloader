@@ -1,12 +1,7 @@
 package com.cstav.evenmoreinstruments.networking.packet;
 
-import com.cstav.evenmoreinstruments.client.gui.instrument.noteblockinstrument.NoteBlockInstrumentScreen;
+import com.cstav.evenmoreinstruments.util.ClientBridge;
 import com.cstav.genshinstrument.networking.IModPacket;
-
-import net.fabricmc.api.EnvType;
-import net.fabricmc.api.Environment;
-import net.fabricmc.fabric.api.networking.v1.PacketSender;
-import net.minecraft.client.Minecraft;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.state.properties.NoteBlockInstrument;
@@ -19,6 +14,7 @@ public class OpenNoteBlockInstrumentPacket implements IModPacket {
         this.instrument = instrument;
     }
 
+    @SuppressWarnings("unused") // Called reflectively by IModPacket#decode
     public OpenNoteBlockInstrumentPacket(final FriendlyByteBuf buf) {
         instrument = buf.readEnum(NoteBlockInstrument.class);
     }
@@ -29,13 +25,8 @@ public class OpenNoteBlockInstrumentPacket implements IModPacket {
 
 
     @Override
-    public void handle(Player player, PacketSender sender) {
-        openScreen();
-    }
-    
-    @Environment(EnvType.CLIENT)
-    private void openScreen() {
-        Minecraft.getInstance().setScreen(new NoteBlockInstrumentScreen(instrument));
+    public void handle(final Player player) {
+        ClientBridge.get().openNoteBlockInstrumentScreen(instrument);
     }
 
 }

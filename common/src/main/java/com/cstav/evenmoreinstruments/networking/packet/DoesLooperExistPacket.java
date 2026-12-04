@@ -6,7 +6,6 @@ import com.cstav.evenmoreinstruments.networking.EMIPacketHandler;
 import com.cstav.evenmoreinstruments.util.LooperUtil;
 import com.cstav.genshinstrument.networking.IModPacket;
 import com.cstav.genshinstrument.util.InstrumentEntityData;
-import net.fabricmc.fabric.api.networking.v1.PacketSender;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
@@ -35,6 +34,7 @@ public class DoesLooperExistPacket implements IModPacket {
         this.hand = Optional.empty();
     }
 
+    @SuppressWarnings("unused") // Called reflectively by IModPacket#decode
     public DoesLooperExistPacket(FriendlyByteBuf buf) {
         hand = buf.readOptional((fbb) -> fbb.readEnum(InteractionHand.class));
     }
@@ -45,7 +45,7 @@ public class DoesLooperExistPacket implements IModPacket {
     }
 
     @Override
-    public void handle(Player lPlayer, PacketSender responseSender) {
+    public void handle(final Player lPlayer) {
         final ServerPlayer player = (ServerPlayer) lPlayer;
         final Level level = player.level();
 
@@ -55,15 +55,19 @@ public class DoesLooperExistPacket implements IModPacket {
             final ItemStack instrumentItem = player.getItemInHand(hand.get());
             looperBE = LooperUtil.getFromItemInstrument(level, instrumentItem);
 
-            if (looperBE != null)
-                // For items, also check if we are too far away
-                if (!looperBE.getBlockPos().closerToCenterThan(player.position(), MAX_RECORD_DIST)) {
-                    looperBE = null;
-                    LooperUtil.remLooperTag(instrumentItem);
-                }
+            // For items, also check if we are too far away
+            if ((looperBE != null) && !looperBE.getBlockPos().closerToCenterThan(player.position(), MAX_RECORD_DIST)) {
+                looperBE = null;
+                LooperUtil.remLooperTag(instrumentItem);
+            }
         } else {
             final BlockPos instrumentBlockPos = InstrumentEntityData.getBlockPos(player);
+            if (instrumentBlockPos == null)
+                return;
+
             final BlockEntity instrumentBlockEntity = level.getBlockEntity(instrumentBlockPos);
+            if (instrumentBlockEntity == null)
+                return;
 
             looperBE = LooperUtil.getFromBlockInstrument(level, instrumentBlockEntity);
 
@@ -76,8 +80,9 @@ public class DoesLooperExistPacket implements IModPacket {
 
         }
 
-        if (looperBE == null)
+        if (looperBE == null) {
             EMIPacketHandler.sendToClient(new LooperUnplayablePacket(), player);
+        }
     }
 
 }

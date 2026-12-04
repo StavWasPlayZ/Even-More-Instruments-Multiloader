@@ -2,7 +2,6 @@ package com.cstav.evenmoreinstruments.networking.packet;
 
 import com.cstav.evenmoreinstruments.util.LooperRecordStateUtil;
 import com.cstav.genshinstrument.networking.IModPacket;
-import net.fabricmc.fabric.api.networking.v1.PacketSender;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -19,6 +18,7 @@ public class LooperRecordStatePacket implements IModPacket {
         this.usedHand = Optional.ofNullable(usedHand);
     }
 
+    @SuppressWarnings("unused") // Called reflectively by IModPacket#decode
     public LooperRecordStatePacket(final FriendlyByteBuf buf) {
         recording = buf.readBoolean();
         usedHand = buf.readOptional((fbb) -> fbb.readEnum(InteractionHand.class));
@@ -31,7 +31,7 @@ public class LooperRecordStatePacket implements IModPacket {
     }
 
     @Override
-    public void handle(Player lPlayer, PacketSender responseSender) {
+    public void handle(final Player lPlayer) {
         LooperRecordStateUtil.handle((ServerPlayer) lPlayer, usedHand, recording);
     }
 

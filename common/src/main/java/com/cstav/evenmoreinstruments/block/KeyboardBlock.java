@@ -12,6 +12,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
+import org.jetbrains.annotations.NotNull;
 
 public class KeyboardBlock extends DoubleInstrumentBlock {
     public static final VoxelShape
@@ -33,7 +34,8 @@ public class KeyboardBlock extends DoubleInstrumentBlock {
     }
 
     @Override
-    public VoxelShape getShape(BlockState pState, BlockGetter pLevel, BlockPos pPos, CollisionContext pContext) {
+    @SuppressWarnings("deprecation")
+    public @NotNull VoxelShape getShape(BlockState pState, @NotNull BlockGetter pLevel, @NotNull BlockPos pPos, @NotNull CollisionContext pContext) {
         final Direction facing = pState.getValue(FACING);
         final boolean southOrNorth = (facing == Direction.SOUTH) || (facing == Direction.NORTH);
 

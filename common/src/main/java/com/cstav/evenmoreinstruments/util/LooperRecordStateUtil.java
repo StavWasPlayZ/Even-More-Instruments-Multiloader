@@ -29,8 +29,11 @@ public class LooperRecordStateUtil {
         }
     }
 
+    @SuppressWarnings("resource")
     public static void handleBlock(ServerPlayer player, boolean recording) {
         final BlockPos instrumentBlockPos = InstrumentEntityData.getBlockPos(player);
+        if (instrumentBlockPos == null)
+            return;
 
         final BlockEntity instrumentBlock = player.level().getBlockEntity(instrumentBlockPos);
         final CompoundTag looperTag = LooperUtil.looperTag(instrumentBlock);
@@ -69,6 +72,7 @@ public class LooperRecordStateUtil {
         changeRecordingState(player, lbe, () -> LooperUtil.remLooperTag(instrumentItem), recording);
     }
 
+    @SuppressWarnings("resource")
     public static void changeRecordingState(ServerPlayer player, LooperBlockEntity lbe,
                                             Runnable looperTagRemover,
                                             boolean recording) {

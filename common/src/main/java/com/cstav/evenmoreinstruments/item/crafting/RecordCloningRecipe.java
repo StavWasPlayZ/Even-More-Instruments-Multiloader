@@ -11,6 +11,7 @@ import net.minecraft.world.item.crafting.CraftingBookCategory;
 import net.minecraft.world.item.crafting.CustomRecipe;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.level.Level;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.Optional;
 
@@ -23,27 +24,25 @@ public class RecordCloningRecipe extends CustomRecipe {
      * Used to check if a recipe matches current crafting inventory
      */
     @Override
-    public boolean matches(CraftingContainer pInv, Level pLevel) {
+    public boolean matches(@NotNull CraftingContainer pInv, @NotNull Level pLevel) {
         return getIngredientsFromContainer(pInv).isPresent();
     }
     private static boolean isWritableRecord(final ItemStack stack) {
-        return stack.is(ModItems.RECORD_WRITABLE) && !((WritableRecordItem)stack.getItem()).isBurned(stack);
+        return stack.is(ModItems.RECORD_WRITABLE.get()) && !((WritableRecordItem)stack.getItem()).isBurned(stack);
     }
     private static boolean isBurnedRecord(final ItemStack stack) {
-        return stack.is(ModItems.RECORD_WRITABLE) && ((WritableRecordItem)stack.getItem()).isBurned(stack);
+        return stack.is(ModItems.RECORD_WRITABLE.get()) && ((WritableRecordItem)stack.getItem()).isBurned(stack);
     }
 
     @Override
-    public ItemStack assemble(CraftingContainer pContainer, RegistryAccess pRegistryAccess) {
-        final Optional<ItemStack[]> ingredients = getIngredientsFromContainer(pContainer);
-        if (ingredients.isEmpty())
-            return ItemStack.EMPTY;
-
-        return ingredients.get()[1].copyWithCount(1);
+    public @NotNull ItemStack assemble(@NotNull CraftingContainer pContainer, @NotNull RegistryAccess pRegistryAccess) {
+        return getIngredientsFromContainer(pContainer)
+            .map((ingredients) -> ingredients[1].copyWithCount(1))
+            .orElse(ItemStack.EMPTY);
     }
 
     @Override
-    public NonNullList<ItemStack> getRemainingItems(CraftingContainer pInv) {
+    public @NotNull NonNullList<ItemStack> getRemainingItems(CraftingContainer pInv) {
         final NonNullList<ItemStack> result = NonNullList.withSize(pInv.getContainerSize(), ItemStack.EMPTY);
 
         for (int i = 0; i < result.size(); ++i) {
@@ -105,8 +104,8 @@ public class RecordCloningRecipe extends CustomRecipe {
 
 
     @Override
-    public RecipeSerializer<?> getSerializer() {
-        return ModRecipeSerializers.RECORD_CLONING;
+    public @NotNull RecipeSerializer<?> getSerializer() {
+        return ModRecipeSerializers.RECORD_CLONING.get();
     }
 
     /**

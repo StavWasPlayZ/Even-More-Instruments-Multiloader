@@ -14,7 +14,7 @@ class ViolinItem extends AccessoryInstrumentItem {
         super((player) -> InstrumentPacketUtil.sendOpenPacket(
                 player, new ResourceLocation(EMIMain.MODID, "violin")
             ),
-            (InstrumentAccessoryItem) ModItems.VIOLIN_BOW,
+            (InstrumentAccessoryItem) ModItems.VIOLIN_BOW.get(),
             "Philharmonia"
         );
     }

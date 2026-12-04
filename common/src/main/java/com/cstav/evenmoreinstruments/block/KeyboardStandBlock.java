@@ -28,6 +28,7 @@ import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
+import org.jetbrains.annotations.NotNull;
 
 public class KeyboardStandBlock extends AbstractInstrumentBlock {
     public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
@@ -38,7 +39,11 @@ public class KeyboardStandBlock extends AbstractInstrumentBlock {
         WITH_KEYBOARD_SHAPE = Block.box(0.0D, 0.0D, 0.0D, 16.0D, 12.0D, 16.0D);
 
     @Override
-    public VoxelShape getShape(BlockState pState, BlockGetter pLevel, BlockPos pPos, CollisionContext pContext) {
+    @SuppressWarnings("deprecation")
+    public @NotNull VoxelShape getShape(BlockState pState,
+                                        @NotNull BlockGetter pLevel,
+                                        @NotNull BlockPos pPos,
+                                        @NotNull CollisionContext pContext) {
         return pState.getValue(HAS_KEYBOARD) ? WITH_KEYBOARD_SHAPE : BASE_SHAPE;
     }
 
@@ -51,8 +56,9 @@ public class KeyboardStandBlock extends AbstractInstrumentBlock {
     }
 
     @Override
-    public InteractionResult use(BlockState pState, Level pLevel, BlockPos pPos, Player pPlayer, InteractionHand pHand,
-            BlockHitResult pHit) {
+    @SuppressWarnings("deprecation")
+    public @NotNull InteractionResult use(BlockState pState, @NotNull Level pLevel, @NotNull BlockPos pPos, @NotNull Player pPlayer, @NotNull InteractionHand pHand,
+            @NotNull BlockHitResult pHit) {
         if (!pState.getValue(HAS_KEYBOARD))
             return InteractionResult.FAIL;
 
@@ -60,11 +66,12 @@ public class KeyboardStandBlock extends AbstractInstrumentBlock {
     }
 
     @Override
-    public void onRemove(BlockState arg0, Level arg1, BlockPos arg2, BlockState arg3, boolean arg4) {
+    @SuppressWarnings("deprecation")
+    public void onRemove(@NotNull BlockState arg0, Level arg1, @NotNull BlockPos arg2, @NotNull BlockState arg3, boolean arg4) {
         //NOTE: Does not check for creative, because no context is given
         if (!arg1.isClientSide && arg0.getValue(HAS_KEYBOARD))
             arg1.addFreshEntity(
-                new ItemEntity(arg1, arg2.getX(), arg2.getY(), arg2.getZ(), new ItemStack(ModItems.KEYBOARD))
+                new ItemEntity(arg1, arg2.getX(), arg2.getY(), arg2.getZ(), new ItemStack(ModItems.KEYBOARD.get()))
             );
 
         super.onRemove(arg0, arg1, arg2, arg3, arg4);
@@ -77,7 +84,8 @@ public class KeyboardStandBlock extends AbstractInstrumentBlock {
     }
 
     @Override
-    public RenderShape getRenderShape(BlockState pState) {
+    @SuppressWarnings("deprecation")
+    public @NotNull RenderShape getRenderShape(@NotNull BlockState pState) {
         return RenderShape.MODEL;
     }
 
@@ -88,7 +96,7 @@ public class KeyboardStandBlock extends AbstractInstrumentBlock {
     }
 
     @Override
-    public InstrumentBlockEntity newBlockEntity(BlockPos arg0, BlockState arg1) {
+    public InstrumentBlockEntity newBlockEntity(@NotNull BlockPos arg0, @NotNull BlockState arg1) {
         return new ModInstrumentBlockEntity(arg0, arg1);
     }
 

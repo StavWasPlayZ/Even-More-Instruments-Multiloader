@@ -14,6 +14,7 @@ dependencies {
     implementation project(":common")
 
     modApi "dev.architectury:architectury-fabric:${architectury_version}"
+    modImplementation "com.cstav:genshinstrument-fabric-1.20.1:${genshinstrument_version}"
     modApi "fuzs.forgeconfigapiport:forgeconfigapiport-fabric:${forgeconfigapiport_version}"
     // Dev runs only, to test the config button. Architectury provides the screen to it.
     modLocalRuntime "com.terraformersmc:modmenu:${modmenu_version}"

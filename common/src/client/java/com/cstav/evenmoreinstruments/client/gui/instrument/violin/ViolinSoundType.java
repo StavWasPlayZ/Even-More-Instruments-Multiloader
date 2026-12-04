@@ -14,7 +14,7 @@ public enum ViolinSoundType implements CyclableSoundType<ViolinSoundType> {
     HALF_NOTE(() -> ModSounds.VIOLIN_HALF_NOTE);
 
     private final Supplier<NoteSound[]> soundArr;
-    private ViolinSoundType(final Supplier<NoteSound[]> soundType) {
+    ViolinSoundType(final Supplier<NoteSound[]> soundType) {
         this.soundArr = soundType;
     }
 

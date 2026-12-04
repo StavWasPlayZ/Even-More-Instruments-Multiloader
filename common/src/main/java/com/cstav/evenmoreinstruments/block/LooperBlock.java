@@ -20,6 +20,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.EntityBlock;
@@ -33,6 +34,7 @@ import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.level.redstone.Redstone;
 import net.minecraft.world.phys.BlockHitResult;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
@@ -74,9 +76,9 @@ public class LooperBlock extends Block implements EntityBlock, IRedstoneWireConn
 
 
     @Override
-    public void setPlacedBy(Level pLevel, BlockPos pPos, BlockState pState, @Nullable LivingEntity pPlacer, ItemStack pStack) {
+    public void setPlacedBy(Level pLevel, @NotNull BlockPos pPos, @NotNull BlockState pState, @Nullable LivingEntity pPlacer, @NotNull ItemStack pStack) {
         final boolean hasFootage = pLevel
-            .getBlockEntity(pPos, ModBlockEntities.LOOPER)
+            .getBlockEntity(pPos, ModBlockEntities.LOOPER.get())
             .orElseThrow()
             .hasFootage();
 
@@ -92,16 +94,16 @@ public class LooperBlock extends Block implements EntityBlock, IRedstoneWireConn
 
 
     @Override
-    public BlockEntity newBlockEntity(BlockPos pPos, BlockState pState) {
+    public BlockEntity newBlockEntity(@NotNull BlockPos pPos, @NotNull BlockState pState) {
         return new LooperBlockEntity(pPos, pState);
     }
 
     @Override
-    public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level pLevel, BlockState pState,
-                                                                  BlockEntityType<T> pBlockEntityType) {
+    public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level pLevel, @NotNull BlockState pState,
+                                                                  @NotNull BlockEntityType<T> pBlockEntityType) {
 
-        return (!pLevel.isClientSide && pBlockEntityType == ModBlockEntities.LOOPER)
-            ? (level, pos, state, be) -> ((LooperBlockEntity)(be)).tick(level, pos, state)
+        return (!pLevel.isClientSide && pBlockEntityType == ModBlockEntities.LOOPER.get())
+            ? (level, pos, state, be) -> ((LooperBlockEntity)(be)).tick(level, pos)
             : null;
     }
 
@@ -113,8 +115,9 @@ public class LooperBlock extends Block implements EntityBlock, IRedstoneWireConn
     //#region Looper interaction handlers
 
     @Override
-    public InteractionResult use(BlockState pState, Level pLevel, BlockPos pPos, Player pPlayer, InteractionHand pHand,
-                                 BlockHitResult pHit) {
+    @SuppressWarnings("deprecation")
+    public @NotNull InteractionResult use(@NotNull BlockState pState, Level pLevel, @NotNull BlockPos pPos, @NotNull Player pPlayer, @NotNull InteractionHand pHand,
+                                 @NotNull BlockHitResult pHit) {
         if (pLevel.isClientSide)
             return InteractionResult.CONSUME;
 
@@ -263,7 +266,7 @@ public class LooperBlock extends Block implements EntityBlock, IRedstoneWireConn
 
 
     @Override
-    public void playerWillDestroy(Level pLevel, BlockPos pPos, BlockState pState, Player pPlayer) {
+    public void playerWillDestroy(@NotNull Level pLevel, @NotNull BlockPos pPos, @NotNull BlockState pState, @NotNull Player pPlayer) {
         super.playerWillDestroy(pLevel, pPos, pState, pPlayer);
         if (pLevel.isClientSide())
             return;
@@ -285,8 +288,9 @@ public class LooperBlock extends Block implements EntityBlock, IRedstoneWireConn
     }
 
     @Override
-    public void neighborChanged(BlockState pState, Level pLevel, BlockPos pPos, Block pNeighborBlock,
-                                BlockPos pNeighborPos, boolean pMovedByPiston) {
+    @SuppressWarnings("deprecation")
+    public void neighborChanged(@NotNull BlockState pState, Level pLevel, @NotNull BlockPos pPos, @NotNull Block pNeighborBlock,
+                                @NotNull BlockPos pNeighborPos, boolean pMovedByPiston) {
         if (pLevel.isClientSide)
             return;
         if (!(pLevel.getBlockEntity(pPos) instanceof LooperBlockEntity lbe))
@@ -318,16 +322,24 @@ public class LooperBlock extends Block implements EntityBlock, IRedstoneWireConn
         return getPlayDir(state).getOpposite() == direction;
     }
 
+    // Forge's IForgeBlock hook. Common compiles against vanilla, hence no @Override.
+    @SuppressWarnings("unused")
+    public boolean canConnectRedstone(BlockState state, BlockGetter level, BlockPos pos, @Nullable Direction direction) {
+        return canConnectRedstone(state, direction);
+    }
+
 
     @Override
-    public boolean hasAnalogOutputSignal(BlockState pState) {
+    @SuppressWarnings("deprecation")
+    public boolean hasAnalogOutputSignal(@NotNull BlockState pState) {
         return true;
     }
     /**
      * @return A signal of 15 if this looper is activated. 0 otherwise.
      */
     @Override
-    public int getAnalogOutputSignal(BlockState pState, Level pLevel, BlockPos pPos) {
+    @SuppressWarnings("deprecation")
+    public int getAnalogOutputSignal(BlockState pState, @NotNull Level pLevel, @NotNull BlockPos pPos) {
         return (pState.getValue(PLAYING) ? 1 : 0) * Redstone.SIGNAL_MAX;
     }
 
@@ -335,13 +347,11 @@ public class LooperBlock extends Block implements EntityBlock, IRedstoneWireConn
 
 
     @Override
-    public boolean triggerEvent(BlockState pState, Level pLevel, BlockPos pPos, int pId, int pParam) {
-        switch (pId) {
-            case 42:
-                return emitNoteParticle(pLevel, pPos, pParam);
-        }
-
-        return false;
+    public boolean triggerEvent(@NotNull BlockState pState, @NotNull Level pLevel, BlockPos pPos, int pId, int pParam) {
+        return switch (pId) {
+            case 42 -> emitNoteParticle(pLevel, pPos, pParam);
+            default -> false;
+        };
     }
 
     protected boolean emitNoteParticle(Level level, BlockPos pos, int noteIndex) {

@@ -8,6 +8,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
+import org.jetbrains.annotations.NotNull;
 
 public class WritableRecordItem extends EMIRecordItem implements IDynamicStackSize {
     public WritableRecordItem(Properties properties) {
@@ -15,14 +16,15 @@ public class WritableRecordItem extends EMIRecordItem implements IDynamicStackSi
     }
 
     public boolean isBurned(final ItemStack stack) {
-        return (stack.getOrCreateTag().contains(CHANNEL_TAG, Tag.TAG_COMPOUND) &&
-               !stack.getTagElement(CHANNEL_TAG).getBoolean(WRITABLE_TAG))
+        final CompoundTag tag = stack.getOrCreateTag();
+
+        return (tag.contains(CHANNEL_TAG, Tag.TAG_COMPOUND) && !tag.getCompound(CHANNEL_TAG).getBoolean(WRITABLE_TAG))
                 // May also be media burned
-                || stack.getTag().contains(BurnedRecordItem.BURNED_MEDIA_TAG);
+                || tag.contains(BurnedRecordItem.BURNED_MEDIA_TAG);
     }
 
     @Override
-    public boolean isFoil(ItemStack pStack) {
+    public boolean isFoil(@NotNull ItemStack pStack) {
         return isBurned(pStack);
     }
 
@@ -36,7 +38,7 @@ public class WritableRecordItem extends EMIRecordItem implements IDynamicStackSi
         if (!channel.getBoolean(WRITABLE_TAG) && !channel.contains(NOTES_TAG, Tag.TAG_LIST)) {
             // Record is empty; check if is legacy looper
             LooperUtil.migrateLegacyLooper(lbe).ifPresentOrElse(
-                (recordData) -> stack.getTag().put(CHANNEL_TAG, recordData),
+                (recordData) -> stack.getOrCreateTag().put(CHANNEL_TAG, recordData),
                 // 100% empty
                 () -> channel.putBoolean(WRITABLE_TAG, true)
             );
@@ -44,7 +46,7 @@ public class WritableRecordItem extends EMIRecordItem implements IDynamicStackSi
     }
 
     @Override
-    public Component getName(ItemStack pStack) {
+    public @NotNull Component getName(@NotNull ItemStack pStack) {
         return Component.translatable(String.format(
             "item.evenmoreinstruments.%s_record",
             isBurned(pStack) ? "burned" : "writable"

@@ -1,8 +1,7 @@
 package com.cstav.evenmoreinstruments.networking.packet;
 
-import com.cstav.evenmoreinstruments.networking.ClientBulgaria;
+import com.cstav.evenmoreinstruments.util.ClientBridge;
 import com.cstav.genshinstrument.networking.IModPacket;
-import net.fabricmc.fabric.api.networking.v1.PacketSender;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.entity.player.Player;
 
@@ -14,11 +13,12 @@ public class LooperUnplayablePacket implements IModPacket {
 
     public LooperUnplayablePacket() {}
 
+    @SuppressWarnings("unused") // Called reflectively by IModPacket#decode
     public LooperUnplayablePacket(final FriendlyByteBuf buf) {}
 
     @Override
-    public void handle(Player player, PacketSender responseSender) {
-        ClientBulgaria.handleLooperRemovedResponse();
+    public void handle(final Player player) {
+        ClientBridge.get().onLooperRemoved();
     }
 
 }

@@ -1,8 +1,6 @@
 package com.cstav.evenmoreinstruments.networking.packet;
 
 import com.cstav.genshinstrument.networking.IModPacket;
-import net.fabricmc.fabric.api.networking.v1.PacketSender;
-import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.entity.LivingEntity;
@@ -34,12 +32,13 @@ public class LooperPlayStatePacket implements IModPacket {
 
     @SuppressWarnings("resource")
     @Override
-    public void handle(Player player, PacketSender responseSender) {
-        final Level level = Minecraft.getInstance().player.level();
+    public void handle(final Player player) {
+        final Level level = player.level();
 
         // Parrots go brrrr
-        for (final LivingEntity livingentity : level.getEntitiesOfClass(LivingEntity.class, (new AABB(blockPos)).inflate(3)))
+        for (final LivingEntity livingentity : level.getEntitiesOfClass(LivingEntity.class, (new AABB(blockPos)).inflate(3))) {
             livingentity.setRecordPlayingNearby(blockPos, isPlaying);
+        }
     }
 
 }
