@@ -144,7 +144,7 @@ public class LooperBlock extends Block implements EntityBlock, IRedstoneWireConn
     /**
      * Performs the described interactions one after another, until one does not return
      * {@link InteractionResult#FAIL}.
-     * @return The interaction result of the successful interaction, or {@link InteractionResult#FAIL if none.
+     * @return The interaction result of the successful interaction, or {@link InteractionResult#FAIL} if none.
      */
     protected InteractionResult performChainedInteractions(final List<LooperInteractionRunnable> interactions,
                                                            Function<LooperInteractionRunnable, InteractionResult> performer) {
