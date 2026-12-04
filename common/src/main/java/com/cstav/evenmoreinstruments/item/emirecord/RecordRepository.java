@@ -166,7 +166,7 @@ public class RecordRepository {
         if (!Files.isDirectory(path)) {
             if (failIfNone)
                 throw new IOException("Directory not found: "+path);
-        } else {
+
             Files.createDirectories(path);
         }
 
