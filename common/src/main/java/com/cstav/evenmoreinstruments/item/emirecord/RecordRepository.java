@@ -1,7 +1,6 @@
 package com.cstav.evenmoreinstruments.item.emirecord;
 
 import com.cstav.evenmoreinstruments.EMIMain;
-import com.google.common.collect.Streams;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
@@ -102,22 +101,11 @@ public class RecordRepository {
     }
 
 
-    public static Stream<ResourceLocation> listRecords(final boolean includeBuiltIn) {
-        return Streams.concat(
-            // Datapacks
-            getRecords().stream()
-                // Only non-built-ins
-                .filter((loc) -> !loc.getNamespace().equals(EMIMain.MODID) || includeBuiltIn),
-            // Generated
-            listGeneratedRecords().stream()
-        ).distinct();
-    }
-
     /**
      * @return The records saved in-game, under {@code generated/<namespace>/evenmoreinstruments/records},
      * with the same ids data-pack records get
      */
-    private static List<ResourceLocation> listGeneratedRecords() {
+    public static List<ResourceLocation> listGeneratedRecords() {
         final FileToIdConverter converter = FileToIdConverter.json(DATA_DIR);
         final List<ResourceLocation> records = new ArrayList<>();
 
