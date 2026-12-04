@@ -4,7 +4,8 @@ import com.cstav.evenmoreinstruments.EMIMain;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.GameRules.Category;
 
-public abstract class ModGameRules {
+public final class ModGameRules {
+    private ModGameRules() {}
 
     public static void load() {}
 
