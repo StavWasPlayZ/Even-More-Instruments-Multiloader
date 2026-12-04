@@ -1,0 +1,23 @@
+{
+	"schemaVersion": 1,
+	"id": "evenmoreinstruments_gametest",
+	"version": "1.0.0",
+	"name": "Even More Instruments GameTests",
+	"environment": "*",
+	"entrypoints": {
+		"fabric-gametest": [
+			"com.cstav.evenmoreinstruments.gametest.LooperRecordingTests",
+			"com.cstav.evenmoreinstruments.gametest.BurnedRecordTests",
+			"com.cstav.evenmoreinstruments.gametest.LooperAdapterTests",
+			"com.cstav.evenmoreinstruments.gametest.LooperRedstoneTests",
+			"com.cstav.evenmoreinstruments.gametest.InstrumentTests",
+			"com.cstav.evenmoreinstruments.gametest.NbtRoundTripTests",
+			"com.cstav.evenmoreinstruments.gametest.RecordCommandTests",
+			"com.cstav.evenmoreinstruments.gametest.RecordItemTests"
+		]
+	},
+	"depends": {
+		"evenmoreinstruments": "*",
+		"fabric-gametest-api-v1": "*"
+	}
+}

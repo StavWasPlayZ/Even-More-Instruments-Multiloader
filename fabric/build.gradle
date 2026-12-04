@@ -20,6 +20,15 @@ dependencies {
     modLocalRuntime "com.terraformersmc:modmenu:${modmenu_version}"
 }
 
+// Server-side system tests (Fabric GameTest API), a separate test-only mod.
+// Run with `./gradlew :fabric:runGametest`; see docs/IN_GAME_TESTS.md.
+sourceSets {
+    gametest {
+        compileClasspath += sourceSets.main.compileClasspath + sourceSets.main.output
+        runtimeClasspath += sourceSets.main.runtimeClasspath + sourceSets.main.output
+    }
+}
+
 loom {
     splitEnvironmentSourceSets()
 
@@ -27,6 +36,9 @@ loom {
         "${mod_id}" {
             sourceSet sourceSets.main
             sourceSet sourceSets.client
+        }
+        "${mod_id}_gametest" {
+            sourceSet sourceSets.gametest
         }
     }
 
@@ -49,8 +61,21 @@ loom {
             ideConfigGenerated(true)
             runDir("run")
         }
+        gametest {
+            server()
+            setConfigName("Fabric GameTest")
+            ideConfigGenerated(false)
+            source(sourceSets.gametest)
+            property("fabric-api.gametest")
+            property("fabric-api.gametest.report-file", "${layout.buildDirectory.get().asFile}/gametest/report.xml")
+            runDir("build/gametest")
+        }
     }
 }
+
+// Client output too (resources only matter): fabric.mod.json lists the client mixin
+// config, which must be readable even on a server.
+sourceSets.gametest.runtimeClasspath += sourceSets.client.output
 
 // Loom's split gives main a server-only Minecraft, so a client reference from
 // server-side code - here or in common - fails to compile. This is what enforces
