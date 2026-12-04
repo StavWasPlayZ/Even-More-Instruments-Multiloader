@@ -35,6 +35,31 @@ sourceSets {
         compileClasspath += main.compileClasspath + main.output
         runtimeClasspath += main.runtimeClasspath + main.output
     }
+    // Unit tests run against the same vanilla Minecraft as main. Architectury and the config API
+    // are compile-only, so tested code must not reach them at runtime.
+    test {
+        compileClasspath += client.compileClasspath + client.output
+        runtimeClasspath += client.runtimeClasspath + client.output
+    }
+}
+
+dependencies {
+    // GI is compile-only above; tested code implements its API (packets, sound phases)
+    testRuntimeOnly "com.cstav:genshinstrument-common-1.20.1:${genshinstrument_version}"
+
+    testImplementation platform('org.junit:junit-bom:5.11.4')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.named('test', Test) {
+    useJUnitPlatform()
+
+    // Minecraft's logging writes a logs/ folder into the working directory
+    workingDir = layout.buildDirectory.dir('test-run').get().asFile
+    doFirst {
+        workingDir.mkdirs()
+    }
 }
 
 configurations {
