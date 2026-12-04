@@ -4,11 +4,12 @@ import com.cstav.evenmoreinstruments.EMIMain;
 import com.cstav.evenmoreinstruments.item.NoteBlockInstrumentItem;
 import com.cstav.evenmoreinstruments.sound.ModSounds;
 import com.cstav.genshinstrument.client.gui.screen.instrument.floralzither.FloralZitherScreen;
+import com.cstav.genshinstrument.client.gui.screen.instrument.partial.InstrumentResources;
 import com.cstav.genshinstrument.client.gui.screen.instrument.partial.InstrumentThemeLoader;
+import com.cstav.genshinstrument.client.gui.screen.instrument.partial.NoteFactory;
 import com.cstav.genshinstrument.client.gui.screen.instrument.partial.grid.GridInstrumentScreen;
 import com.cstav.genshinstrument.client.gui.screen.instrument.partial.note.grid.NoteGridButton;
 import com.cstav.genshinstrument.client.midi.InstrumentMidiReceiver;
-import com.cstav.genshinstrument.sound.NoteSound;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.resources.ResourceLocation;
@@ -19,14 +20,10 @@ public class NoteBlockInstrumentScreen extends GridInstrumentScreen {
     public static final String[] NOTES_LAYOUT = {"F#", "G", "G#", "A", "A#", "B", "C", "C#", "D", "D#", "E", "F"};
 
     public final NoteBlockInstrument instrumentType;
-    public final ResourceLocation instrumentId;
     
     public NoteBlockInstrumentScreen(final NoteBlockInstrument instrumentType) {
+        super(new ResourceLocation(EMIMain.MODID, NoteBlockInstrumentItem.getId(instrumentType)));
         this.instrumentType = instrumentType;
-        instrumentId = new ResourceLocation(EMIMain.MODID, NoteBlockInstrumentItem.getId(instrumentType));
-
-        // Update the sound to match the note block's
-        noteGrid.setNoteSounds(ModSounds.getNoteblockSounds(instrumentType));
     }
 
     @Override
@@ -50,20 +47,9 @@ public class NoteBlockInstrumentScreen extends GridInstrumentScreen {
 
 
     @Override
-    public ResourceLocation getInstrumentId() {
-        return instrumentId;
-    }
-
-
-    @Override
-    public ResourceLocation getSourcePath() {
-        return FloralZitherScreen.INSTRUMENT_ID;
-    }
-    
-
-    @Override
-    public NoteSound[] getInitSounds() {
-        return ModSounds.getNoteblockSounds(NoteBlockInstrument.HARP);
+    protected void addNotes(final NoteFactory notes) {
+        // Match the sound to the noteblock's
+        notes.grid(ModSounds.getNoteblockSounds(instrumentType));
     }
 
     @Override
@@ -78,18 +64,18 @@ public class NoteBlockInstrumentScreen extends GridInstrumentScreen {
 
 
     @Override
-    public InstrumentMidiReceiver initMidiReceiver() {
+    protected InstrumentMidiReceiver createMidiReceiver() {
         return new NoteBlockInstrumentMIDIReceiver(this);
     }
 
 
     public static final InstrumentThemeLoader THEME_LOADER = InstrumentThemeLoader.fromOther(
-        FloralZitherScreen.THEME_LOADER,
+        InstrumentThemeLoader.of(FloralZitherScreen.INSTRUMENT_ID),
         new ResourceLocation(EMIMain.MODID, "note_block_instrument")
     );
         
     @Override
-    public InstrumentThemeLoader getThemeLoader() {
-        return THEME_LOADER;
+    protected InstrumentResources createResources() {
+        return new InstrumentResources(getInstrumentId(), FloralZitherScreen.INSTRUMENT_ID, THEME_LOADER);
     }
 }

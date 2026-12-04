@@ -1,11 +1,12 @@
 package com.cstav.evenmoreinstruments.client.gui.instrument.partial;
 
 import com.cstav.evenmoreinstruments.client.KeyMappings;
+import com.cstav.genshinstrument.client.gui.screen.instrument.partial.NoteFactory;
 import com.cstav.genshinstrument.client.gui.screen.instrument.partial.grid.GridInstrumentScreen;
 import com.cstav.genshinstrument.client.gui.screen.options.instrument.partial.SoundTypeOptionsScreen;
-import com.cstav.genshinstrument.sound.NoteSound;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * A class defining the usage of cyclable sounds within this instrument.
@@ -14,6 +15,11 @@ import net.fabricmc.api.Environment;
  */
 @Environment(EnvType.CLIENT)
 public abstract class CyclableInstrumentScreen<T extends CyclableSoundType<T>> extends GridInstrumentScreen {
+
+    protected CyclableInstrumentScreen(final ResourceLocation instrumentId) {
+        super(instrumentId);
+    }
+
 
     private T soundType = null;
     public T getSoundType() {
@@ -31,8 +37,8 @@ public abstract class CyclableInstrumentScreen<T extends CyclableSoundType<T>> e
     }
 
     @Override
-    public NoteSound[] getInitSounds() {
-        return defSoundType().getSoundArr().get();
+    protected void addNotes(final NoteFactory notes) {
+        notes.grid(defSoundType().getSoundArr().get());
     }
     
 
@@ -73,7 +79,7 @@ public abstract class CyclableInstrumentScreen<T extends CyclableSoundType<T>> e
 
 
     private void updateSoundType(final T sound) {
-        setNoteSounds((soundType = sound).getSoundArr().get());
+        noteGrid.setNoteSounds((soundType = sound).getSoundArr().get());
     }
 
     @Override
@@ -84,6 +90,5 @@ public abstract class CyclableInstrumentScreen<T extends CyclableSoundType<T>> e
 
 
     @Override
-    protected abstract SoundTypeOptionsScreen<T> initInstrumentOptionsScreen();
-
+    protected abstract SoundTypeOptionsScreen<T> createOptionsScreen();
 }
