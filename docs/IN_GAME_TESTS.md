@@ -1,0 +1,33 @@
+# In-game tests - 1.20.1 multiloader
+
+## Automated system tests (Fabric GameTest)
+
+`fabric/src/gametest/` is a test-only mod (`evenmoreinstruments_gametest`, not shipped, not on the
+`runClient`/`runServer` classpath). It uses real `ServerPlayer` mock players
+(`GameTestHelper.makeMockServerPlayerInLevel`, always in creative); packets sent to them are read back
+from their connection's queue by channel id (`evenmoreinstruments:<packet class name, lowercased>`).
+Client-to-server packets are driven through `handle(player)`, and notes are played through Genshin
+Instruments' `NoteSoundPacketUtil`, so the real note events reach the looper.
+
+Run headless (no window):
+
+```
+JAVA_HOME=$HOME/.jdks/openjdk-23.0.2 ./gradlew :fabric:runGametest
+```
+
+Exit code 0 and `All 32 required tests passed :)` in the log; JUnit report at
+`fabric/build/gametest/report.xml`. The world is created in `fabric/build/gametest/`.
+Tests changing shared state (game rules, `/emirecord`) run in their own batches.
+
+| Class | Covers |
+|---|---|
+| `LooperRecordingTests` | Recording end to end: writable record, pairing a guitar on the looper, record packet, notes, stop (notes, `InstrumentId`, `Writable`, `RepeatTick`, burned record, playing, player flag and guitar tag cleared); a looper locked by one player ignores another's notes and refuses their record press; `evenmoreinstruments_looperMaxNotes` caps notes, and -1 uncaps them |
+| `BurnedRecordTests` | The 5 built-in records load; every note's sound type and index exist in Genshin Instruments' registrars; each burned record item resolves and plays in a looper |
+| `LooperAdapterTests` | Use without a player (dispenser) passes; pairing either koto half tags both halves and syncs both |
+| `LooperRedstoneTests` | A pulse toggles playing, a held signal doesn't toggle again; comparator reads 15 while playing; wire connects only on the play side |
+| `InstrumentTests` | Koto placement (both halves, facing, part; needs a floor and a free side); breaking either half removes both and drops one koto; keyboard stand gets a keyboard and only opens with it; the violin needs its bow |
+| `NbtRoundTripTests` | Looper (record, ticks, channel), instrument looper tag and player recording flag survive save and load |
+| `RecordCommandTests` | `/emirecord burn` sets `BurnedMedia`, and its errors (no record, stack of 2, already burned, unknown id); `save` rejects EMI's namespace and dots; `remove` refuses `../` paths |
+| `RecordItemTests` | Record insertion advancements; record cloning recipe (one of each, burned record given back); writable record stack sizes |
+
+Not covered: Forge, client-side packet handling, rendering, sounds.

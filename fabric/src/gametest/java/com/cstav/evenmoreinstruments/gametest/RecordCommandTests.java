@@ -1,0 +1,143 @@
+package com.cstav.evenmoreinstruments.gametest;
+
+import com.cstav.evenmoreinstruments.EMIMain;
+import com.cstav.evenmoreinstruments.item.ModItems;
+import com.cstav.evenmoreinstruments.item.emirecord.BurnedRecordItem;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestAssertException;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.storage.LevelResource;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+import static com.cstav.evenmoreinstruments.gametest.EMIGameTestUtil.*;
+
+/**
+ * {@code /emirecord}, run through the server's command dispatcher as an operator.
+ */
+@SuppressWarnings("unused")
+public class RecordCommandTests implements FabricGameTest {
+    private static final String BATCH = "emi_record_command";
+    private static final String ERROR_PREFIX = "commands.evenmoreinstruments.emirecord.failed.";
+    private static final String BUILT_IN = EMIMain.MODID + ":johnny";
+
+
+    //#region Helpers
+
+    private static void run(final ServerPlayer player, final String command) throws CommandSyntaxException {
+        player.server.getCommands().getDispatcher().execute(
+            command, player.createCommandSourceStack().withPermission(2).withSuppressedOutput()
+        );
+    }
+
+    /**
+     * Checks {@code command} fails with the {@code /emirecord} error {@code error}
+     */
+    private static void checkFails(final ServerPlayer player, final String command, final String error) {
+        try {
+            run(player, command);
+        } catch (CommandSyntaxException e) {
+            final String key = (e.getRawMessage() instanceof Component component
+                && component.getContents() instanceof TranslatableContents translatable)
+                ? translatable.getKey()
+                : e.getMessage();
+
+            check((ERROR_PREFIX + error).equals(key), "/" + command + " failed with " + key + " instead of " + error);
+            return;
+        }
+        throw new GameTestAssertException("/" + command + " did not fail");
+    }
+
+    private static void hold(final ServerPlayer player, final ItemStack stack) {
+        player.setItemInHand(InteractionHand.MAIN_HAND, stack);
+    }
+
+    //#endregion
+
+
+    @GameTest(template = EMPTY_STRUCTURE, batch = BATCH)
+    public void burnSetsBurnedMedia(final GameTestHelper helper) throws CommandSyntaxException {
+        final ServerPlayer player = player(helper, 1, 1);
+        final ItemStack record = new ItemStack(ModItems.RECORD_WRITABLE.get());
+        hold(player, record);
+
+        run(player, "emirecord burn " + BUILT_IN);
+
+        check(BUILT_IN.equals(record.getOrCreateTag().getString(BurnedRecordItem.BURNED_MEDIA_TAG)), "BurnedMedia not set");
+        check(record.getMaxStackSize() == 1, "burned record still stacks");
+
+        logout(player);
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE, batch = BATCH)
+    public void burnErrors(final GameTestHelper helper) {
+        final ServerPlayer player = player(helper, 1, 1);
+
+        hold(player, ItemStack.EMPTY);
+        checkFails(player, "emirecord burn " + BUILT_IN, "no_record");
+
+        hold(player, new ItemStack(ModItems.RECORD_WRITABLE.get(), 2));
+        checkFails(player, "emirecord burn " + BUILT_IN, "too_many");
+
+        final ItemStack burned = new ItemStack(ModItems.RECORD_WRITABLE.get());
+        burned.getOrCreateTag().putString(BurnedRecordItem.BURNED_MEDIA_TAG, BUILT_IN);
+        hold(player, burned);
+        checkFails(player, "emirecord burn " + BUILT_IN, "record_already_burned");
+
+        final ItemStack empty = new ItemStack(ModItems.RECORD_WRITABLE.get());
+        hold(player, empty);
+        checkFails(player, "emirecord burn gametest:no_such_record", "record_invalid");
+        check(!empty.getOrCreateTag().contains(BurnedRecordItem.BURNED_MEDIA_TAG), "an unknown record was burned");
+
+        logout(player);
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE, batch = BATCH)
+    public void saveRejectsIllegalNames(final GameTestHelper helper) {
+        final ServerPlayer player = player(helper, 1, 1);
+        hold(player, ItemStack.EMPTY);
+
+        checkFails(player, "emirecord save " + EMIMain.MODID + ":mine", "invalid_namespace");
+        checkFails(player, "emirecord save gametest:my.record", "illegal_name");
+
+        logout(player);
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE, batch = BATCH)
+    public void removeRejectsPathTraversal(final GameTestHelper helper) {
+        final ServerPlayer player = player(helper, 1, 1);
+
+        // Where gametest:../../sentinel points from gametest's records directory
+        final Path sentinel = player.server.getWorldPath(LevelResource.GENERATED_DIR)
+            .resolve("gametest").resolve("sentinel.json");
+
+        try {
+            Files.createDirectories(sentinel.getParent());
+            Files.writeString(sentinel, "{}");
+
+            checkFails(player, "emirecord remove gametest:../../sentinel", "record_invalid");
+            check(Files.exists(sentinel), "remove deleted a file outside the records directory");
+
+            Files.delete(sentinel);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+
+        logout(player);
+        helper.succeed();
+    }
+
+}
