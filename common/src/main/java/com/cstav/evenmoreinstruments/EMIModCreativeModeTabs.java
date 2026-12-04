@@ -14,7 +14,8 @@ import net.minecraft.world.item.ItemStack;
 
 import java.util.function.Supplier;
 
-public abstract class EMIModCreativeModeTabs {
+public final class EMIModCreativeModeTabs {
+    private EMIModCreativeModeTabs() {}
 
     private static final DeferredRegister<CreativeModeTab> TABS =
         DeferredRegister.create(EMIMain.MODID, Registries.CREATIVE_MODE_TAB);
