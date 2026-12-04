@@ -27,6 +27,6 @@ public class NoteBlockInstrumentMIDIReceiver extends InstrumentMidiReceiver {
         if (note < 0)
             return null;
 
-        return instrumentScreen.getNoteButtonByMIDINote(note);
+        return instrumentScreen.noteGrid.getNoteButtonByMIDINote(note);
     }
 }

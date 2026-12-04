@@ -3,9 +3,10 @@ package com.cstav.evenmoreinstruments.client.gui.instrument.trombone;
 import com.cstav.evenmoreinstruments.EMIMain;
 import com.cstav.evenmoreinstruments.sound.ModSounds;
 import com.cstav.genshinstrument.client.gui.screen.instrument.nightwind_horn.NightwindHornScreen;
+import com.cstav.genshinstrument.client.gui.screen.instrument.partial.InstrumentResources;
 import com.cstav.genshinstrument.client.gui.screen.instrument.partial.InstrumentThemeLoader;
+import com.cstav.genshinstrument.client.gui.screen.instrument.partial.NoteFactory;
 import com.cstav.genshinstrument.client.gui.screen.instrument.partial.grid.GridInstrumentScreen;
-import com.cstav.genshinstrument.sound.NoteSound;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.resources.ResourceLocation;
@@ -14,16 +15,16 @@ import net.minecraft.resources.ResourceLocation;
 public class TromboneScreen extends GridInstrumentScreen {
     public static final ResourceLocation INSTRUMENT_ID = new ResourceLocation(EMIMain.MODID, "trombone");
 
-
-    @Override
-    public NoteSound[] getInitSounds() {
-        return ModSounds.TROMBONE;
+    public TromboneScreen() {
+        super(INSTRUMENT_ID);
     }
 
+
     @Override
-    public ResourceLocation getInstrumentId() {
-        return INSTRUMENT_ID;
+    protected void addNotes(final NoteFactory notes) {
+        notes.grid(ModSounds.TROMBONE);
     }
+
     @Override
     public boolean isGenshinInstrument() {
         return false;
@@ -31,12 +32,11 @@ public class TromboneScreen extends GridInstrumentScreen {
 
 
     public static final InstrumentThemeLoader THEME_LOADER = InstrumentThemeLoader.fromOther(
-        NightwindHornScreen.THEME_LOADER,
+        InstrumentThemeLoader.of(NightwindHornScreen.INSTRUMENT_ID),
         INSTRUMENT_ID
     );
     @Override
-    public InstrumentThemeLoader getThemeLoader() {
-        return THEME_LOADER;
+    protected InstrumentResources createResources() {
+        return new InstrumentResources(INSTRUMENT_ID, THEME_LOADER);
     }
-    
 }
