@@ -32,12 +32,13 @@ public class LooperRecordStateUtil {
     @SuppressWarnings("resource")
     public static void handleBlock(ServerPlayer player, boolean recording) {
         final BlockPos instrumentBlockPos = InstrumentEntityData.getBlockPos(player);
-        if (instrumentBlockPos == null)
+        final BlockEntity instrumentBlock = (instrumentBlockPos == null) ? null : player.level().getBlockEntity(instrumentBlockPos);
+        final CompoundTag looperTag = (instrumentBlock == null) ? new CompoundTag() : LooperUtil.looperTag(instrumentBlock);
+
+        if (!recording && recordsToOtherLooper(player, looperTag)) {
+            stopFromPlayerData(player);
             return;
-
-        final BlockEntity instrumentBlock = player.level().getBlockEntity(instrumentBlockPos);
-        final CompoundTag looperTag = LooperUtil.looperTag(instrumentBlock);
-
+        }
         if (looperTag.isEmpty())
             return;
         if (ServerUtil.isMaliciousPos(player, looperTag))
@@ -57,6 +58,10 @@ public class LooperRecordStateUtil {
         final ItemStack instrumentItem = player.getItemInHand(hand);
         final CompoundTag looperTag = LooperUtil.looperTag(instrumentItem);
 
+        if (!recording && recordsToOtherLooper(player, looperTag)) {
+            stopFromPlayerData(player);
+            return;
+        }
         if (looperTag.isEmpty())
             return;
         if (ServerUtil.isMaliciousPos(player, looperTag))
@@ -85,8 +90,11 @@ public class LooperRecordStateUtil {
 
             LooperUtil.setRecording(player, lbe.getBlockPos());
         } else {
-            if (!lbe.isLockedBy(player))
+            // Recording only starts with the first note
+            if (!lbe.isLockedBy(player)) {
+                LooperUtil.setNotRecording(player);
                 return;
+            }
 
             lbe.lock();
 
@@ -98,6 +106,29 @@ public class LooperRecordStateUtil {
             looperTagRemover.run();
 
             LooperUtil.setNotRecording(player);
+        }
+    }
+
+    /**
+     * @return Whether the player records to a looper that {@code looperTag}'s instrument isn't paired to
+     */
+    private static boolean recordsToOtherLooper(final ServerPlayer player, final CompoundTag looperTag) {
+        final BlockPos looperPos = LooperRecordEntityData.getLooperPos(player);
+        return (looperPos != null) && !LooperUtil.isSameBlock(looperTag, looperPos);
+    }
+
+    /**
+     * Stops the player's recording through the looper position stored on them,
+     * for when their instrument can't be reached, e.g. once it left their hand
+     */
+    private static void stopFromPlayerData(final ServerPlayer player) {
+        final LooperBlockEntity lbe = LooperUtil.getFromPos(player.level(), LooperRecordEntityData.getLooperPos(player));
+        if (lbe == null) {
+            // Looper gone: set player not recording
+            LooperUtil.setNotRecording(player);
+        } else {
+            // Looper still exists: burn the final record
+            changeRecordingState(player, lbe, () -> {}, false);
         }
     }
 

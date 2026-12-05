@@ -172,12 +172,137 @@ public class LooperRecordingTests implements FabricGameTest {
         setRecording(b, true);
         check(drainPayloads(b, LooperUnplayablePacket.class).size() == 1, "B was not told the looper is unplayable");
 
-        // Leave while A still holds the lock (leaving after it was released hits a known NPE)
         logout(b);
 
         setRecording(a, false);
         check(noteCount(lbe) == 2, "expected only A's 2 notes, got " + noteCount(lbe));
         logout(a);
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void ejectingMidRecordingDiscardsTheNotes(final GameTestHelper helper) {
+        final ServerPlayer player = player(helper, 1, 1);
+        final LooperBlockEntity lbe = looperWithWritableRecord(helper, player);
+        pairAndOpenGuitar(helper, player);
+
+        setRecording(player, true);
+        playNotes(player, 3);
+
+        final ItemStack record = lbe.getItem(0);
+        lbe.popRecord();
+
+        check(!record.getOrCreateTag().contains(EMIRecordItem.CHANNEL_TAG), "ejected record kept its partial footage: " + record.getTag());
+
+        logout(player);
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void ejectedRecordIsLeftAlone(final GameTestHelper helper) {
+        final ServerPlayer player = player(helper, 1, 1);
+        final LooperBlockEntity lbe = looperWithWritableRecord(helper, player);
+        pairAndOpenGuitar(helper, player);
+
+        setRecording(player, true);
+        playNotes(player, 3);
+        lbe.popRecord();
+
+        check(lbe.getChannel() == null && !lbe.isWritable() && !lbe.hasFootage(), "looper still holds the ejected record's channel");
+        check(!lbe.isRecording(), "empty looper still recording");
+
+        // Further notes go nowhere
+        playNotes(player, 2);
+        check(lbe.getChannel() == null, "notes written to an empty looper");
+
+        check(!((LooperBlockEntity) reload(lbe)).isRecording(), "empty looper recording after a reload");
+
+        // Loopers saved like that before are healed on load
+        lbe.setRecording(true);
+        final boolean healed = !((LooperBlockEntity) reload(lbe)).isRecording();
+        lbe.setRecording(false);
+        check(healed, "a saved recording empty looper still records once loaded");
+
+        logout(player);
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void leavingBeforeTheFirstNote(final GameTestHelper helper) {
+        final ServerPlayer player = player(helper, 1, 1);
+        final LooperBlockEntity lbe = looperWithWritableRecord(helper, player);
+
+        // Pair without opening, so leaving doesn't close an instrument first
+        final ItemStack guitar = new ItemStack(ModItems.GUITAR.get());
+        check(useBlockWith(helper, LOOPER, player, guitar) == InteractionResult.SUCCESS, "pairing the guitar failed");
+
+        setRecording(player, true);
+        check(LooperRecordEntityData.isRecording(player) && !lbe.lockedByAnyone(), "expected a recording player and an unlocked looper");
+
+        logout(player);
+        check(!LooperRecordEntityData.isRecording(player), "player still marked as recording after leaving");
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void stoppingBeforeTheFirstNote(final GameTestHelper helper) {
+        final ServerPlayer player = player(helper, 1, 1);
+        final LooperBlockEntity lbe = looperWithWritableRecord(helper, player);
+        final ItemStack guitar = pairAndOpenGuitar(helper, player);
+
+        setRecording(player, true);
+        setRecording(player, false);
+
+        check(!LooperRecordEntityData.isRecording(player), "player still marked as recording");
+        check(LooperRecordEntityData.getLooperPos(player) == null, "player still holds the looper position");
+        check(LooperUtil.hasLooperTag(guitar), "guitar unpaired though nothing was recorded");
+
+        // The next note doesn't start a recording
+        playNotes(player, 1);
+        check(!lbe.isRecording() && !lbe.hasFootage(), "a note after stopping started a recording");
+
+        logout(player);
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void instrumentLeavingTheHandStopsRecording(final GameTestHelper helper) {
+        final ServerPlayer player = player(helper, 1, 1);
+        final LooperBlockEntity lbe = looperWithWritableRecord(helper, player);
+        pairAndOpenGuitar(helper, player);
+
+        setRecording(player, true);
+        playNotes(player, 3);
+
+        // Genshin Instruments closes the guitar on its next tick
+        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+
+        helper.succeedWhen(() -> {
+            check(!InstrumentEntityData.isOpen(player), "guitar not closed");
+            check(!lbe.isRecording() && !lbe.lockedByAnyone(), "looper still recording for the player");
+            check(lbe.hasFootage() && !lbe.isWritable(), "recording not finished");
+            check(helper.getBlockState(LOOPER).getValue(LooperBlock.PLAYING), "looper not playing after recording");
+            check(!LooperRecordEntityData.isRecording(player), "player still marked as recording");
+            logout(player);
+        });
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void respawningReleasesTheLooper(final GameTestHelper helper) {
+        final ServerPlayer player = player(helper, 1, 1);
+        final LooperBlockEntity lbe = looperWithWritableRecord(helper, player);
+        pairAndOpenGuitar(helper, player);
+
+        setRecording(player, true);
+        playNotes(player, 3);
+        check(lbe.isLockedBy(player), "looper not locked by the player");
+
+        final ServerPlayer respawned = helper.getLevel().getServer().getPlayerList().respawn(player, false);
+
+        check(!lbe.lockedByAnyone() && !lbe.isRecording(), "looper still locked after its player respawned");
+        check(!LooperRecordEntityData.isRecording(respawned), "respawned player marked as recording");
+
+        logout(respawned);
         helper.succeed();
     }
 

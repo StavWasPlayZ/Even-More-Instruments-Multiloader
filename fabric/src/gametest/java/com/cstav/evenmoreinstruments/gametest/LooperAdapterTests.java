@@ -1,9 +1,11 @@
 package com.cstav.evenmoreinstruments.gametest;
 
 import com.cstav.evenmoreinstruments.block.ModBlocks;
+import com.cstav.evenmoreinstruments.block.blockentity.LooperBlockEntity;
 import com.cstav.evenmoreinstruments.block.partial.DoubleInstrumentBlock;
 import com.cstav.evenmoreinstruments.block.partial.DoubleInstrumentBlock.BlockPart;
 import com.cstav.evenmoreinstruments.item.ModItems;
+import com.cstav.evenmoreinstruments.item.emirecord.EMIRecordItem;
 import com.cstav.evenmoreinstruments.networking.packet.SyncModTagPacket;
 import com.cstav.evenmoreinstruments.util.LooperUtil;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
@@ -17,6 +19,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.level.block.entity.BlockEntity;
 
 import java.util.HashSet;
 import java.util.List;
@@ -109,6 +112,41 @@ public class LooperAdapterTests implements FabricGameTest {
     @GameTest(template = EMPTY_STRUCTURE)
     public void pairsDoubleBlockThroughRight(final GameTestHelper helper) {
         pairKotoThrough(helper, KOTO_RIGHT);
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void syncNeedsFootageInBothLoopers(final GameTestHelper helper) {
+        final ServerPlayer player = player(helper, 4, 2);
+        final BlockPos emptyLooper = LOOPER.north(3);
+
+        placeLooper(helper, LOOPER).setItem(0, new ItemStack(ModItems.RECORD_JOHNNY.get()));
+        final LooperBlockEntity empty = placeLooper(helper, emptyLooper);
+        empty.setItem(0, new ItemStack(ModItems.RECORD_WRITABLE.get()));
+
+        final ItemStack adapter = new ItemStack(ModItems.LOOPER_ADAPTER.get());
+        check(useAdapterOn(helper, player, adapter, LOOPER) == InteractionResult.SUCCESS, "selecting the first looper failed");
+        useAdapterOn(helper, player, adapter, emptyLooper);
+
+        check(!empty.getChannel().contains(EMIRecordItem.REPEAT_TICK_TAG), "synced a looper without footage");
+        check(empty.isWritable(), "the empty record is no longer writable");
+
+        logout(player);
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void loneDoubleBlockHalfDropsItsStaleLooperTag(final GameTestHelper helper) {
+        helper.setBlock(KOTO_LEFT, ModBlocks.KOTO.get().defaultBlockState()
+            .setValue(DoubleInstrumentBlock.FACING, Direction.NORTH)
+            .setValue(DoubleInstrumentBlock.PART, BlockPart.LEFT));
+
+        // Paired to a looper that is gone
+        final BlockEntity koto = helper.getBlockEntity(KOTO_LEFT);
+        LooperUtil.createLooperTag(koto, helper.absolutePos(LOOPER));
+
+        check(LooperUtil.getFromBlockInstrument(helper.getLevel(), koto) == null, "found a looper that is gone");
+        check(!LooperUtil.hasLooperTag(koto), "stale looper tag kept");
+        helper.succeed();
     }
 
 }

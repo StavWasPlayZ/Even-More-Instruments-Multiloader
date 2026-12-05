@@ -44,6 +44,7 @@ import org.slf4j.Logger;
 
 import java.util.HashSet;
 import java.util.Optional;
+import java.util.UUID;
 
 import static com.cstav.evenmoreinstruments.item.emirecord.BurnedRecordItem.BURNED_MEDIA_TAG;
 import static com.cstav.evenmoreinstruments.item.emirecord.EMIRecordItem.*;
@@ -58,8 +59,16 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
         TICKS_TAG = "Ticks"
     ;
 
+    public static void register() {
+        PlayerEvent.PLAYER_QUIT.register(LooperBlockEntity::onPlayerLeave);
+        PlayerEvent.PLAYER_CLONE.register(LooperBlockEntity::onPlayerClone);
+    }
+
+
     private boolean locked = false;
-    private Player lockedBy = null;
+    // Caching by UUID as respawning replaces the player entity instance
+    // (was previously Player type)
+    private UUID lockedBy = null;
 
     private ItemStack recordIn = ItemStack.EMPTY;
 
@@ -101,6 +110,11 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
      * Retrieves the channel (footage) information from the inserted record
      */
     private void updateChannel() {
+        if (!isRecordIn()) {
+            setChannel(null);
+            return;
+        }
+
         final CompoundTag recordData = recordIn.getOrCreateTag();
 
         if (recordData.contains(CHANNEL_TAG, Tag.TAG_COMPOUND)) {
@@ -108,6 +122,9 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
         }
         else if (recordData.contains(BURNED_MEDIA_TAG, Tag.TAG_STRING)) {
             setChannel(RecordRepository.getRecord(getBurnedMediaLoc()).orElse(null));
+        }
+        else {
+            setChannel(null);
         }
     }
     protected ResourceLocation getBurnedMediaLoc() {
@@ -144,6 +161,11 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
         super.load(pTag);
         recordIn = ItemStack.of(getLooperData().getCompound(RECORD_TAG));
         updateChannel();
+
+        // Heals loopers saved recording after their record was taken out
+        if (getChannel() == null) {
+            setRecording(false);
+        }
     }
 
     //#region ContainerSingleItem implementation
@@ -183,13 +205,20 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
 
         final ItemStack prev = recordIn;
         recordIn = ItemStack.EMPTY;
+        // The record leaves with its footage; nothing may write to it anymore
+        setChannel(null);
+        setRecording(false);
 
+        // Not when the looper itself is being removed
         //noinspection DataFlowIssue
-        getLevel().setBlock(getBlockPos(),
-            setPlaying(false, getBlockState())
-                .setValue(LooperBlock.RECORD_IN, false),
-            3
-        );
+        final BlockState state = getLevel().getBlockState(getBlockPos());
+        if (state.getBlock() instanceof LooperBlock) {
+            getLevel().setBlock(getBlockPos(),
+                setPlaying(false, state)
+                    .setValue(LooperBlock.RECORD_IN, false),
+                3
+            );
+        }
 
         getLooperData().remove(RECORD_TAG);
         reset();
@@ -285,7 +314,7 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
     }
 
     public void setLockedBy(final Player player) {
-        lockedBy = player;
+        lockedBy = player.getUUID();
     }
 
     /**
@@ -332,7 +361,7 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
         return lockedBy != null;
     }
     public boolean isLockedBy(final Player player) {
-        return player.equals(lockedBy);
+        return player.getUUID().equals(lockedBy);
     }
 
     public int getTicks() {
@@ -425,7 +454,7 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
         final CompoundTag noteTag = new CompoundTag();
 
         noteTag.putInt(PITCH_TAG, soundMeta.pitch());
-        noteTag.putFloat(VOLUME_TAG, soundMeta.volume() / 100f);
+        noteTag.putFloat(VOLUME_TAG, toStoredVolume(soundMeta.volume()));
 
         noteTag.putInt(TIMESTAMP_TAG, timestamp);
 
@@ -531,9 +560,19 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
         return new NoteSoundMetadata(
             getBlockPos(),
             noteTag.getInt(PITCH_TAG),
-            (int)(noteTag.getFloat(VOLUME_TAG) * 100),
+            fromStoredVolume(noteTag.getFloat(VOLUME_TAG)),
             instrumentId, Optional.empty()
         );
+    }
+
+    /**
+     * Records store a note's volume (0-100) as a fraction of 1
+     */
+    static float toStoredVolume(final int volume) {
+        return volume / 100f;
+    }
+    static int fromStoredVolume(final float storedVolume) {
+        return Math.round(storedVolume * 100);
     }
 
     public void triggerEmitNoteParticle(final int pitch) {
@@ -547,12 +586,14 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
         final CompoundTag recordData = getRecordData();
 
         if (recordIn.is(ModItems.RECORD_WRITABLE.get())) {
-            // Record ejected while player writing to the record; remove notes
-            if (isWritable())
-                recordData.remove(NOTES_TAG);
+            // Record ejected while the player is writing to the record; remove notes
+            if (isWritable()) {
+                getChannel().remove(NOTES_TAG);
+            }
             // Empty record; empty data.
-            if (!hasFootage())
+            if (!hasFootage()) {
                 recordData.remove(CHANNEL_TAG);
+            }
         }
 
         stopAndClearHeldSounds();
@@ -576,9 +617,6 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
     }
 
 
-    public static void register() {
-        PlayerEvent.PLAYER_QUIT.register(LooperBlockEntity::onPlayerLeave);
-    }
 
     /**
      * A capped looper is a looper that cannot have any more notes in it, as defined in {@link ModGameRules#RULE_LOOPER_MAX_NOTES}.
@@ -603,13 +641,19 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
 
         player.level()
             .getBlockEntity(looperPos, ModBlockEntities.LOOPER.get())
-            .filter((lbe) -> lbe.lockedBy.equals(player))
+            .filter((lbe) -> lbe.isLockedBy(player))
             .ifPresent((lbe) -> {
                 lbe.reset();
                 lbe.getLooperData().putBoolean(RECORDING_TAG, false);
             });
 
         LooperUtil.setNotRecording(player);
+    }
+
+    @SuppressWarnings("unused")
+    public static void onPlayerClone(final ServerPlayer oldPlayer, final ServerPlayer newPlayer, final boolean wonGame) {
+        // Respawning replaces the player without their recording state. End their recording for real:
+        onPlayerLeave(oldPlayer);
     }
 
 }

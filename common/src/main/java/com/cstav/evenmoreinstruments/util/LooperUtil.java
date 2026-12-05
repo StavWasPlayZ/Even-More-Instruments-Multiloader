@@ -57,8 +57,12 @@ public class LooperUtil {
         looperTag.put(POS_TAG, NbtUtils.writeBlockPos(looperPos));
     }
 
+    /**
+     * Reading doesn't create the mod tag, as {@code instrument} may be any item, even {@link ItemStack#EMPTY}
+     */
     public static CompoundTag looperTag(final ItemStack instrument) {
-        return looperTag(EMIMain.modTag(instrument));
+        final CompoundTag modTag = instrument.getTagElement(EMIMain.MODID);
+        return (modTag == null) ? new CompoundTag() : looperTag(modTag);
     }
     public static CompoundTag looperTag(final BlockEntity instrument) {
         return looperTag(EMIMain.modTag(instrument));
@@ -112,8 +116,14 @@ public class LooperUtil {
 
             final BlockPos pos = instrument.getBlockPos();
             final BlockState state = level.getBlockState(pos);
-            if (state.getBlock() instanceof IDoubleBlock doubleBlock)
-                LooperUtil.remLooperTag(level.getBlockEntity(doubleBlock.getOtherBlock(state, pos, level)));
+            if (!(state.getBlock() instanceof IDoubleBlock doubleBlock))
+                return;
+
+            final BlockPos otherPos = doubleBlock.getOtherBlock(state, pos, level);
+            final BlockEntity other = (otherPos == null) ? null : level.getBlockEntity(otherPos);
+            if (other != null) {
+                LooperUtil.remLooperTag(other);
+            }
         });
     }
     /**
@@ -225,7 +235,7 @@ public class LooperUtil {
         final CompoundTag looperData = CommonUtil.deepConvertCompound(lbed, LOOPER_LEGACY_MAPPER);
         final CompoundTag channel = looperData.getCompound(EMIRecordItem.CHANNEL_TAG);
         // Writable is a new tag. This record will be burned:
-        looperData.putBoolean(EMIRecordItem.WRITABLE_TAG, false);
+        channel.putBoolean(EMIRecordItem.WRITABLE_TAG, false);
         // RepeatTick moved from looper to channel
         CommonUtil.moveTags(looperData, channel, EMIRecordItem.REPEAT_TICK_TAG);
 

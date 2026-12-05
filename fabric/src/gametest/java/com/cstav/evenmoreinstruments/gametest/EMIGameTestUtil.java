@@ -20,6 +20,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
@@ -161,6 +162,20 @@ public final class EMIGameTestUtil {
     public static LooperBlockEntity placeLooper(final GameTestHelper helper, final BlockPos pos) {
         helper.setBlock(pos, ModBlocks.LOOPER.get());
         return looperAt(helper, pos);
+    }
+
+    /**
+     * @return A new block entity loaded from a copy of {@code be}'s saved data, as if written to disk and read back
+     */
+    public static BlockEntity reload(final BlockEntity be) {
+        final BlockEntity loaded = BlockEntity.loadStatic(
+            be.getBlockPos(),
+            be.getBlockState(),
+            be.saveWithFullMetadata().copy()
+        );
+
+        check(loaded != null, "block entity at " + be.getBlockPos() + " did not load");
+        return loaded;
     }
 
     public static LooperBlockEntity looperAt(final GameTestHelper helper, final BlockPos pos) {
