@@ -49,6 +49,7 @@ public class PipaOptionsScreen extends CyclableSoundTypeInstrumentOptionsScreen<
     @Override
     protected void saveSoundType(PipaSoundType arg0) {
         ModClientConfigs.PIPA_SOUND_TYPE.set(arg0);
+        ModClientConfigs.PIPA_SOUND_TYPE.save();
     }
 
     @Override

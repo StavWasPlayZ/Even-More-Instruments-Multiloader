@@ -49,6 +49,7 @@ public class ViolinOptionsScreen extends CyclableSoundTypeInstrumentOptionsScree
     @Override
     protected void saveSoundType(ViolinSoundType arg0) {
         ModClientConfigs.VIOLIN_SOUND_TYPE.set(arg0);
+        ModClientConfigs.VIOLIN_SOUND_TYPE.save();
     }
 
     @Override
