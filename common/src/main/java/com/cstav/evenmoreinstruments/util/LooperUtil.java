@@ -235,7 +235,7 @@ public class LooperUtil {
         final CompoundTag looperData = CommonUtil.deepConvertCompound(lbed, LOOPER_LEGACY_MAPPER);
         final CompoundTag channel = looperData.getCompound(EMIRecordItem.CHANNEL_TAG);
         // Writable is a new tag. This record will be burned:
-        looperData.putBoolean(EMIRecordItem.WRITABLE_TAG, false);
+        channel.putBoolean(EMIRecordItem.WRITABLE_TAG, false);
         // RepeatTick moved from looper to channel
         CommonUtil.moveTags(looperData, channel, EMIRecordItem.REPEAT_TICK_TAG);
 
