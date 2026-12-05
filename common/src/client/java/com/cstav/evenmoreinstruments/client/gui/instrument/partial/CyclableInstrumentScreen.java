@@ -63,8 +63,10 @@ public abstract class CyclableInstrumentScreen<T extends CyclableSoundType<T>> e
             return false;
 
         if (pressed) {
+            // Key repeat while held: consume it so GI's transposition
+            // (which shares Right Alt by default) never fires here
             if (soundTypeChanged)
-                return false;
+                return true;
         } else if (!soundTypeChanged)
             return false;
 
