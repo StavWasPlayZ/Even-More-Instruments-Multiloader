@@ -20,6 +20,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.resources.ResourceLocation;
@@ -29,6 +30,7 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.chunk.LevelChunk;
 
 import java.util.HashSet;
 import java.util.List;
@@ -199,6 +201,56 @@ public class LooperAdapterTests implements FabricGameTest {
 
         check(!empty.getChannel().orElseThrow().tag().contains(EMIRecordItem.REPEAT_TICK_TAG), "synced a looper without footage");
         check(empty.isWritable(), "the empty record is no longer writable");
+
+        logout(player);
+        helper.succeed();
+    }
+
+    /**
+     * @return A writable record burned with one note and the given {@code RepeatTick}
+     */
+    private static ItemStack recordedRecord(final int repeatTick) {
+        final CompoundTag note = new CompoundTag();
+        note.putInt(EMIRecordItem.PITCH_TAG, 0);
+        note.putFloat(EMIRecordItem.VOLUME_TAG, 1);
+        note.putInt(EMIRecordItem.SOUND_INDEX_TAG, 0);
+        note.putString(EMIRecordItem.SOUND_TYPE_TAG, ModSounds.KOTO[0].baseSoundLocation.toString());
+        note.putInt(EMIRecordItem.TIMESTAMP_TAG, 0);
+
+        final ListTag notes = new ListTag();
+        notes.add(note);
+
+        final CompoundTag channel = new CompoundTag();
+        channel.putString(EMIRecordItem.INSTRUMENT_ID_TAG, KOTO_ID.toString());
+        channel.put(EMIRecordItem.NOTES_TAG, notes);
+        channel.putBoolean(EMIRecordItem.WRITABLE_TAG, false);
+        channel.putInt(EMIRecordItem.REPEAT_TICK_TAG, repeatTick);
+
+        final ItemStack record = new ItemStack(ModItems.RECORD_WRITABLE.get());
+        record.getOrCreateTag().put(EMIRecordItem.CHANNEL_TAG, channel);
+        return record;
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void syncedRepeatTickIsSaved(final GameTestHelper helper) {
+        final ServerPlayer player = player(helper, 4, 2);
+        final BlockPos secondLooper = LOOPER.north(3);
+
+        placeLooper(helper, LOOPER).setItem(0, recordedRecord(20));
+        final LooperBlockEntity second = placeLooper(helper, secondLooper);
+        second.setItem(0, recordedRecord(60));
+
+        final LevelChunk chunk = helper.getLevel().getChunkAt(second.getBlockPos());
+        chunk.setUnsaved(false);
+
+        final ItemStack adapter = new ItemStack(ModItems.LOOPER_ADAPTER.get());
+        check(useAdapterOn(helper, player, adapter, LOOPER) == InteractionResult.SUCCESS, "selecting the first looper failed");
+        check(useAdapterOn(helper, player, adapter, secondLooper) == InteractionResult.SUCCESS, "syncing the loopers failed");
+        check(second.getRepeatTick() == 20, "second looper not synced: RepeatTick " + second.getRepeatTick());
+
+        final int saved = ((LooperBlockEntity) reload(second)).getRepeatTick();
+        check(saved == 20, "synced RepeatTick lost on reload: " + saved);
+        check(chunk.isUnsaved(), "the synced looper's chunk is not marked for saving");
 
         logout(player);
         helper.succeed();

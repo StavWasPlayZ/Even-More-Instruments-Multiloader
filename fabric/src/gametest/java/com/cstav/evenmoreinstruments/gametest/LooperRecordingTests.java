@@ -27,6 +27,7 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameRules;
 
+
 import static com.cstav.evenmoreinstruments.gametest.EMIGameTestUtil.*;
 
 /**
@@ -319,6 +320,37 @@ public class LooperRecordingTests implements FabricGameTest {
         check(!LooperRecordEntityData.isRecording(respawned), "respawned player marked as recording");
 
         logout(respawned);
+        helper.succeed();
+    }
+
+    /**
+     * Replaces the looper at {@link #LOOPER} with one loaded from its saved data, as a chunk reload does
+     */
+    private static LooperBlockEntity reloadInPlace(final GameTestHelper helper, final LooperBlockEntity lbe) {
+        final LooperBlockEntity loaded = (LooperBlockEntity) reload(lbe);
+        helper.getLevel().setBlockEntity(loaded);
+        check(looperAt(helper, LOOPER) == loaded, "reloaded looper not in the level");
+        return loaded;
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void notesSurviveAReloadMidRecording(final GameTestHelper helper) {
+        final ServerPlayer player = player(helper, 1, 1);
+        final LooperBlockEntity lbe = looperWithWritableRecord(helper, player);
+        pairAndOpenGuitar(helper, player);
+
+        setRecording(player, true);
+        playNotes(player, 3);
+
+        final LooperBlockEntity loaded = reloadInPlace(helper, lbe);
+        check(loaded.isWritable() && loaded.isRecording(), "reloaded looper is no longer recording");
+        check(noteCount(loaded) == 3, "expected the 3 notes recorded before the reload, got " + noteCount(loaded));
+
+        playNotes(player, 2);
+        setRecording(player, false);
+        check(noteCount(loaded) == 5, "expected 5 notes after finishing the recording, got " + noteCount(loaded));
+
+        logout(player);
         helper.succeed();
     }
 
