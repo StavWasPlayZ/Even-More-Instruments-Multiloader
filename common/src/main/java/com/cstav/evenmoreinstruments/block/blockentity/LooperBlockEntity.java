@@ -6,11 +6,9 @@ import com.cstav.evenmoreinstruments.block.util.WritableNoteType;
 import com.cstav.evenmoreinstruments.gamerule.ModGameRules;
 import com.cstav.evenmoreinstruments.item.ModItems;
 import com.cstav.evenmoreinstruments.item.emirecord.EMIRecordItem;
-import com.cstav.evenmoreinstruments.item.emirecord.RecordRepository;
 import com.cstav.evenmoreinstruments.platform.Services;
 import com.cstav.evenmoreinstruments.networking.EMIPacketHandler;
 import com.cstav.evenmoreinstruments.networking.packet.LooperPlayStatePacket;
-import com.cstav.evenmoreinstruments.util.CommonUtil;
 import com.cstav.evenmoreinstruments.util.LooperRecordEntityData;
 import com.cstav.evenmoreinstruments.util.LooperUtil;
 import com.cstav.genshinstrument.networking.packet.instrument.NoteSoundMetadata;
@@ -27,7 +25,6 @@ import com.mojang.logging.LogUtils;
 import dev.architectury.event.events.common.PlayerEvent;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
@@ -40,13 +37,13 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.ticks.ContainerSingleItem;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 
 import java.util.HashSet;
 import java.util.Optional;
 import java.util.UUID;
 
-import static com.cstav.evenmoreinstruments.item.emirecord.BurnedRecordItem.BURNED_MEDIA_TAG;
 import static com.cstav.evenmoreinstruments.item.emirecord.EMIRecordItem.*;
 
 public class LooperBlockEntity extends BlockEntity implements ContainerSingleItem {
@@ -72,7 +69,7 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
 
     private ItemStack recordIn = ItemStack.EMPTY;
 
-    private CompoundTag channel;
+    private @Nullable LooperChannel channel;
 
     private final InitiatorID looperInitiatorID;
 
@@ -96,39 +93,28 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
 
 
     /**
-     * Retrieves the channel (footage) information from the inserted record
+     * @return The channel (footage) of the inserted record, if there is one
      */
-    public CompoundTag getChannel() {
-        return channel;
+    public Optional<LooperChannel> getChannel() {
+        return Optional.ofNullable(channel);
     }
 
-    private void setChannel(final CompoundTag channel) {
-        this.channel = channel;
+    /**
+     * @return The channel (footage) of the inserted record
+     * @throws IllegalStateException If no record with a channel is inserted
+     */
+    private LooperChannel requireChannel() {
+        if (channel == null)
+            throw new IllegalStateException("Looper at " + getBlockPos() + " has no channel");
+
+        return channel;
     }
 
     /**
      * Retrieves the channel (footage) information from the inserted record
      */
     private void updateChannel() {
-        if (!isRecordIn()) {
-            setChannel(null);
-            return;
-        }
-
-        final CompoundTag recordData = recordIn.getOrCreateTag();
-
-        if (recordData.contains(CHANNEL_TAG, Tag.TAG_COMPOUND)) {
-            channel = recordData.getCompound(CHANNEL_TAG);
-        }
-        else if (recordData.contains(BURNED_MEDIA_TAG, Tag.TAG_STRING)) {
-            setChannel(RecordRepository.getRecord(getBurnedMediaLoc()).orElse(null));
-        }
-        else {
-            setChannel(null);
-        }
-    }
-    protected ResourceLocation getBurnedMediaLoc() {
-        return new ResourceLocation(getRecordData().getString(BURNED_MEDIA_TAG));
+        channel = isRecordIn() ? LooperChannel.fromRecordData(getRecordData()).orElse(null) : null;
     }
 
     private void updateRecordNBT() {
@@ -136,16 +122,14 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
     }
 
     public boolean hasFootage() {
-        final CompoundTag channel = getChannel();
-        return (channel != null) &&
-            channel.contains(NOTES_TAG, Tag.TAG_LIST) && !channel.getList(NOTES_TAG, Tag.TAG_COMPOUND).isEmpty();
+        return (channel != null) && channel.hasFootage();
     }
 
     public boolean isWritable() {
-        return (getChannel() != null) && getChannel().getBoolean(WRITABLE_TAG);
+        return (channel != null) && channel.isWritable();
     }
     public void setWritable(final boolean writable) {
-        getChannel().putBoolean(WRITABLE_TAG, writable);
+        requireChannel().setWritable(writable);
     }
 
     @SuppressWarnings("BooleanMethodIsAlwaysInverted")
@@ -163,7 +147,7 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
         updateChannel();
 
         // Heals loopers saved recording after their record was taken out
-        if (getChannel() == null) {
+        if (channel == null) {
             setRecording(false);
         }
     }
@@ -206,7 +190,7 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
         final ItemStack prev = recordIn;
         recordIn = ItemStack.EMPTY;
         // The record leaves with its footage; nothing may write to it anymore
-        setChannel(null);
+        channel = null;
         setRecording(false);
 
         // Not when the looper itself is being removed
@@ -310,7 +294,7 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
     }
 
     public void setRepeatTick(final int tick) {
-        getChannel().putInt(REPEAT_TICK_TAG, tick);
+        requireChannel().setRepeatTick(tick);
     }
 
     public void setLockedBy(final Player player) {
@@ -367,13 +351,11 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
     public int getTicks() {
         return getLooperData().getInt(TICKS_TAG);
     }
+    /**
+     * @return The tick at which the inserted record ends a cycle, or -1 if it was not set
+     */
     public int getRepeatTick() {
-        final CompoundTag channel = getChannel();
-
-        if (channel.contains(REPEAT_TICK_TAG))
-            return channel.getInt(REPEAT_TICK_TAG);
-        else
-            return -1;
+        return requireChannel().repeatTick().orElse(-1);
     }
 
 
@@ -421,44 +403,19 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
         if (!isWritable())
             return;
 
-        final CompoundTag noteTag = serializeNoteMeta(soundMeta, timestamp);
-        noteTag.putString(NOTE_TYPE, WritableNoteType.REGULAR.name());
-
-        noteTag.putInt(SOUND_INDEX_TAG, sound.index);
-        noteTag.putString(SOUND_TYPE_TAG, sound.baseSoundLocation.toString());
-
-        CommonUtil.getOrCreateListTag(getChannel(), NOTES_TAG).add(noteTag);
+        requireChannel().writeNote(sound, soundMeta, timestamp);
         setChanged();
     }
     /**
-     * Writes a new note to the writable record.
+     * Writes a new held note to the writable record.
      */
     public void writeHeldNote(HeldNoteSound sound, HeldSoundPhase phase,
                               NoteSoundMetadata soundMeta, int timestamp) {
         if (!isWritable())
             return;
 
-        final CompoundTag noteTag = serializeNoteMeta(soundMeta, timestamp);
-        noteTag.putString(NOTE_TYPE, WritableNoteType.HELD.name());
-
-        noteTag.putInt(SOUND_INDEX_TAG, sound.index());
-        noteTag.putString(SOUND_TYPE_TAG, sound.baseSoundLocation().toString());
-        noteTag.putString(HELD_PHASE, phase.name());
-
-
-        CommonUtil.getOrCreateListTag(getChannel(), NOTES_TAG).add(noteTag);
+        requireChannel().writeHeldNote(sound, phase, soundMeta, timestamp);
         setChanged();
-    }
-
-    protected CompoundTag serializeNoteMeta(NoteSoundMetadata soundMeta, int timestamp) {
-        final CompoundTag noteTag = new CompoundTag();
-
-        noteTag.putInt(PITCH_TAG, soundMeta.pitch());
-        noteTag.putFloat(VOLUME_TAG, toStoredVolume(soundMeta.volume()));
-
-        noteTag.putInt(TIMESTAMP_TAG, timestamp);
-
-        return noteTag;
     }
 
 
@@ -477,19 +434,12 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
         if (!isPlaying)
             return;
 
-        final CompoundTag channel = lbe.getChannel();
-        if (channel == null)
-            return;
+        lbe.getChannel().ifPresent((channel) -> {
+            final ResourceLocation instrumentId = channel.instrumentId();
+            channel.notesAt(getTicks()).forEach((note) -> lbe.playNote(note, instrumentId));
 
-        final int ticks = getTicks();
-        final ResourceLocation instrumentId = new ResourceLocation(channel.getString(INSTRUMENT_ID_TAG));
-
-        channel.getList(NOTES_TAG, Tag.TAG_COMPOUND).stream()
-            .map((note) -> (CompoundTag) note)
-            .filter((note) -> note.getInt(TIMESTAMP_TAG) == ticks)
-            .forEach((note) -> lbe.playNote(note, instrumentId));
-
-        lbe.incrementTick();
+            lbe.incrementTick();
+        });
     }
     private void playNote(final CompoundTag note, final ResourceLocation instrumentId) {
         try {
@@ -560,19 +510,9 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
         return new NoteSoundMetadata(
             getBlockPos(),
             noteTag.getInt(PITCH_TAG),
-            fromStoredVolume(noteTag.getFloat(VOLUME_TAG)),
+            LooperChannel.fromStoredVolume(noteTag.getFloat(VOLUME_TAG)),
             instrumentId, Optional.empty()
         );
-    }
-
-    /**
-     * Records store a note's volume (0-100) as a fraction of 1
-     */
-    static float toStoredVolume(final int volume) {
-        return volume / 100f;
-    }
-    static int fromStoredVolume(final float storedVolume) {
-        return Math.round(storedVolume * 100);
     }
 
     public void triggerEmitNoteParticle(final int pitch) {
@@ -588,7 +528,7 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
         if (recordIn.is(ModItems.RECORD_WRITABLE.get())) {
             // Record ejected while the player is writing to the record; remove notes
             if (isWritable()) {
-                getChannel().remove(NOTES_TAG);
+                requireChannel().clearNotes();
             }
             // Empty record; empty data.
             if (!hasFootage()) {
@@ -625,7 +565,7 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
      */
     public boolean isCapped(final Level level) {
         final int cap = level.getGameRules().getInt(ModGameRules.RULE_LOOPER_MAX_NOTES);
-        return (cap >= 0) && (getChannel().getList(NOTES_TAG, Tag.TAG_COMPOUND).size() >= cap);
+        return (cap >= 0) && (requireChannel().noteCount() >= cap);
     }
 
 
