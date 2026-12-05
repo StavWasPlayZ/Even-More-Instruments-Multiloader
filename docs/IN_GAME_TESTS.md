@@ -16,7 +16,7 @@ Run headless (no window):
 JAVA_HOME=$HOME/.jdks/openjdk-23.0.2 ./gradlew :fabric:runGametest
 ```
 
-Exit code 0 and `All 65 required tests passed :)` in the log; JUnit report at
+Exit code 0 and `All 69 required tests passed :)` in the log; JUnit report at
 `fabric/build/gametest/report.xml`. The world is created in `fabric/build/gametest/`.
 Tests changing shared state (game rules, `/emirecord`) run in their own batches.
 The log must show no `Parsing error` lines: the Create recipes and their advancement load only with Create
@@ -34,6 +34,7 @@ The log must show no `Parsing error` lines: the Create recipes and their advance
 | `RecordCommandTests` | `/emirecord burn` sets `BurnedMedia`, also on a record in the off hand, and its errors (no record, stack of 2, already burned, unknown id); `save` rejects EMI's namespace and dots, and stores a copy of the record's channel; `remove` refuses `../` paths |
 | `LegacyDataTests` | Data saved on 1.20.1, as 1.20.5's data fixer hands it over: a record's `Channel` and `BurnedMedia` move from `custom_data` into components (other custom data kept, empty `custom_data` dropped, the burned record stops stacking); a looper adapter's selection moves with its `{X, Y, Z}` positions; an instrument's legacy looper tag is read and removed; a looper saved with a 1.20.1 item record (byte `Count`, `tag`) loads it through the data fixer with its channel; an instrument block's `{X, Y, Z}` looper position is read |
 | `RecordItemTests` | Record insertion advancements; record cloning recipe (one of each, burned record given back, nothing else in the grid); writable record stack sizes; inspecting a writable record (glint, name, stack size) adds no component |
+| `RecipeTests` | Every EMI recipe loads from `data/evenmoreinstruments/recipe/` by id, and each crafting recipe makes one of its item (the expected id-to-item table is written out in the test); the record cloning recipe is a `RecordCloningRecipe`; the Create recipes don't load without Create; EMI loads no recipe the table doesn't list |
 
 Not covered: NeoForge (no GameTests there; the agentic rows cover it), client-side packet handling, rendering, sounds.
 
@@ -217,6 +218,9 @@ both loaders. What the port changed, and where a row should look harder:
   Fabric through Forge Config API Port's `NeoForgeConfigRegistry`. Same file name as before.
 - **Advancement trigger id** is now `evenmoreinstruments:record_injected` (was `evenmoreinstruments_record_injected`
   under `minecraft:`). Data packs naming the old id break; EMI's own advancements are updated.
+- **Recipes** moved to `data/evenmoreinstruments/recipe/` (1.21 renamed `recipes/`) and their results take
+  `"id"` instead of `"item"`. `RecipeTests` (GameTest) looks up every recipe by id on the server and checks
+  its result item, so recipe loading needs no client row; a recipe viewer (E9.4) is still checked by hand.
 - The dev NeoForge server needs no `advertiseDedicatedServerToLan` workaround; `start-server.sh neoforge` boots
   it with `nogui` (checked: `Done`, `evenmoreinstruments_looperMaxNotes` = 255).
 

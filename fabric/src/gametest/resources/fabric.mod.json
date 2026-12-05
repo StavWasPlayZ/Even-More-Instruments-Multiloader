@@ -15,7 +15,8 @@
 			"com.cstav.evenmoreinstruments.gametest.NbtRoundTripTests",
 			"com.cstav.evenmoreinstruments.gametest.RecordCommandTests",
 			"com.cstav.evenmoreinstruments.gametest.RecordItemTests",
-			"com.cstav.evenmoreinstruments.gametest.LegacyDataTests"
+			"com.cstav.evenmoreinstruments.gametest.LegacyDataTests",
+			"com.cstav.evenmoreinstruments.gametest.RecipeTests"
 		]
 	},
 	"depends": {

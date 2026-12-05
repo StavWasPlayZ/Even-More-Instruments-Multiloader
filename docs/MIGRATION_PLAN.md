@@ -286,5 +286,5 @@ mod id `evenmoreinstruments_gametest` is a Fabric mod id and can't take a namesp
   state in `evenmoreinstruments:recording`; looper data under `ForgeData`. Read by `loadLegacyData` above.
 
 **Tests:** GameTests port to 1.21 (mock connections are `EmbeddedChannel`s, payloads arrive as Architectury's
-`BufCustomPacketPayload`) and gain `LegacyDataTests` (65 tests). `tools/test-driver` has a NeoForge entry; its
+`BufCustomPacketPayload`) and gain `LegacyDataTests` and `RecipeTests` (69 tests). `tools/test-driver` has a NeoForge entry; its
 `build.sh` reads GI's driver through git from GI's branch of the same name, so GI's checkout can be elsewhere.
