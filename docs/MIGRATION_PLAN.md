@@ -205,3 +205,21 @@ as they are.
 - **`PROTOCOL_VERSION`: `2.0`** - fresh, differs from the Forge donor's `1.1`, so old and new refuse each other.
 - **Declared license:** the donors declare `All rights reserved` in metadata but ship GPL-3.0 `LICENSE` +
   `NOTICE.md`. Kept as the donors had it; **Stav to confirm** which is meant.
+
+## Known issues / follow-ups
+
+Found in code review on 2026-12-05 and settled the same day:
+
+- **Looper state the save missed** - fixed (`c5f2878`). The channel writes straight into the inserted record's
+  tag, but the looper only saved its copy at insertion and in `lock()`: notes written mid-recording and a
+  `RepeatTick` synced by the looper adapter were lost on reload. The looper now copies its record on every
+  save, and `setRepeatTick` marks it changed. A `RepeatTick` synced onto a burned (data-pack) record is still
+  lost on reload, as the channel there comes from the data pack; left as is, being niche.
+- **`lockedBy` is not saved** - kept so on purpose. A saved lock can go stale (a crash, a player who never
+  returns) and lock a looper for good, which is worse than another player taking over a recording after a
+  reload.
+- **`LooperUtil.getLooperTagFromEvent`** threw on a note that came neither from an item nor from an instrument
+  block - removed (`19e04d7`), as nothing used it. `getFromEvent` already handled that case.
+- **`LooperUtil` is now `final`** with a private constructor (`19e04d7`); the changelog lists the API break.
+- **Release: GI still resolves from Maven Local** (`buildSrc/.../multiloader-common.gradle`); switch to
+  Cursemaven before release (see [Consuming Genshin Instruments](#consuming-genshin-instruments)).
