@@ -547,12 +547,14 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
         final CompoundTag recordData = getRecordData();
 
         if (recordIn.is(ModItems.RECORD_WRITABLE.get())) {
-            // Record ejected while player writing to the record; remove notes
-            if (isWritable())
-                recordData.remove(NOTES_TAG);
+            // Record ejected while the player is writing to the record; remove notes
+            if (isWritable()) {
+                getChannel().remove(NOTES_TAG);
+            }
             // Empty record; empty data.
-            if (!hasFootage())
+            if (!hasFootage()) {
                 recordData.remove(CHANNEL_TAG);
+            }
         }
 
         stopAndClearHeldSounds();
