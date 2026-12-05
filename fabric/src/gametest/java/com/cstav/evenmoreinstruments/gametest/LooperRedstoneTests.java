@@ -2,6 +2,7 @@ package com.cstav.evenmoreinstruments.gametest;
 
 import com.cstav.evenmoreinstruments.block.LooperBlock;
 import com.cstav.evenmoreinstruments.block.ModBlocks;
+import com.cstav.evenmoreinstruments.block.blockentity.LooperBlockEntity;
 import com.cstav.evenmoreinstruments.item.ModItems;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.minecraft.core.BlockPos;
@@ -59,6 +60,18 @@ public class LooperRedstoneTests implements FabricGameTest {
 
         helper.setBlock(power, Blocks.REDSTONE_BLOCK);
         check(isPlaying(helper), "the second pulse did not start the looper");
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void pulseDoesNotPlayAnEmptiedLooper(final GameTestHelper helper) {
+        final LooperBlockEntity lbe = placeLooper(helper, LOOPER);
+        lbe.setItem(0, new ItemStack(ModItems.RECORD_JOHNNY.get()));
+        lbe.popRecord();
+        check(!isPlaying(helper), "an ejected record left the looper playing");
+
+        helper.setBlock(LOOPER.east(), Blocks.REDSTONE_BLOCK);
+        check(!isPlaying(helper), "a pulse played a looper without a record");
         helper.succeed();
     }
 

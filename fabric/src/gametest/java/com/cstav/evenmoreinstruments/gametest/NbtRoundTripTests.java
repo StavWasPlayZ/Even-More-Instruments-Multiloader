@@ -1,9 +1,12 @@
 package com.cstav.evenmoreinstruments.gametest;
 
 import com.cstav.evenmoreinstruments.EMIMain;
+import com.cstav.evenmoreinstruments.block.LooperBlock;
 import com.cstav.evenmoreinstruments.block.ModBlocks;
 import com.cstav.evenmoreinstruments.block.blockentity.LooperBlockEntity;
 import com.cstav.evenmoreinstruments.item.ModItems;
+import com.cstav.evenmoreinstruments.item.emirecord.EMIRecordItem;
+import com.cstav.evenmoreinstruments.sound.ModSounds;
 import com.cstav.evenmoreinstruments.util.LooperRecordEntityData;
 import com.cstav.evenmoreinstruments.util.LooperUtil;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
@@ -11,6 +14,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -19,21 +25,12 @@ import static com.cstav.evenmoreinstruments.gametest.EMIGameTestUtil.*;
 
 /**
  * EMI's data surviving a save and load: on the looper, on block instruments and on players.
- * Block entities and players carry it through Fabric mixins.
+ * Block entities and players carry it through Fabric mixins. Also the migration of legacy loopers.
  */
 @SuppressWarnings("unused")
 public class NbtRoundTripTests implements FabricGameTest {
     private static final BlockPos LOOPER = new BlockPos(3, 1, 3);
-
-
-    /**
-     * @return A new block entity loaded from a copy of {@code be}'s saved data, as if written to disk and read back
-     */
-    private static BlockEntity reload(final BlockEntity be) {
-        final BlockEntity loaded = BlockEntity.loadStatic(be.getBlockPos(), be.getBlockState(), be.saveWithFullMetadata().copy());
-        check(loaded != null, "block entity at " + be.getBlockPos() + " did not load");
-        return loaded;
-    }
+    private static final int LEGACY_REPEAT_TICK = 10;
 
 
     @GameTest(template = EMPTY_STRUCTURE)
@@ -63,6 +60,66 @@ public class NbtRoundTripTests implements FabricGameTest {
         final LooperBlockEntity loaded = (LooperBlockEntity) reload(lbe);
         check(loaded.isRecordIn() && loaded.isWritable(), "writable record not restored as writable");
         check(!loaded.isRecording(), "restored looper is recording");
+        helper.succeed();
+    }
+
+    /**
+     * Turns the looper at {@link #LOOPER} into a legacy looper: its footage on itself, under the old keys
+     */
+    private static LooperBlockEntity legacyLooper(final GameTestHelper helper) {
+        final LooperBlockEntity lbe = placeLooper(helper, LOOPER);
+        final CompoundTag data = lbe.getLooperData();
+        data.getAllKeys().stream().toList().forEach(data::remove);
+
+        final CompoundTag note = new CompoundTag();
+        note.putInt("pitch", 0);
+        note.putFloat("volume", 1);
+        note.putInt("soundIndex", 0);
+        note.putString("soundType", ModSounds.GUITAR[0].baseSoundLocation.toString());
+        note.putInt("timestamp", 0);
+
+        final ListTag notes = new ListTag();
+        notes.add(note);
+
+        final CompoundTag channel = new CompoundTag();
+        channel.putString("instrumentId", new ResourceLocation(EMIMain.MODID, "guitar").toString());
+        channel.put("notes", notes);
+
+        data.put("channel", channel);
+        data.putInt("repeatTick", LEGACY_REPEAT_TICK);
+        data.putBoolean("recording", false);
+        data.putInt("ticks", 0);
+        return lbe;
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void legacyLooperMigratesWithAnUnwritableChannel(final GameTestHelper helper) {
+        final LooperBlockEntity lbe = legacyLooper(helper);
+
+        final CompoundTag channel = LooperUtil.migrateLegacyLooper(lbe).orElseThrow();
+
+        check(channel.contains(EMIRecordItem.WRITABLE_TAG, Tag.TAG_BYTE) && !channel.getBoolean(EMIRecordItem.WRITABLE_TAG),
+            "migrated channel not marked unwritable: " + channel);
+        check(channel.getInt(EMIRecordItem.REPEAT_TICK_TAG) == LEGACY_REPEAT_TICK, "RepeatTick not moved to the channel");
+        check(channel.getList(EMIRecordItem.NOTES_TAG, Tag.TAG_COMPOUND).size() == 1, "notes not migrated");
+
+        final CompoundTag data = lbe.getLooperData();
+        check(!data.contains(EMIRecordItem.WRITABLE_TAG) && !data.contains(EMIRecordItem.CHANNEL_TAG) && !data.contains("channel"),
+            "looper kept record data: " + data);
+        check(data.contains(LooperBlockEntity.TICKS_TAG, Tag.TAG_INT), "looper ticks not migrated");
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void legacyLooperBurnsItsFootageIntoAWritableRecord(final GameTestHelper helper) {
+        final LooperBlockEntity lbe = legacyLooper(helper);
+
+        lbe.setItem(0, new ItemStack(ModItems.RECORD_WRITABLE.get()));
+
+        check(lbe.hasFootage() && !lbe.isWritable(), "legacy footage not burned into the record");
+        check(lbe.getRepeatTick() == LEGACY_REPEAT_TICK, "legacy RepeatTick lost");
+        check(helper.getBlockState(LOOPER).getValue(LooperBlock.PLAYING), "looper not playing the migrated footage");
+        check(LooperUtil.migrateLegacyLooper(lbe).isEmpty(), "looper still legacy after the migration");
         helper.succeed();
     }
 

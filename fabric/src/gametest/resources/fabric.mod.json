@@ -10,6 +10,7 @@
 			"com.cstav.evenmoreinstruments.gametest.BurnedRecordTests",
 			"com.cstav.evenmoreinstruments.gametest.LooperAdapterTests",
 			"com.cstav.evenmoreinstruments.gametest.LooperRedstoneTests",
+			"com.cstav.evenmoreinstruments.gametest.LooperRecordDropTests",
 			"com.cstav.evenmoreinstruments.gametest.InstrumentTests",
 			"com.cstav.evenmoreinstruments.gametest.NbtRoundTripTests",
 			"com.cstav.evenmoreinstruments.gametest.RecordCommandTests",
