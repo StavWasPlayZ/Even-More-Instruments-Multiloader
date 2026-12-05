@@ -64,7 +64,7 @@ public class RecordCloningRecipe extends CustomRecipe {
      *     <li>The writable record</li>
      *     <li>The burned record</li>
      * </ol>
-     * Or none if either were not present.
+     * Or none if the container holds anything other than exactly one of each.
      */
     private Optional<ItemStack[]> getIngredientsFromContainer(CraftingContainer pInv) {
         ItemStack burnedRecord = ItemStack.EMPTY;
@@ -76,15 +76,11 @@ public class RecordCloningRecipe extends CustomRecipe {
                 continue;
 
             if (isBurnedRecord(stack)) {
-                // More than one writable record present?
+                // Only one burned record may be present
                 if (!burnedRecord.isEmpty())
                     return Optional.empty();
 
                 burnedRecord = stack;
-
-                if (!writableRecord.isEmpty()) {
-                    return Optional.of(new ItemStack[] {writableRecord, burnedRecord});
-                }
             } else {
                 // Only other item must be a writable record
                 // Only one record may be present
@@ -92,14 +88,13 @@ public class RecordCloningRecipe extends CustomRecipe {
                     return Optional.empty();
 
                 writableRecord = stack;
-
-                if (!burnedRecord.isEmpty()) {
-                    return Optional.of(new ItemStack[] {writableRecord, burnedRecord});
-                }
             }
         }
 
-        return Optional.empty();
+        if (burnedRecord.isEmpty() || writableRecord.isEmpty())
+            return Optional.empty();
+
+        return Optional.of(new ItemStack[] {writableRecord, burnedRecord});
     }
 
 
