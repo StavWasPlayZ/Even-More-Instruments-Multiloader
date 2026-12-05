@@ -30,12 +30,13 @@ public class BlockEntityNBTInjector implements InjectedBlockEntity {
 
     @Inject(method = "saveAdditional", at = @At("TAIL"))
     private void saveAdditionalInjector(CompoundTag tag, CallbackInfo ci) {
-        if (!persistentData.isEmpty())
-            tag.put(EMIMain.MODID, evenmoreinstruments$getModTag());
+        if (!persistentData.isEmpty()) {
+            tag.put(EMIMain.MODID, persistentData.copy());
+        }
     }
     @Inject(method = "load", at = @At("TAIL"))
     private void loadInjector(CompoundTag tag, CallbackInfo ci) {
-        persistentData = tag.getCompound(EMIMain.MODID);
+        persistentData = tag.getCompound(EMIMain.MODID).copy();
     }
 
 }

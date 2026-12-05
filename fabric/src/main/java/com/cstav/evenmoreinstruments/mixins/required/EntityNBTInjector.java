@@ -20,8 +20,9 @@ public abstract class EntityNBTInjector implements IEntityModData {
     @Unique
     @Override
     public CompoundTag evenmoreinstruments$getPersistentData() {
-        if (persistentData == null)
+        if (persistentData == null) {
             persistentData = new CompoundTag();
+        }
         
         return persistentData;
     }
@@ -29,14 +30,16 @@ public abstract class EntityNBTInjector implements IEntityModData {
 
     @Inject(at = @At("HEAD"), method = "load")
     private void loadData(final CompoundTag compound, final CallbackInfo info) {
-        if (compound.contains(MixinConstants.ROOT_CAP, CompoundTag.TAG_COMPOUND))
-            persistentData = compound.getCompound(MixinConstants.ROOT_CAP);
+        if (compound.contains(MixinConstants.ROOT_CAP, CompoundTag.TAG_COMPOUND)) {
+            persistentData = compound.getCompound(MixinConstants.ROOT_CAP).copy();
+        }
     }
 
     @Inject(at = @At("HEAD"), method = "saveWithoutId")
     private void writeData(final CompoundTag compound, final CallbackInfoReturnable<CompoundTag> info) {
-        if (persistentData != null)
-            compound.put(MixinConstants.ROOT_CAP, persistentData);
+        if (persistentData != null) {
+            compound.put(MixinConstants.ROOT_CAP, persistentData.copy());
+        }
     }
 
 }
