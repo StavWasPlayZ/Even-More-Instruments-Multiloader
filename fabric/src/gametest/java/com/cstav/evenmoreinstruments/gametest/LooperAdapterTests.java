@@ -6,6 +6,7 @@ import com.cstav.evenmoreinstruments.block.blockentity.LooperBlockEntity;
 import com.cstav.evenmoreinstruments.block.partial.DoubleInstrumentBlock;
 import com.cstav.evenmoreinstruments.block.partial.DoubleInstrumentBlock.BlockPart;
 import com.cstav.evenmoreinstruments.item.ModItems;
+import com.cstav.evenmoreinstruments.item.component.ModDataComponents;
 import com.cstav.evenmoreinstruments.item.emirecord.EMIRecordItem;
 import com.cstav.evenmoreinstruments.networking.packet.LooperRecordStatePacket;
 import com.cstav.evenmoreinstruments.platform.Services;
@@ -28,6 +29,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -49,7 +51,7 @@ public class LooperAdapterTests implements FabricGameTest {
     private static final BlockPos KOTO_LEFT = new BlockPos(2, 1, 2);
     /** Right of a north-facing left half: its counter-clockwise side */
     private static final BlockPos KOTO_RIGHT = KOTO_LEFT.west();
-    private static final ResourceLocation KOTO_ID = new ResourceLocation(EMIMain.MODID, "koto");
+    private static final ResourceLocation KOTO_ID = EMIMain.loc("koto");
 
 
     //#region Helpers
@@ -227,7 +229,7 @@ public class LooperAdapterTests implements FabricGameTest {
         channel.putInt(EMIRecordItem.REPEAT_TICK_TAG, repeatTick);
 
         final ItemStack record = new ItemStack(ModItems.RECORD_WRITABLE.get());
-        record.getOrCreateTag().put(EMIRecordItem.CHANNEL_TAG, channel);
+        record.set(ModDataComponents.CHANNEL.get(), CustomData.of(channel));
         return record;
     }
 

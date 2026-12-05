@@ -1,14 +1,17 @@
 package com.cstav.evenmoreinstruments.util;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.IntArrayTag;
 import net.minecraft.nbt.IntTag;
 import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NbtUtils;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
 import org.junit.jupiter.api.Test;
 
 import java.util.Map;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -219,5 +222,35 @@ class CommonUtilTest {
 
         assertEquals("default", created.getAsString());
         assertEquals("default", parent.getString("key"));
+    }
+
+    @Test
+    void readBlockPosReadsTheIntArrayFormat() {
+        final BlockPos pos = new BlockPos(12, -40, 300);
+        final CompoundTag parent = new CompoundTag();
+        parent.put("pos", NbtUtils.writeBlockPos(pos));
+
+        assertEquals(Optional.of(pos), CommonUtil.readBlockPos(parent, "pos"));
+    }
+
+    @Test
+    void readBlockPosReadsTheLegacyCompoundFormat() {
+        final CompoundTag legacy = new CompoundTag();
+        legacy.putInt("X", 12);
+        legacy.putInt("Y", -40);
+        legacy.putInt("Z", 300);
+        final CompoundTag parent = new CompoundTag();
+        parent.put("pos", legacy);
+
+        assertEquals(Optional.of(new BlockPos(12, -40, 300)), CommonUtil.readBlockPos(parent, "pos"));
+    }
+
+    @Test
+    void readBlockPosIsEmptyWhenMissingOrMalformed() {
+        final CompoundTag parent = new CompoundTag();
+        assertEquals(Optional.empty(), CommonUtil.readBlockPos(parent, "pos"));
+
+        parent.putInt("pos", 0);
+        assertEquals(Optional.empty(), CommonUtil.readBlockPos(parent, "pos"));
     }
 }

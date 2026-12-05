@@ -5,6 +5,7 @@ import com.cstav.evenmoreinstruments.block.LooperBlock;
 import com.cstav.evenmoreinstruments.block.blockentity.LooperBlockEntity;
 import com.cstav.evenmoreinstruments.gamerule.ModGameRules;
 import com.cstav.evenmoreinstruments.item.ModItems;
+import com.cstav.evenmoreinstruments.item.component.ModDataComponents;
 import com.cstav.evenmoreinstruments.item.emirecord.EMIRecordItem;
 import com.cstav.evenmoreinstruments.item.emirecord.WritableRecordItem;
 import com.cstav.evenmoreinstruments.networking.packet.LooperRecordStatePacket;
@@ -16,6 +17,7 @@ import com.cstav.genshinstrument.networking.packet.instrument.util.NoteSoundPack
 import com.cstav.genshinstrument.util.InstrumentEntityData;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
@@ -24,7 +26,9 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.GameRules;
 
 
@@ -37,7 +41,7 @@ import static com.cstav.evenmoreinstruments.gametest.EMIGameTestUtil.*;
 @SuppressWarnings("unused")
 public class LooperRecordingTests implements FabricGameTest {
     private static final BlockPos LOOPER = new BlockPos(3, 1, 3);
-    private static final ResourceLocation GUITAR_ID = new ResourceLocation(EMIMain.MODID, "guitar");
+    private static final ResourceLocation GUITAR_ID = EMIMain.loc("guitar");
 
 
     //#region Helpers
@@ -143,7 +147,7 @@ public class LooperRecordingTests implements FabricGameTest {
             check(!LooperRecordEntityData.isRecording(player), "player still marked as recording");
             check(LooperRecordEntityData.getLooperPos(player) == null, "player still holds the looper position");
             check(!LooperUtil.hasLooperTag(guitar), "guitar still paired after recording");
-            check(guitar.getTagElement(EMIMain.MODID) == null, "guitar kept an empty mod tag: " + guitar.getTag());
+            check(guitar.getComponentsPatch().isEmpty(), "guitar kept data: " + guitar.getComponentsPatch());
 
             logout(player);
             helper.succeed();
@@ -194,7 +198,7 @@ public class LooperRecordingTests implements FabricGameTest {
         final ItemStack record = lbe.getItem(0);
         lbe.popRecord();
 
-        check(!record.getOrCreateTag().contains(EMIRecordItem.CHANNEL_TAG), "ejected record kept its partial footage: " + record.getTag());
+        check(!record.has(ModDataComponents.CHANNEL.get()), "ejected record kept its partial footage: " + record.getComponentsPatch());
 
         logout(player);
         helper.succeed();
@@ -204,14 +208,15 @@ public class LooperRecordingTests implements FabricGameTest {
     public void unpairingKeepsOtherModData(final GameTestHelper helper) {
         final ItemStack guitar = new ItemStack(ModItems.GUITAR.get());
         check(!LooperUtil.hasLooperTag(guitar), "a fresh guitar is paired");
-        check(!guitar.hasTag(), "checking for a looper tag added a tag: " + guitar.getTag());
+        check(guitar.getComponentsPatch().isEmpty(), "checking for a looper tag added data: " + guitar.getComponentsPatch());
 
         LooperUtil.createLooperTag(guitar, helper.absolutePos(LOOPER));
-        EMIMain.modTag(guitar).putBoolean("Other", true);
+        CustomData.update(DataComponents.CUSTOM_DATA, guitar, (data) -> data.putBoolean("Other", true));
         LooperUtil.remLooperTag(guitar);
 
         check(!LooperUtil.hasLooperTag(guitar), "looper tag not removed");
-        check(EMIMain.modTag(guitar).getBoolean("Other"), "removing the looper tag dropped other mod data");
+        check(guitar.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag().getBoolean("Other"),
+            "removing the looper tag dropped other item data");
         helper.succeed();
     }
 
@@ -314,7 +319,7 @@ public class LooperRecordingTests implements FabricGameTest {
         playNotes(player, 3);
         check(lbe.isLockedBy(player), "looper not locked by the player");
 
-        final ServerPlayer respawned = helper.getLevel().getServer().getPlayerList().respawn(player, false);
+        final ServerPlayer respawned = helper.getLevel().getServer().getPlayerList().respawn(player, false, Entity.RemovalReason.KILLED);
 
         check(!lbe.lockedByAnyone() && !lbe.isRecording(), "looper still locked after its player respawned");
         check(!LooperRecordEntityData.isRecording(respawned), "respawned player marked as recording");

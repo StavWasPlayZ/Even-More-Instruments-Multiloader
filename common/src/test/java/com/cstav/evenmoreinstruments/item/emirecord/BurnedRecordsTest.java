@@ -45,7 +45,7 @@ class BurnedRecordsTest {
     void recordIsPlayable(final Path file) throws IOException {
         final CompoundTag channel = load(file);
 
-        assertDoesNotThrow(() -> new ResourceLocation(channel.getString(INSTRUMENT_ID_TAG)));
+        assertDoesNotThrow(() -> ResourceLocation.parse(channel.getString(INSTRUMENT_ID_TAG)));
         assertTrue(channel.contains(INSTRUMENT_ID_TAG, Tag.TAG_STRING));
         assertFalse(channel.getBoolean(WRITABLE_TAG), "Burned records aren't writable");
 
@@ -64,7 +64,7 @@ class BurnedRecordsTest {
 
     private static void assertNoteIsValid(final CompoundTag note) {
         assertTrue(note.contains(SOUND_TYPE_TAG, Tag.TAG_STRING));
-        assertDoesNotThrow(() -> new ResourceLocation(note.getString(SOUND_TYPE_TAG)));
+        assertDoesNotThrow(() -> ResourceLocation.parse(note.getString(SOUND_TYPE_TAG)));
 
         for (final String numeric : new String[] {SOUND_INDEX_TAG, PITCH_TAG, VOLUME_TAG, TIMESTAMP_TAG}) {
             assertTrue(note.contains(numeric, Tag.TAG_ANY_NUMERIC), numeric + " is a number");

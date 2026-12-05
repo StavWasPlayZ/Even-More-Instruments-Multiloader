@@ -2,6 +2,7 @@ package com.cstav.evenmoreinstruments.block.blockentity;
 
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
+import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -70,14 +71,16 @@ class LooperChannelTest {
     }
 
     @Test
-    void fromRecordDataReadsTheRecordsOwnChannel() {
-        final CompoundTag recordData = new CompoundTag();
-        assertTrue(LooperChannel.fromRecordData(recordData).isEmpty());
+    void everyChangeIsReported() {
+        final int[] changes = {0};
+        final LooperChannel channel = new LooperChannel(new CompoundTag(), () -> changes[0]++);
 
-        final CompoundTag channelTag = new CompoundTag();
-        recordData.put(CHANNEL_TAG, channelTag);
+        channel.setWritable(true);
+        channel.setRepeatTick(40);
+        channel.setInstrumentId(ResourceLocation.fromNamespaceAndPath("genshinstrument", "lyre"));
+        channel.clearNotes();
 
-        assertSame(channelTag, LooperChannel.fromRecordData(recordData).orElseThrow().tag());
+        assertEquals(4, changes[0]);
     }
 
 

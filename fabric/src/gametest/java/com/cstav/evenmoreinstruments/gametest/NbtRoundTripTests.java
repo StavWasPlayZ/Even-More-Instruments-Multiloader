@@ -13,12 +13,12 @@ import com.cstav.evenmoreinstruments.util.LooperRecordEntityData;
 import com.cstav.evenmoreinstruments.util.LooperUtil;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -85,7 +85,7 @@ public class NbtRoundTripTests implements FabricGameTest {
         notes.add(note);
 
         final CompoundTag channel = new CompoundTag();
-        channel.putString("instrumentId", new ResourceLocation(EMIMain.MODID, "guitar").toString());
+        channel.putString("instrumentId", EMIMain.loc("guitar").toString());
         channel.put("notes", notes);
 
         data.put("channel", channel);
@@ -151,15 +151,16 @@ public class NbtRoundTripTests implements FabricGameTest {
         LooperUtil.createLooperTag(be, looperPos);
 
         // A client's copy loads the tag the chunk and the update packet carry
+        final HolderLookup.Provider registries = helper.getLevel().registryAccess();
         final ModInstrumentBlockEntity client = new ModInstrumentBlockEntity(be.getBlockPos(), be.getBlockState());
-        client.load(be.getUpdateTag());
+        client.loadWithComponents(be.getUpdateTag(registries), registries);
         check(LooperUtil.isSameBlock(LooperUtil.looperTag(client), looperPos), "client copy did not get the looper tag");
 
         LooperUtil.remLooperTag(be);
         final CompoundTag cleared = be.getUpdatePacket().getTag();
         // An empty update tag isn't sent: the client would keep the stale link
         check(cleared != null, "unpaired instrument sends no update tag");
-        client.load(cleared);
+        client.loadWithComponents(cleared, registries);
         check(!LooperUtil.hasLooperTag(client), "client copy kept the removed looper tag");
         helper.succeed();
     }
@@ -191,12 +192,13 @@ public class NbtRoundTripTests implements FabricGameTest {
         final BlockEntity be = helper.getBlockEntity(instrument);
         EMIMain.modTag(be).putBoolean("Before", true);
 
+        final HolderLookup.Provider registries = helper.getLevel().registryAccess();
         //noinspection DataFlowIssue
-        final CompoundTag saved = be.saveWithFullMetadata();
+        final CompoundTag saved = be.saveWithFullMetadata(registries);
         EMIMain.modTag(be).putBoolean("AfterSave", true);
         check(!saved.getCompound(EMIMain.MODID).contains("AfterSave"), "the saved data follows the live mod tag");
 
-        final BlockEntity loaded = BlockEntity.loadStatic(be.getBlockPos(), be.getBlockState(), saved);
+        final BlockEntity loaded = BlockEntity.loadStatic(be.getBlockPos(), be.getBlockState(), saved, registries);
         check(loaded != null && EMIMain.modTag(loaded).getBoolean("Before"), "mod tag not restored");
         saved.getCompound(EMIMain.MODID).putBoolean("AfterLoad", true);
         check(!EMIMain.modTag(loaded).contains("AfterLoad"), "the loaded mod tag follows the data it was loaded from");

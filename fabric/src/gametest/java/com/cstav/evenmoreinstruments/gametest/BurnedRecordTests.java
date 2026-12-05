@@ -5,7 +5,7 @@ import com.cstav.evenmoreinstruments.block.LooperBlock;
 import com.cstav.evenmoreinstruments.block.blockentity.LooperBlockEntity;
 import com.cstav.evenmoreinstruments.block.util.WritableNoteType;
 import com.cstav.evenmoreinstruments.item.ModItems;
-import com.cstav.evenmoreinstruments.item.emirecord.BurnedRecordItem;
+import com.cstav.evenmoreinstruments.item.component.ModDataComponents;
 import com.cstav.evenmoreinstruments.item.emirecord.EMIRecordItem;
 import com.cstav.evenmoreinstruments.item.emirecord.RecordRepository;
 import com.cstav.genshinstrument.sound.registrar.HeldNoteSoundRegistrar;
@@ -43,7 +43,7 @@ public class BurnedRecordTests implements FabricGameTest {
     @GameTest(template = EMPTY_STRUCTURE)
     public void builtInRecordsLoaded(final GameTestHelper helper) {
         for (final String name : BUILT_IN) {
-            final ResourceLocation id = new ResourceLocation(EMIMain.MODID, name);
+            final ResourceLocation id = EMIMain.loc(name);
             check(RecordRepository.getRecords().contains(id), "built-in record " + id + " not loaded");
         }
         helper.succeed();
@@ -52,7 +52,7 @@ public class BurnedRecordTests implements FabricGameTest {
     @GameTest(template = EMPTY_STRUCTURE)
     public void builtInRecordNotesExist(final GameTestHelper helper) {
         for (final String name : BUILT_IN) {
-            final ResourceLocation id = new ResourceLocation(EMIMain.MODID, name);
+            final ResourceLocation id = EMIMain.loc(name);
             final Optional<CompoundTag> channel = RecordRepository.getRecord(id);
             check(channel.isPresent(), "built-in record " + id + " not loaded");
 
@@ -61,7 +61,7 @@ public class BurnedRecordTests implements FabricGameTest {
 
             for (final Tag rawNote : notes) {
                 final CompoundTag note = (CompoundTag) rawNote;
-                final ResourceLocation soundType = new ResourceLocation(note.getString(EMIRecordItem.SOUND_TYPE_TAG));
+                final ResourceLocation soundType = ResourceLocation.parse(note.getString(EMIRecordItem.SOUND_TYPE_TAG));
                 final int index = note.getInt(EMIRecordItem.SOUND_INDEX_TAG);
 
                 final Object[] sounds = WritableNoteType.HELD.name().equals(note.getString(EMIRecordItem.NOTE_TYPE))
@@ -87,8 +87,8 @@ public class BurnedRecordTests implements FabricGameTest {
 
             lbe.setItem(0, new ItemStack(record));
 
-            final String media = lbe.getItem(0).getOrCreateTag().getString(BurnedRecordItem.BURNED_MEDIA_TAG);
-            check(RecordRepository.getRecord(new ResourceLocation(media)).isPresent(), record + " burns the unknown record " + media);
+            final ResourceLocation media = lbe.getItem(0).get(ModDataComponents.BURNED_MEDIA.get());
+            check(media != null && RecordRepository.getRecord(media).isPresent(), record + " burns the unknown record " + media);
             check(lbe.hasFootage(), record + " gave the looper no footage");
             check(!lbe.isWritable(), record + " is writable");
             check(helper.getBlockState(pos).getValue(LooperBlock.PLAYING), "looper not playing " + record);
