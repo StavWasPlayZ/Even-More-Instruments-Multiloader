@@ -103,9 +103,16 @@ public class LooperUtil {
         EMIMain.modTag(instrument).put(LOOPER_TAG, new CompoundTag());
         constructLooperTag(looperTag(instrument), looperPos);
     }
+    /**
+     * Pairs the instrument and, for an {@link IDoubleBlock}, its other half to the looper at {@code looperPos}
+     * @see #syncModTag
+     */
     public static void createLooperTag(final BlockEntity instrument, final BlockPos looperPos) {
-        EMIMain.modTag(instrument).put(LOOPER_TAG, new CompoundTag());
-        constructLooperTag(looperTag(instrument), looperPos);
+        for (final BlockEntity half : withOtherHalf(instrument)) {
+            EMIMain.modTag(half).put(LOOPER_TAG, new CompoundTag());
+            constructLooperTag(looperTag(half), looperPos);
+            half.setChanged();
+        }
     }
     private static void constructLooperTag(final CompoundTag looperTag, final BlockPos looperPos) {
         looperTag.put(POS_TAG, NbtUtils.writeBlockPos(looperPos));

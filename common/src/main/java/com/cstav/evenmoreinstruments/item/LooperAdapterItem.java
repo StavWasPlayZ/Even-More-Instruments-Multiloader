@@ -3,7 +3,6 @@ package com.cstav.evenmoreinstruments.item;
 import com.cstav.evenmoreinstruments.EMIMain;
 import com.cstav.evenmoreinstruments.block.LooperBlock;
 import com.cstav.evenmoreinstruments.block.blockentity.LooperBlockEntity;
-import com.cstav.evenmoreinstruments.block.partial.IDoubleBlock;
 import com.cstav.evenmoreinstruments.util.ClientBridge;
 import com.cstav.evenmoreinstruments.util.CommonUtil;
 import com.cstav.evenmoreinstruments.util.LooperUtil;
@@ -25,7 +24,6 @@ import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -111,35 +109,12 @@ public class LooperAdapterItem extends Item {
             adapterTag.remove(key);
 
         return LooperUtil.performPair(lbe, () -> {
-
-            final BlockState instrumentBlockState = ibe.getBlockState();
-            final Block instrumentBlock = instrumentBlockState.getBlock();
-
-            final BlockPos instrumentBlockPos = ibe.getBlockPos(),
-                looperBlockPos = lbe.getBlockPos();
-
-            // Linked blocks (like the Keyboard) should too have the tag:
-            BlockPos otherBlockPos = null;
-            if (instrumentBlock instanceof IDoubleBlock doubleBlock)
-                otherBlockPos = doubleBlock.getOtherBlock(instrumentBlockState, instrumentBlockPos, player.level());
-
-            final BlockEntity otherBE = (otherBlockPos == null) ? null : player.level().getBlockEntity(otherBlockPos);
-
-            LooperUtil.createLooperTag(ibe, looperBlockPos);
-            if (otherBE != null) {
-                LooperUtil.createLooperTag(otherBE, looperBlockPos);
-            }
-
-            ibe.setChanged();
-            if (otherBE != null) {
-                otherBE.setChanged();
-            }
+            LooperUtil.createLooperTag(ibe, lbe.getBlockPos());
 
             // Clients read the tag to show the Record button
             if (player instanceof ServerPlayer serverPlayer) {
                 LooperUtil.syncModTag(serverPlayer, ibe);
             }
-
         }, player);
     }
     private static boolean pairLooperToInstrument(CompoundTag adapterTag, BlockPos looperPos, BlockPos instrumentPos, Player player) {
