@@ -8,6 +8,7 @@ import com.cstav.evenmoreinstruments.criteria.ModCriteria;
 import com.cstav.evenmoreinstruments.item.emirecord.EMIRecordItem;
 import com.cstav.evenmoreinstruments.util.LooperUtil;
 import com.cstav.genshinstrument.item.InstrumentItem;
+import com.mojang.serialization.MapCodec;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -16,6 +17,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -41,6 +43,13 @@ import java.util.List;
 import java.util.function.Function;
 
 public class LooperBlock extends Block implements EntityBlock, IRedstoneWireConnector {
+    public static final MapCodec<LooperBlock> CODEC = simpleCodec(LooperBlock::new);
+
+    @Override
+    protected @NotNull MapCodec<? extends Block> codec() {
+        return CODEC;
+    }
+
     /**
      * Redstone signal above this level will cause the looper to play.
      * Otherwise, will cycle play state.
@@ -114,18 +123,36 @@ public class LooperBlock extends Block implements EntityBlock, IRedstoneWireConn
 
     //#region Looper interaction handlers
 
+    /**
+     * Runs for every interaction, with or without an item, as {@code use} did up to 1.20.4:
+     * the chain decides what the held item does. Returning a {@link ItemInteractionResult#FAIL}
+     * skips {@link #useWithoutItem} and lets the item act, as a failed {@code use} did.
+     */
     @Override
-    @SuppressWarnings("deprecation")
-    public @NotNull InteractionResult use(@NotNull BlockState pState, Level pLevel, @NotNull BlockPos pPos, @NotNull Player pPlayer, @NotNull InteractionHand pHand,
-                                 @NotNull BlockHitResult pHit) {
+    protected @NotNull ItemInteractionResult useItemOn(@NotNull ItemStack pStack, @NotNull BlockState pState, Level pLevel,
+                                                       @NotNull BlockPos pPos, @NotNull Player pPlayer,
+                                                       @NotNull InteractionHand pHand, @NotNull BlockHitResult pHit) {
+        return toItemInteractionResult(interact(pState, pLevel, pPos, pPlayer, pStack, pHit));
+    }
+
+    private static ItemInteractionResult toItemInteractionResult(final InteractionResult result) {
+        return switch (result) {
+            case SUCCESS, SUCCESS_NO_ITEM_USED -> ItemInteractionResult.SUCCESS;
+            case CONSUME -> ItemInteractionResult.CONSUME;
+            case CONSUME_PARTIAL -> ItemInteractionResult.CONSUME_PARTIAL;
+            case PASS -> ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+            case FAIL -> ItemInteractionResult.FAIL;
+        };
+    }
+
+    protected InteractionResult interact(BlockState pState, Level pLevel, BlockPos pPos, Player pPlayer,
+                                         ItemStack heldStack, BlockHitResult pHit) {
         if (pLevel.isClientSide)
             return InteractionResult.CONSUME;
 
         final BlockEntity be = pLevel.getBlockEntity(pPos);
         if (!(be instanceof LooperBlockEntity lbe))
             return InteractionResult.FAIL;
-
-        final ItemStack heldStack = pPlayer.getItemInHand(pHand);
 
         return performChainedInteractions(
             List.of(
@@ -181,9 +208,9 @@ public class LooperBlock extends Block implements EntityBlock, IRedstoneWireConn
             lbe.popRecord();
         }
 
-        lbe.setItem(0, heldStack);
+        lbe.setTheItem(heldStack);
         // Trigger record injected criterion
-        ModCriteria.RECORD_INJECTED_TRIGGER.trigger((ServerPlayer)pPlayer, heldStack);
+        ModCriteria.RECORD_INJECTED_TRIGGER.get().trigger((ServerPlayer)pPlayer, heldStack);
 
         if (!pPlayer.isCreative())
             heldStack.shrink(1);

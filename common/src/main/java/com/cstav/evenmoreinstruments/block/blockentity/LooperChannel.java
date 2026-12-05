@@ -1,6 +1,7 @@
 package com.cstav.evenmoreinstruments.block.blockentity;
 
 import com.cstav.evenmoreinstruments.block.util.WritableNoteType;
+import com.cstav.evenmoreinstruments.item.component.ModDataComponents;
 import com.cstav.evenmoreinstruments.item.emirecord.RecordRepository;
 import com.cstav.evenmoreinstruments.util.CommonUtil;
 import com.cstav.genshinstrument.networking.packet.instrument.NoteSoundMetadata;
@@ -13,6 +14,8 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.CustomData;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -20,17 +23,21 @@ import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
 
-import static com.cstav.evenmoreinstruments.item.emirecord.BurnedRecordItem.BURNED_MEDIA_TAG;
 import static com.cstav.evenmoreinstruments.item.emirecord.EMIRecordItem.*;
 
 /**
- * A live view over a record's channel (footage) tag. Writes go straight to the tag,
- * so a channel read from a record stack writes into that stack.
+ * A live view over a record's channel (footage) tag. Writes go straight to the tag and are then
+ * reported, so a channel read from a record stack writes back into that stack's
+ * {@link ModDataComponents#CHANNEL}.
  * <p>
  * Notes must only be changed through this class, as it indexes them by their timestamp.
  */
 public final class LooperChannel {
     private final CompoundTag tag;
+    /**
+     * Runs after every change to the tag
+     */
+    private final Runnable onChange;
     /**
      * The notes grouped by their timestamp, in record order.
      * Built on the first lookup and dropped whenever the notes change.
@@ -38,22 +45,34 @@ public final class LooperChannel {
     private @Nullable Int2ObjectMap<List<CompoundTag>> notesByTick;
 
     public LooperChannel(final CompoundTag tag) {
+        this(tag, () -> {});
+    }
+    /**
+     * @param onChange Runs after every change to {@code tag}
+     */
+    public LooperChannel(final CompoundTag tag, final Runnable onChange) {
         this.tag = tag;
+        this.onChange = onChange;
     }
 
     /**
-     * Resolves the channel of a record: its own channel tag, or a copy of its burned media.
-     * @param recordData The record item's tag
+     * Resolves the channel of a record: its own channel, or a copy of its burned media.
+     * Changes to the record's own channel are written back to the record.
+     * @param record The record item
      * @return The record's channel, if it has one
      */
-    public static Optional<LooperChannel> fromRecordData(final CompoundTag recordData) {
-        if (recordData.contains(CHANNEL_TAG, Tag.TAG_COMPOUND))
-            return Optional.of(new LooperChannel(recordData.getCompound(CHANNEL_TAG)));
-
-        if (recordData.contains(BURNED_MEDIA_TAG, Tag.TAG_STRING)) {
-            return RecordRepository.getRecord(new ResourceLocation(recordData.getString(BURNED_MEDIA_TAG)))
-                .map(LooperChannel::new);
+    public static Optional<LooperChannel> fromRecord(final ItemStack record) {
+        final CustomData channel = record.get(ModDataComponents.CHANNEL.get());
+        if (channel != null) {
+            final CompoundTag tag = channel.copyTag();
+            return Optional.of(new LooperChannel(tag, () ->
+                record.set(ModDataComponents.CHANNEL.get(), CustomData.of(tag))
+            ));
         }
+
+        final ResourceLocation burnedMedia = record.get(ModDataComponents.BURNED_MEDIA.get());
+        if (burnedMedia != null)
+            return RecordRepository.getRecord(burnedMedia).map(LooperChannel::new);
 
         return Optional.empty();
     }
@@ -78,6 +97,7 @@ public final class LooperChannel {
     }
     public void setWritable(final boolean writable) {
         tag.putBoolean(WRITABLE_TAG, writable);
+        onChange.run();
     }
 
     /**
@@ -90,13 +110,15 @@ public final class LooperChannel {
     }
     public void setRepeatTick(final int tick) {
         tag.putInt(REPEAT_TICK_TAG, tick);
+        onChange.run();
     }
 
     public ResourceLocation instrumentId() {
-        return new ResourceLocation(tag.getString(INSTRUMENT_ID_TAG));
+        return ResourceLocation.parse(tag.getString(INSTRUMENT_ID_TAG));
     }
     public void setInstrumentId(final ResourceLocation instrumentId) {
         tag.putString(INSTRUMENT_ID_TAG, instrumentId.toString());
+        onChange.run();
     }
 
 
@@ -139,6 +161,7 @@ public final class LooperChannel {
     public void clearNotes() {
         tag.remove(NOTES_TAG);
         notesByTick = null;
+        onChange.run();
     }
 
     private ListTag notes() {
@@ -147,6 +170,7 @@ public final class LooperChannel {
     private void appendNote(final CompoundTag noteTag) {
         CommonUtil.getOrCreateListTag(tag, NOTES_TAG).add(noteTag);
         notesByTick = null;
+        onChange.run();
     }
 
     private static CompoundTag serializeNoteMeta(final WritableNoteType type, final NoteSoundMetadata soundMeta,

@@ -1,13 +1,15 @@
 plugins {
     id 'multiloader-common'
-    id 'net.neoforged.moddev.legacyforge'
+    id 'net.neoforged.moddev'
 }
 
-legacyForge {
-    mcpVersion = minecraft_version
-    if (file("src/main/resources/META-INF/accesstransformer.cfg").exists()) {
-        accessTransformers = ["src/main/resources/META-INF/accesstransformer.cfg"]
+neoForge {
+    neoFormVersion = neo_form_version
+    def at = file('src/main/resources/META-INF/accesstransformer.cfg')
+    if (at.exists()) {
+        accessTransformers.from(at.absolutePath)
     }
+    validateAccessTransformers = true
     parchment {
         minecraftVersion = parchment_minecraft
         mappingsVersion = parchment_version
@@ -18,14 +20,22 @@ dependencies {
     compileOnly group: 'org.spongepowered', name: 'mixin', version: '0.8.5'
     implementation group: 'com.google.code.findbugs', name: 'jsr305', version: '3.0.1'
 
-    // Common code uses ForgeConfigSpec directly; the -common artifact is the loader-neutral half.
-    compileOnly "fuzs.forgeconfigapiport:forgeconfigapiport-common:${forgeconfigapiport_version}"
-    modCompileOnly "dev.architectury:architectury-forge:${architectury_version}"
-    // @Environment is class-retention, so it compiles here and is silently ignored on Forge at runtime.
+    // Common code uses NeoForge's ModConfigSpec directly: NeoForge ships it, and Forge Config API
+    // Port provides it on Fabric. This artifact is the loader-neutral copy to compile against.
+    compileOnly "fuzs.forgeconfigapiport:forgeconfigapiport-common-neoforgeapi:${forgeconfigapiport_version}"
+    // ModConfig.Type is FML's; that artifact leaves it out. NeoForge ships FML, and Forge Config API
+    // Port carries the same class on Fabric.
+    compileOnly("net.neoforged.fancymodloader:loader:${fml_version}") {
+        transitive = false
+    }
+    // Architectury publishes its common jar in intermediary names only. Its NeoForge jar runs on
+    // Mojang names, like this project, and its dev.architectury API classes are the same.
+    compileOnly "dev.architectury:architectury-neoforge:${architectury_version}"
+    // @Environment is class-retention, so it compiles here and is silently ignored on NeoForge at runtime.
     compileOnly "net.fabricmc:fabric-loader:${fabric_loader_version}"
 
     // GI's published common jar carries its client classes too, which EMI's client code extends
-    compileOnly "com.cstav:genshinstrument-common-1.20.1:${genshinstrument_version}"
+    compileOnly "com.cstav:genshinstrument-common-1.21.1:${genshinstrument_version}"
 }
 
 // Client-only code. Nothing enforces the split here - this project compiles against a
@@ -45,7 +55,7 @@ sourceSets {
 
 dependencies {
     // GI is compile-only above; tested code implements its API (packets, sound phases)
-    testRuntimeOnly "com.cstav:genshinstrument-common-1.20.1:${genshinstrument_version}"
+    testRuntimeOnly "com.cstav:genshinstrument-common-1.21.1:${genshinstrument_version}"
 
     testImplementation platform('org.junit:junit-bom:5.11.4')
     testImplementation 'org.junit.jupiter:junit-jupiter'

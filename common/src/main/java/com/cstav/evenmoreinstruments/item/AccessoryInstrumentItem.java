@@ -11,6 +11,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -72,14 +73,16 @@ public class AccessoryInstrumentItem extends CreditableInstrumentItem {
         //noinspection OptionalGetWithoutIsPresent
         final Player player = (Player) args.entityInfo().get().entity;
 
-        accessory.hurtAndBreak(
-            hurtAccessoryBy(args, accessory),
-            player,
-            (_player) -> {
-                _player.broadcastBreakEvent(_player.getUsedItemHand());
-                InstrumentPacketUtil.setInstrumentClosed((ServerPlayer) _player);
-            }
-        );
+        final EquipmentSlot slot = (player.getMainHandItem() == accessory)
+            ? EquipmentSlot.MAINHAND
+            : EquipmentSlot.OFFHAND;
+
+        accessory.hurtAndBreak(hurtAccessoryBy(args, accessory), player, slot);
+
+        // Broken
+        if (accessory.isEmpty()) {
+            InstrumentPacketUtil.setInstrumentClosed((ServerPlayer) player);
+        }
     }
 
     public int hurtAccessoryBy(final InstrumentPlayedEventArgs<?> args, final ItemStack accessory) {

@@ -2,7 +2,7 @@ package com.cstav.evenmoreinstruments.server.command;
 
 import com.cstav.evenmoreinstruments.EMIMain;
 import com.cstav.evenmoreinstruments.item.ModItems;
-import com.cstav.evenmoreinstruments.item.emirecord.BurnedRecordItem;
+import com.cstav.evenmoreinstruments.item.component.ModDataComponents;
 import com.cstav.evenmoreinstruments.item.emirecord.RecordRepository;
 import com.cstav.evenmoreinstruments.item.emirecord.WritableRecordItem;
 import com.cstav.evenmoreinstruments.util.CommonUtil;
@@ -21,6 +21,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.CustomData;
 
 import java.io.IOException;
 import java.util.Optional;
@@ -111,20 +112,15 @@ public class EMIRecordCommand {
         }
 
 
-        final CompoundTag channelTag = record.get().getTagElement(WritableRecordItem.CHANNEL_TAG);
-        if (channelTag == null) {
-            final CompoundTag recordTag = record.get().getTag();
-
-            if (recordTag == null) {
-                throw ERROR_RECORD_EMPTY.create(target.getDisplayName());
-            }
-
-            if (recordTag.contains(BurnedRecordItem.BURNED_MEDIA_TAG)) {
+        final CustomData channelData = record.get().get(ModDataComponents.CHANNEL.get());
+        if (channelData == null) {
+            if (record.get().has(ModDataComponents.BURNED_MEDIA.get())) {
                 throw ERROR_RECORD_BURNED.create(target.getDisplayName());
             }
 
             throw ERROR_RECORD_EMPTY.create(target.getDisplayName());
         }
+        final CompoundTag channelTag = channelData.copyTag();
 
 
         try {
@@ -160,7 +156,7 @@ public class EMIRecordCommand {
             throw ERROR_RECORD_INVALID.create(recordName);
         }
 
-        record.get().getOrCreateTag().putString(BurnedRecordItem.BURNED_MEDIA_TAG, recordName.toString());
+        record.get().set(ModDataComponents.BURNED_MEDIA.get(), recordName);
 
         stack.getSource().sendSuccess(() -> Component.translatable("commands.evenmoreinstruments.emirecord.success.record_burned"), true);
         return 1;

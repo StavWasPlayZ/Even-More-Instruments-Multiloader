@@ -1,20 +1,22 @@
-package com.cstav.evenmoreinstruments.forge.client;
+package com.cstav.evenmoreinstruments.neoforge.client;
 
 import com.cstav.evenmoreinstruments.client.ClientInitiator;
 import com.cstav.evenmoreinstruments.client.KeyMappings;
 import com.cstav.evenmoreinstruments.client.ModClientConfigs;
-import com.cstav.evenmoreinstruments.forge.EMIForge;
-import com.cstav.genshinstrument.forge.client.InstrumentKeyConflictContext;
-import net.minecraftforge.fml.ModLoadingContext;
-import net.minecraftforge.fml.config.ModConfig;
+import com.cstav.evenmoreinstruments.neoforge.EMINeoForge;
+import com.cstav.genshinstrument.neoforge.client.InstrumentKeyConflictContext;
+import net.neoforged.fml.ModContainer;
+import net.neoforged.fml.config.ModConfig;
 
 /**
- * Forge client init. Runs during mod construction - see {@link EMIForge}.
+ * NeoForge client init. Runs during mod construction - see {@link EMINeoForge}.
  */
-public class ForgeClientInit {
+public final class NeoForgeClientInit {
+    private NeoForgeClientInit() {}
 
-    public static void init() {
-        ModLoadingContext.get().registerConfig(ModConfig.Type.CLIENT, ModClientConfigs.CONFIGS, ModClientConfigs.FILE_NAME);
+
+    public static void init(final ModContainer container) {
+        container.registerConfig(ModConfig.Type.CLIENT, ModClientConfigs.CONFIGS, ModClientConfigs.FILE_NAME);
 
         ClientInitiator.initClient();
 

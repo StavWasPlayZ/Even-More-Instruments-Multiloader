@@ -1,35 +1,24 @@
-package com.cstav.evenmoreinstruments.forge;
+package com.cstav.evenmoreinstruments.neoforge;
 
 import com.cstav.evenmoreinstruments.EMIMain;
-import com.cstav.evenmoreinstruments.forge.client.ForgeClientInit;
-import com.cstav.evenmoreinstruments.networking.EMIPacketHandler;
-import dev.architectury.platform.forge.EventBuses;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.fml.DistExecutor;
-import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
-import net.minecraftforge.network.NetworkRegistry;
+import com.cstav.evenmoreinstruments.neoforge.client.NeoForgeClientInit;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModContainer;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.loading.FMLEnvironment;
 
 @Mod(EMIMain.MODID)
-public class EMIForge {
+public class EMINeoForge {
 
-    public EMIForge() {
-        // Before anything registers - Architectury's Forge registries attach to it
-        EventBuses.registerModEventBus(EMIMain.MODID, FMLJavaModLoadingContext.get().getModEventBus());
-
-        // Empty channel.
-        // Exists only to keep Forge's handshake refusing mismatched EMI versions.
-        NetworkRegistry.newSimpleChannel(
-            new ResourceLocation(EMIMain.MODID, "main"),
-            () -> EMIPacketHandler.PROTOCOL_VERSION,
-            EMIPacketHandler.PROTOCOL_VERSION::equals,
-            EMIPacketHandler.PROTOCOL_VERSION::equals
-        );
+    public EMINeoForge(final IEventBus modBus, final ModContainer container) {
+        modBus.addListener(ProtocolPayload::register);
 
         EMIMain.init();
 
-        DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> ForgeClientInit::init);
+        if (FMLEnvironment.dist == Dist.CLIENT) {
+            NeoForgeClientInit.init(container);
+        }
     }
 
 }

@@ -1,18 +1,15 @@
 package com.cstav.evenmoreinstruments.item;
 
-import com.cstav.evenmoreinstruments.EMIMain;
 import com.cstav.evenmoreinstruments.block.LooperBlock;
 import com.cstav.evenmoreinstruments.block.blockentity.LooperBlockEntity;
+import com.cstav.evenmoreinstruments.item.component.LegacyItemData;
+import com.cstav.evenmoreinstruments.item.component.ModDataComponents;
 import com.cstav.evenmoreinstruments.util.ClientBridge;
-import com.cstav.evenmoreinstruments.util.CommonUtil;
 import com.cstav.evenmoreinstruments.util.LooperUtil;
 import com.cstav.genshinstrument.block.partial.AbstractInstrumentBlock;
 import com.cstav.genshinstrument.block.partial.InstrumentBlockEntity;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtUtils;
-import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
@@ -25,17 +22,21 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 
 @SuppressWarnings("resource")
 public class LooperAdapterItem extends Item {
-    private static final String BLOCK_INSTRUMENT_POS_TAG = "instrument_block",
-        LOOPER_POS_TAG = "looper";
-
     public LooperAdapterItem(Properties pProperties) {
         super(pProperties);
+    }
+
+    /**
+     * Moves the selection of adapters saved before 1.20.5 into their components
+     */
+    @Override
+    public void verifyComponentsAfterLoad(@NotNull ItemStack stack) {
+        LegacyItemData.migrateLooperAdapter(stack);
     }
 
 
@@ -52,30 +53,31 @@ public class LooperAdapterItem extends Item {
         final BlockPos pos = pContext.getClickedPos();
         final Block block = pContext.getLevel().getBlockState(pContext.getClickedPos()).getBlock();
 
-        final CompoundTag adapterTag = CommonUtil.getOrCreateElementTag(EMIMain.modTag(pContext.getItemInHand()), "looperAdapter");
+        final ItemStack adapter = pContext.getItemInHand();
 
         boolean pairSucceed;
         if (block instanceof AbstractInstrumentBlock)
-            pairSucceed = handleInstrumentBlock(pos, adapterTag, player);
+            pairSucceed = handleInstrumentBlock(pos, adapter, player);
         else if (block instanceof LooperBlock)
-            pairSucceed = handleLooperBlock(pos, adapterTag, player);
+            pairSucceed = handleLooperBlock(pos, adapter, player);
         else
             return InteractionResult.FAIL;
 
         return pairSucceed ? InteractionResult.SUCCESS : InteractionResult.CONSUME_PARTIAL;
     }
 
-    private static boolean handleInstrumentBlock(BlockPos blockPos, CompoundTag adapterTag, Player player) {
-        if (adapterTag.contains(LOOPER_POS_TAG, Tag.TAG_COMPOUND))
-            return pairLooperToInstrument(adapterTag, NbtUtils.readBlockPos(adapterTag.getCompound(LOOPER_POS_TAG)), blockPos, player);
+    private static boolean handleInstrumentBlock(BlockPos blockPos, ItemStack adapter, Player player) {
+        final BlockPos looperPos = adapter.get(ModDataComponents.LOOPER_POS.get());
+        if (looperPos != null)
+            return pairLooperToInstrument(adapter, looperPos, blockPos, player);
 
-        adapterTag.put(BLOCK_INSTRUMENT_POS_TAG, NbtUtils.writeBlockPos(blockPos));
+        adapter.set(ModDataComponents.BLOCK_INSTRUMENT_POS.get(), blockPos);
         player.displayClientMessage(
             Component.translatable("item.evenmoreinstruments.looper_adapter.looper.select")
             , true);
         return true;
     }
-    private static boolean handleLooperBlock(BlockPos blockPos, CompoundTag adapterTag, Player player) {
+    private static boolean handleLooperBlock(BlockPos blockPos, ItemStack adapter, Player player) {
         final BlockEntity be = player.level().getBlockEntity(blockPos);
         if (!(be instanceof LooperBlockEntity lbe))
             return false;
@@ -89,12 +91,14 @@ public class LooperAdapterItem extends Item {
             return false;
         }
 
-        if (adapterTag.contains(BLOCK_INSTRUMENT_POS_TAG, Tag.TAG_COMPOUND))
-            return pairLooperToInstrument(adapterTag, blockPos, NbtUtils.readBlockPos(adapterTag.getCompound(BLOCK_INSTRUMENT_POS_TAG)), player);
-        if (adapterTag.contains(LOOPER_POS_TAG, Tag.TAG_COMPOUND))
-            return syncLoopers(adapterTag, NbtUtils.readBlockPos(adapterTag.getCompound(LOOPER_POS_TAG)), blockPos, player);
+        final BlockPos instrumentPos = adapter.get(ModDataComponents.BLOCK_INSTRUMENT_POS.get());
+        if (instrumentPos != null)
+            return pairLooperToInstrument(adapter, blockPos, instrumentPos, player);
+        final BlockPos looperPos = adapter.get(ModDataComponents.LOOPER_POS.get());
+        if (looperPos != null)
+            return syncLoopers(adapter, looperPos, blockPos, player);
 
-        adapterTag.put(LOOPER_POS_TAG, NbtUtils.writeBlockPos(blockPos));
+        adapter.set(ModDataComponents.LOOPER_POS.get(), blockPos);
         player.displayClientMessage(
             Component.translatable("item.evenmoreinstruments.looper_adapter.instrument.select").withStyle(ChatFormatting.GREEN),
             true
@@ -103,10 +107,8 @@ public class LooperAdapterItem extends Item {
     }
 
 
-    private static boolean pairLooperToInstrument(CompoundTag adapterTag, InstrumentBlockEntity ibe, LooperBlockEntity lbe, Player player) {
-        // Clear all compound keys after pairing
-        for (final String key : adapterTag.getAllKeys())
-            adapterTag.remove(key);
+    private static boolean pairLooperToInstrument(ItemStack adapter, InstrumentBlockEntity ibe, LooperBlockEntity lbe, Player player) {
+        clearSelection(adapter);
 
         return LooperUtil.performPair(lbe, () -> {
             LooperUtil.createLooperTag(ibe, lbe.getBlockPos());
@@ -117,7 +119,7 @@ public class LooperAdapterItem extends Item {
             }
         }, player);
     }
-    private static boolean pairLooperToInstrument(CompoundTag adapterTag, BlockPos looperPos, BlockPos instrumentPos, Player player) {
+    private static boolean pairLooperToInstrument(ItemStack adapter, BlockPos looperPos, BlockPos instrumentPos, Player player) {
         final Level level = player.level();
 
         final BlockEntity lbe = level.getBlockEntity(looperPos),
@@ -125,19 +127,17 @@ public class LooperAdapterItem extends Item {
         if (!(lbe instanceof LooperBlockEntity) || !(ibe instanceof InstrumentBlockEntity))
             return false;
 
-        return pairLooperToInstrument(adapterTag, (InstrumentBlockEntity)ibe, (LooperBlockEntity)lbe, player);
+        return pairLooperToInstrument(adapter, (InstrumentBlockEntity)ibe, (LooperBlockEntity)lbe, player);
     }
 
     /**
      * Syncs the 2 loopers by setting their repeat ticks to be of the lower looper.
      */
-    private static boolean syncLoopers(CompoundTag adapterTag, LooperBlockEntity lbe1, LooperBlockEntity lbe2, Player player) {
+    private static boolean syncLoopers(ItemStack adapter, LooperBlockEntity lbe1, LooperBlockEntity lbe2, Player player) {
         if (lbe1.getBlockPos().equals(lbe2.getBlockPos()))
             return false;
 
-        // Clear all compound keys after pairing
-        for (final String key : adapterTag.getAllKeys())
-            adapterTag.remove(key);
+        clearSelection(adapter);
 
         if (!lbe1.hasFootage() || !lbe2.hasFootage()) {
             player.displayClientMessage(
@@ -156,7 +156,7 @@ public class LooperAdapterItem extends Item {
         );
         return true;
     }
-    private static boolean syncLoopers(CompoundTag adapterTag, BlockPos looper1Pos, BlockPos looper2Pos, Player player) {
+    private static boolean syncLoopers(ItemStack adapter, BlockPos looper1Pos, BlockPos looper2Pos, Player player) {
         if (looper2Pos.equals(looper1Pos))
             return false;
 
@@ -168,12 +168,21 @@ public class LooperAdapterItem extends Item {
         if (!(lbe1 instanceof LooperBlockEntity) || !(lbe2 instanceof LooperBlockEntity))
             return false;
 
-        return syncLoopers(adapterTag, (LooperBlockEntity)lbe1, (LooperBlockEntity)lbe2, player);
+        return syncLoopers(adapter, (LooperBlockEntity)lbe1, (LooperBlockEntity)lbe2, player);
+    }
+
+
+    /**
+     * Forgets the looper and instrument the adapter selected
+     */
+    private static void clearSelection(final ItemStack adapter) {
+        adapter.remove(ModDataComponents.LOOPER_POS.get());
+        adapter.remove(ModDataComponents.BLOCK_INSTRUMENT_POS.get());
     }
 
 
     @Override
-    public void appendHoverText(@NotNull ItemStack stack, @Nullable Level level, @NotNull List<Component> tooltipComponents, @NotNull TooltipFlag isAdvanced) {
+    public void appendHoverText(@NotNull ItemStack stack, @NotNull TooltipContext context, @NotNull List<Component> tooltipComponents, @NotNull TooltipFlag isAdvanced) {
         // Tooltips are only built on the client
         if (!ClientBridge.get().hasShiftDown()) {
             tooltipComponents.add(
@@ -197,7 +206,7 @@ public class LooperAdapterItem extends Item {
                 .withStyle(ChatFormatting.GRAY)
         );
 
-        super.appendHoverText(stack, level, tooltipComponents, isAdvanced);
+        super.appendHoverText(stack, context, tooltipComponents, isAdvanced);
     }
 
 }

@@ -13,7 +13,7 @@ import net.minecraft.resources.ResourceLocation;
 
 @Environment(EnvType.CLIENT)
 public class SaxophoneScreen extends GridInstrumentScreen {
-    public static final ResourceLocation INSTRUMENT_ID = new ResourceLocation(EMIMain.MODID, "saxophone");
+    public static final ResourceLocation INSTRUMENT_ID = EMIMain.loc("saxophone");
 
     public SaxophoneScreen() {
         super(INSTRUMENT_ID);

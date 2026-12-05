@@ -6,11 +6,10 @@ import com.cstav.evenmoreinstruments.item.ModItems;
 import com.cstav.genshinstrument.block.partial.AbstractInstrumentBlock;
 import com.cstav.genshinstrument.block.partial.InstrumentBlockEntity;
 import com.cstav.genshinstrument.networking.packet.instrument.util.InstrumentPacketUtil;
+import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
@@ -18,6 +17,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.RenderShape;
@@ -31,6 +31,13 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.NotNull;
 
 public class KeyboardStandBlock extends AbstractInstrumentBlock {
+    public static final MapCodec<KeyboardStandBlock> CODEC = simpleCodec(KeyboardStandBlock::new);
+
+    @Override
+    protected @NotNull MapCodec<? extends BaseEntityBlock> codec() {
+        return CODEC;
+    }
+
     public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
     public static final BooleanProperty HAS_KEYBOARD = BooleanProperty.create("has_keyboard");
     
@@ -56,13 +63,12 @@ public class KeyboardStandBlock extends AbstractInstrumentBlock {
     }
 
     @Override
-    @SuppressWarnings("deprecation")
-    public @NotNull InteractionResult use(BlockState pState, @NotNull Level pLevel, @NotNull BlockPos pPos, @NotNull Player pPlayer, @NotNull InteractionHand pHand,
-            @NotNull BlockHitResult pHit) {
+    protected @NotNull InteractionResult useWithoutItem(BlockState pState, @NotNull Level pLevel, @NotNull BlockPos pPos,
+                                                        @NotNull Player pPlayer, @NotNull BlockHitResult pHitResult) {
         if (!pState.getValue(HAS_KEYBOARD))
             return InteractionResult.FAIL;
 
-        return super.use(pState, pLevel, pPos, pPlayer, pHand, pHit);
+        return super.useWithoutItem(pState, pLevel, pPos, pPlayer, pHitResult);
     }
 
     @Override
@@ -85,7 +91,7 @@ public class KeyboardStandBlock extends AbstractInstrumentBlock {
 
     @Override
     protected void onInstrumentOpen(ServerPlayer player) {
-        InstrumentPacketUtil.sendOpenPacket(player, new ResourceLocation(EMIMain.MODID, "keyboard"));
+        InstrumentPacketUtil.sendOpenPacket(player, EMIMain.loc("keyboard"));
     }
 
     @Override

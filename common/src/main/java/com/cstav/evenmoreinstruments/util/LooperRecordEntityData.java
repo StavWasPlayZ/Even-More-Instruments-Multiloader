@@ -32,8 +32,10 @@ public class LooperRecordEntityData {
     public static boolean isRecording(final Entity entity) {
         return getModTag(entity).getBoolean(RECORDING_TAG);
     }
+    /**
+     * Reads both the 1.20.5+ and the older position format, see {@link CommonUtil#readBlockPos}
+     */
     public static @Nullable BlockPos getLooperPos(final Entity entity) {
-        final CompoundTag posTag = getModTag(entity).getCompound(REC_POS_TAG);
-        return posTag.isEmpty() ? null : NbtUtils.readBlockPos(posTag);
+        return CommonUtil.readBlockPos(getModTag(entity), REC_POS_TAG).orElse(null);
     }
 }

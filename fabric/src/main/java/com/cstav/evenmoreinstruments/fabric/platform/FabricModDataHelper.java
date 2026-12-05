@@ -44,4 +44,10 @@ public class FabricModDataHelper implements IModDataHelper {
         ((InjectedBlockEntity) blockEntity).evenmoreinstruments$setModTag(tag);
     }
 
+    /**
+     * Fabric has saved under the same key since the Fabric donor
+     */
+    @Override
+    public void loadLegacyData(final BlockEntity blockEntity, final CompoundTag tag) {}
+
 }

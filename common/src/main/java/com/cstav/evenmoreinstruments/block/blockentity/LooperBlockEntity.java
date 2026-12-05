@@ -5,6 +5,7 @@ import com.cstav.evenmoreinstruments.block.ModBlocks;
 import com.cstav.evenmoreinstruments.block.util.WritableNoteType;
 import com.cstav.evenmoreinstruments.gamerule.ModGameRules;
 import com.cstav.evenmoreinstruments.item.ModItems;
+import com.cstav.evenmoreinstruments.item.component.ModDataComponents;
 import com.cstav.evenmoreinstruments.item.emirecord.EMIRecordItem;
 import com.cstav.evenmoreinstruments.platform.Services;
 import com.cstav.evenmoreinstruments.networking.EMIPacketHandler;
@@ -23,10 +24,17 @@ import com.cstav.genshinstrument.sound.registrar.NoteSoundRegistrar;
 import com.cstav.genshinstrument.util.BiValue;
 import com.mojang.logging.LogUtils;
 import dev.architectury.event.events.common.PlayerEvent;
+import com.mojang.serialization.Dynamic;
+import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.datafix.DataFixers;
+import net.minecraft.util.datafix.fixes.References;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
@@ -55,6 +63,15 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
 
         TICKS_TAG = "Ticks"
     ;
+
+    /**
+     * The item format of loopers saved before 1.20.5, see {@link #readRecord}
+     */
+    private static final String LEGACY_COUNT_TAG = "Count";
+    /**
+     * Minecraft 1.20.1's data version, the oldest EMI's records are read from
+     */
+    private static final int LEGACY_DATA_VERSION = 3465;
 
     public static void register() {
         PlayerEvent.PLAYER_QUIT.register(LooperBlockEntity::onPlayerLeave);
@@ -114,18 +131,18 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
      * Retrieves the channel (footage) information from the inserted record
      */
     private void updateChannel() {
-        channel = isRecordIn() ? LooperChannel.fromRecordData(getRecordData()).orElse(null) : null;
+        channel = isRecordIn() ? LooperChannel.fromRecord(recordIn).orElse(null) : null;
     }
 
     @Override
-    protected void saveAdditional(@NotNull CompoundTag pTag) {
+    protected void saveAdditional(@NotNull CompoundTag pTag, @NotNull HolderLookup.Provider pRegistries) {
         // The channel writes straight to recordIn, so the record is copied into the looper's data
         // when the looper is saved.
         if (isRecordIn()) {
-            getLooperData().put(RECORD_TAG, recordIn.save(new CompoundTag()));
+            getLooperData().put(RECORD_TAG, recordIn.save(pRegistries));
         }
 
-        super.saveAdditional(pTag);
+        super.saveAdditional(pTag, pRegistries);
     }
 
     public boolean hasFootage() {
@@ -143,14 +160,13 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
     public boolean isRecordIn() {
         return !recordIn.isEmpty();
     }
-    protected CompoundTag getRecordData() {
-        return recordIn.getOrCreateTag();
-    }
 
     @Override
-    public void load(@NotNull CompoundTag pTag) {
-        super.load(pTag);
-        recordIn = ItemStack.of(getLooperData().getCompound(RECORD_TAG));
+    protected void loadAdditional(@NotNull CompoundTag pTag, @NotNull HolderLookup.Provider pRegistries) {
+        super.loadAdditional(pTag, pRegistries);
+        Services.modData().loadLegacyData(this, pTag);
+
+        recordIn = readRecord(getLooperData().getCompound(RECORD_TAG), pRegistries);
         updateChannel();
 
         // Heals loopers saved recording after their record was taken out
@@ -159,17 +175,40 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
         }
     }
 
+    /**
+     * Reads the record the looper saved. Loopers saved before 1.20.5 hold it in the old item format,
+     * which the game's data fixers never see here, so it is fixed up from 1.20.1's data version.
+     * The record then moves its own pre-1.20.5 data into its components as it loads.
+     */
+    private static ItemStack readRecord(final CompoundTag recordTag, final HolderLookup.Provider registries) {
+        if (recordTag.isEmpty())
+            return ItemStack.EMPTY;
+
+        CompoundTag tag = recordTag;
+        // "Count" (a byte) became "count" (an int) in 1.20.5
+        if (tag.contains(LEGACY_COUNT_TAG, Tag.TAG_BYTE)) {
+            tag = (CompoundTag) DataFixers.getDataFixer().update(
+                References.ITEM_STACK,
+                new Dynamic<>(NbtOps.INSTANCE, tag),
+                LEGACY_DATA_VERSION,
+                SharedConstants.getCurrentVersion().getDataVersion().getVersion()
+            ).getValue();
+        }
+
+        return ItemStack.parseOptional(registries, tag);
+    }
+
     //#region ContainerSingleItem implementation
 
     // Assuming for single container, slots irrelevant:
 
     @Override
-    public @NotNull ItemStack getItem(int pSlot) {
+    public @NotNull ItemStack getTheItem() {
         return recordIn;
     }
 
     @Override
-    public void setItem(int pSlot, ItemStack pStack) {
+    public void setTheItem(@NotNull ItemStack pStack) {
         if (!(pStack.getItem() instanceof EMIRecordItem recordItem))
             return;
 
@@ -188,7 +227,7 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
     }
 
     @Override
-    public @NotNull ItemStack removeItem(int pSlot, int pAmount) {
+    public @NotNull ItemStack splitTheItem(int pAmount) {
         if (!isRecordIn() || pAmount <= 0)
             return ItemStack.EMPTY;
 
@@ -473,7 +512,7 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
     protected void playNoteSound(final CompoundTag noteTag, final ResourceLocation instrumentId) {
         final NoteSoundMetadata meta = metaFromNoteTag(noteTag, instrumentId);
 
-        final ResourceLocation soundLocation = new ResourceLocation(noteTag.getString(SOUND_TYPE_TAG));
+        final ResourceLocation soundLocation = ResourceLocation.parse(noteTag.getString(SOUND_TYPE_TAG));
         final int soundIndex = noteTag.getInt(SOUND_INDEX_TAG);
 
         //noinspection DataFlowIssue
@@ -488,7 +527,7 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
     protected void playHeldSound(final CompoundTag noteTag, final ResourceLocation instrumentId) {
         final NoteSoundMetadata meta = metaFromNoteTag(noteTag, instrumentId);
 
-        final ResourceLocation soundLocation = new ResourceLocation(noteTag.getString(SOUND_TYPE_TAG));
+        final ResourceLocation soundLocation = ResourceLocation.parse(noteTag.getString(SOUND_TYPE_TAG));
         final int soundIndex = noteTag.getInt(SOUND_INDEX_TAG);
         final HeldNoteSound sound = HeldNoteSoundRegistrar.getSounds(soundLocation)[soundIndex];
 
@@ -526,8 +565,6 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
 
     @SuppressWarnings("DataFlowIssue")
     public void popRecord() {
-        final CompoundTag recordData = getRecordData();
-
         if (recordIn.is(ModItems.RECORD_WRITABLE.get())) {
             // Record ejected while the player is writing to the record; remove notes
             if (isWritable()) {
@@ -535,7 +572,7 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
             }
             // Empty record; empty data.
             if (!hasFootage()) {
-                recordData.remove(CHANNEL_TAG);
+                recordIn.remove(ModDataComponents.CHANNEL.get());
             }
         }
 

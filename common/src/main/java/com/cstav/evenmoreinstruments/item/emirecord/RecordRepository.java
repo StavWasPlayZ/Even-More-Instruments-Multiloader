@@ -69,7 +69,7 @@ public class RecordRepository {
 
 
     private static final Gson GSON = new Gson();
-    private static final ResourceLocation BURNED_RECORDS_ID = new ResourceLocation(EMIMain.MODID, "burned_record_resources");
+    private static final ResourceLocation BURNED_RECORDS_ID = EMIMain.loc("burned_record_resources");
 
     /**
      * Loads the burned records shipped in data packs, under {@code data/<namespace>/evenmoreinstruments/records},
