@@ -162,7 +162,7 @@ public class LooperAdapterItem extends Item {
         for (final String key : adapterTag.getAllKeys())
             adapterTag.remove(key);
 
-        if (!lbe1.hasFootage() || !lbe1.hasFootage()) {
+        if (!lbe1.hasFootage() || !lbe2.hasFootage()) {
             player.displayClientMessage(
                 Component.translatable("evenmoreinstruments.record.no_footage").withStyle(ChatFormatting.RED),
                 true
