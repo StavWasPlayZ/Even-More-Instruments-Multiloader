@@ -44,6 +44,7 @@ import org.slf4j.Logger;
 
 import java.util.HashSet;
 import java.util.Optional;
+import java.util.UUID;
 
 import static com.cstav.evenmoreinstruments.item.emirecord.BurnedRecordItem.BURNED_MEDIA_TAG;
 import static com.cstav.evenmoreinstruments.item.emirecord.EMIRecordItem.*;
@@ -58,8 +59,16 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
         TICKS_TAG = "Ticks"
     ;
 
+    public static void register() {
+        PlayerEvent.PLAYER_QUIT.register(LooperBlockEntity::onPlayerLeave);
+        PlayerEvent.PLAYER_CLONE.register(LooperBlockEntity::onPlayerClone);
+    }
+
+
     private boolean locked = false;
-    private Player lockedBy = null;
+    // Caching by UUID as respawning replaces the player entity instance
+    // (was previously Player type)
+    private UUID lockedBy = null;
 
     private ItemStack recordIn = ItemStack.EMPTY;
 
@@ -301,7 +310,7 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
     }
 
     public void setLockedBy(final Player player) {
-        lockedBy = player;
+        lockedBy = player.getUUID();
     }
 
     /**
@@ -348,7 +357,7 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
         return lockedBy != null;
     }
     public boolean isLockedBy(final Player player) {
-        return player.equals(lockedBy);
+        return player.getUUID().equals(lockedBy);
     }
 
     public int getTicks() {
@@ -594,9 +603,6 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
     }
 
 
-    public static void register() {
-        PlayerEvent.PLAYER_QUIT.register(LooperBlockEntity::onPlayerLeave);
-    }
 
     /**
      * A capped looper is a looper that cannot have any more notes in it, as defined in {@link ModGameRules#RULE_LOOPER_MAX_NOTES}.
@@ -628,6 +634,12 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
             });
 
         LooperUtil.setNotRecording(player);
+    }
+
+    @SuppressWarnings("unused")
+    public static void onPlayerClone(final ServerPlayer oldPlayer, final ServerPlayer newPlayer, final boolean wonGame) {
+        // Respawning replaces the player without their recording state. End their recording for real:
+        onPlayerLeave(oldPlayer);
     }
 
 }
