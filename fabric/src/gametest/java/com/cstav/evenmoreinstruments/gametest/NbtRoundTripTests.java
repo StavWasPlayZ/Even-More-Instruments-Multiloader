@@ -5,6 +5,7 @@ import com.cstav.evenmoreinstruments.block.LooperBlock;
 import com.cstav.evenmoreinstruments.block.ModBlocks;
 import com.cstav.evenmoreinstruments.block.blockentity.LooperBlockEntity;
 import com.cstav.evenmoreinstruments.block.blockentity.LooperChannel;
+import com.cstav.evenmoreinstruments.block.blockentity.ModInstrumentBlockEntity;
 import com.cstav.evenmoreinstruments.item.ModItems;
 import com.cstav.evenmoreinstruments.item.emirecord.EMIRecordItem;
 import com.cstav.evenmoreinstruments.sound.ModSounds;
@@ -136,6 +137,30 @@ public class NbtRoundTripTests implements FabricGameTest {
 
         //noinspection DataFlowIssue
         check(LooperUtil.isSameBlock(LooperUtil.looperTag(reload(be)), looperPos), "instrument's looper tag not restored");
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void instrumentUpdateTagCarriesTheLooperTag(final GameTestHelper helper) {
+        final BlockPos instrument = new BlockPos(1, 1, 1);
+        helper.setBlock(instrument, ModBlocks.KEYBOARD_STAND.get());
+
+        final BlockPos looperPos = helper.absolutePos(LOOPER);
+        final ModInstrumentBlockEntity be = (ModInstrumentBlockEntity) helper.getBlockEntity(instrument);
+        //noinspection DataFlowIssue
+        LooperUtil.createLooperTag(be, looperPos);
+
+        // A client's copy loads the tag the chunk and the update packet carry
+        final ModInstrumentBlockEntity client = new ModInstrumentBlockEntity(be.getBlockPos(), be.getBlockState());
+        client.load(be.getUpdateTag());
+        check(LooperUtil.isSameBlock(LooperUtil.looperTag(client), looperPos), "client copy did not get the looper tag");
+
+        LooperUtil.remLooperTag(be);
+        final CompoundTag cleared = be.getUpdatePacket().getTag();
+        // An empty update tag isn't sent: the client would keep the stale link
+        check(cleared != null, "unpaired instrument sends no update tag");
+        client.load(cleared);
+        check(!LooperUtil.hasLooperTag(client), "client copy kept the removed looper tag");
         helper.succeed();
     }
 

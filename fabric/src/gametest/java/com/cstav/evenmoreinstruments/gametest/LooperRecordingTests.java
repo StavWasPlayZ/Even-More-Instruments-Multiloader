@@ -142,6 +142,7 @@ public class LooperRecordingTests implements FabricGameTest {
             check(!LooperRecordEntityData.isRecording(player), "player still marked as recording");
             check(LooperRecordEntityData.getLooperPos(player) == null, "player still holds the looper position");
             check(!LooperUtil.hasLooperTag(guitar), "guitar still paired after recording");
+            check(guitar.getTagElement(EMIMain.MODID) == null, "guitar kept an empty mod tag: " + guitar.getTag());
 
             logout(player);
             helper.succeed();
@@ -195,6 +196,21 @@ public class LooperRecordingTests implements FabricGameTest {
         check(!record.getOrCreateTag().contains(EMIRecordItem.CHANNEL_TAG), "ejected record kept its partial footage: " + record.getTag());
 
         logout(player);
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void unpairingKeepsOtherModData(final GameTestHelper helper) {
+        final ItemStack guitar = new ItemStack(ModItems.GUITAR.get());
+        check(!LooperUtil.hasLooperTag(guitar), "a fresh guitar is paired");
+        check(!guitar.hasTag(), "checking for a looper tag added a tag: " + guitar.getTag());
+
+        LooperUtil.createLooperTag(guitar, helper.absolutePos(LOOPER));
+        EMIMain.modTag(guitar).putBoolean("Other", true);
+        LooperUtil.remLooperTag(guitar);
+
+        check(!LooperUtil.hasLooperTag(guitar), "looper tag not removed");
+        check(EMIMain.modTag(guitar).getBoolean("Other"), "removing the looper tag dropped other mod data");
         helper.succeed();
     }
 
