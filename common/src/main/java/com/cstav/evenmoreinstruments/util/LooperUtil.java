@@ -28,8 +28,10 @@ import java.util.Optional;
 
 import static java.util.Map.entry;
 
-public class LooperUtil {
+public final class LooperUtil {
     public static final String LOOPER_TAG = "looper", POS_TAG = "pos";
+
+    private LooperUtil() {}
 
 
     // Handle instrument's looper tag
@@ -134,19 +136,6 @@ public class LooperUtil {
             : new CompoundTag();
     }
 
-
-    @SuppressWarnings({"resource", "OptionalGetWithoutIsPresent"})
-    public static CompoundTag getLooperTagFromEvent(final InstrumentPlayedEventArgs<?> args) {
-        if (!args.isByPlayer())
-            return new CompoundTag();
-
-        final InstrumentPlayedEventArgs<?>.EntityInfo entityInfo = args.entityInfo().get();
-        final Player player = (Player) entityInfo.entity;
-
-        return (!entityInfo.isBlockInstrument())
-            ? looperTag(player.getItemInHand(entityInfo.hand.get()))
-            : looperTag(args.level().getBlockEntity(args.soundMeta().pos()));
-    }
 
     @Nullable
     @SuppressWarnings("OptionalGetWithoutIsPresent")
