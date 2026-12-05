@@ -95,7 +95,7 @@ public class CommonUtil {
         if (result.is(item))
             return Optional.of(result);
 
-        result = player.getItemInHand(InteractionHand.MAIN_HAND);
+        result = player.getItemInHand(InteractionHand.OFF_HAND);
         if (result.is(item))
             return Optional.of(result);
 
