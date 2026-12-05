@@ -59,7 +59,7 @@ tr '\0' '\n' < /proc/<java pid>/cmdline > tools/test-driver/build/fabric-client.
 Then every later launch:
 
 ```sh
-tools/test-driver/start-client.sh -w 3 tools/test-driver/build/fabric-client.argv fabric/run /tmp/client.log
+tools/test-driver/start-client.sh -w 9 tools/test-driver/build/fabric-client.argv fabric/run /tmp/client.log
 ```
 
 `-w <workspace>` is optional; without it the game opens on the current workspace, still without focus. Paths
@@ -146,6 +146,23 @@ Positions are block coordinates `x y z`. "Client" reads the client's copy, "serv
 `fixture-w.sh <run dir> [world]` runs from the title screen: `newworld EMI Test` (creates it the first time),
 waits for the player, then the plan's game rules, `kill`, `fill`, `clear`, `tp 0.5 -60 4.5 180 0` and the
 south-facing looper at `0 -60 0`, and prints `pos` and `bstate 0 -60 0`.
+
+## Dedicated server (E6)
+
+Servers are always launched with `nogui`; without it a dedicated server opens its GUI window.
+
+- Fabric: `./gradlew :fabric:runServer` (run dir `fabric/run`, world `world-emi`). Loom's server run already
+  passes `nogui` (`build/dump/fabric-runServer.cmd`). It reads console commands from stdin, so a FIFO kept open
+  (`sleep infinity > srv.in &`) can feed it.
+- Forge: MDG's `runServer` hands its program args to `net.neoforged.devlaunch.Main` as
+  `@forge/build/moddev/serverRunProgramArgs.txt`, and `--args=nogui` replaces that file, so the launch exits with
+  code 1. Launch it directly instead: take the `devlaunch` command from `./gradlew :forge:runServer --info`
+  ("Starting process ... Command:"), one token per line, ending with `@.../serverRunProgramArgs.txt`, and run
+  `launch-java.sh <that argv> forge/run <log> nogui`. This run reads no console input: use an op client's `cmd`
+  (`stop` included). It needs `advertiseDedicatedServerToLan = false` in
+  `world-emi/serverconfig/forge-server.toml` (GI's Finding 2).
+- Each client gets its own game directory (it holds the FIFO, so `send.sh <dir>`) with the driver jar in its
+  `mods/`: `start-client.sh -w 9 <argv> <dir> <log> --username Alice`.
 
 ## Things the game does that look like driver bugs
 
