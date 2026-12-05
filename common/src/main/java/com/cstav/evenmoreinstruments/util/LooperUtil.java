@@ -116,8 +116,14 @@ public class LooperUtil {
 
             final BlockPos pos = instrument.getBlockPos();
             final BlockState state = level.getBlockState(pos);
-            if (state.getBlock() instanceof IDoubleBlock doubleBlock)
-                LooperUtil.remLooperTag(level.getBlockEntity(doubleBlock.getOtherBlock(state, pos, level)));
+            if (!(state.getBlock() instanceof IDoubleBlock doubleBlock))
+                return;
+
+            final BlockPos otherPos = doubleBlock.getOtherBlock(state, pos, level);
+            final BlockEntity other = (otherPos == null) ? null : level.getBlockEntity(otherPos);
+            if (other != null) {
+                LooperUtil.remLooperTag(other);
+            }
         });
     }
     /**
