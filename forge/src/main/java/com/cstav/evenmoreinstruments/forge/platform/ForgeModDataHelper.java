@@ -29,16 +29,30 @@ public class ForgeModDataHelper implements IModDataHelper {
         return CommonUtil.getOrCreateElementTag(blockEntity.getPersistentData(), EMIMain.MODID);
     }
 
+    //NOTE: Forge leaves customPersistentData null until needed.
+
     @Override
+    @SuppressWarnings({"ConstantValue", "DataFlowIssue"})
     public CompoundTag readModTag(final BlockEntity blockEntity) {
-        return blockEntity.getPersistentData().getCompound(EMIMain.MODID);
+        final CompoundTag persistentData = blockEntity.customPersistentData;
+
+        return (persistentData == null)
+            ? new CompoundTag()
+            : persistentData.getCompound(EMIMain.MODID);
     }
 
     @Override
+    @SuppressWarnings({"ConstantValue", "DataFlowIssue"})
     public void removeModTagIfEmpty(final BlockEntity blockEntity) {
-        final CompoundTag persistentData = blockEntity.getPersistentData();
+        final CompoundTag persistentData = blockEntity.customPersistentData;
+        if (persistentData == null)
+            return;
+
         if (persistentData.getCompound(EMIMain.MODID).isEmpty()) {
             persistentData.remove(EMIMain.MODID);
+        }
+        if (persistentData.isEmpty()) {
+            blockEntity.customPersistentData = null;
         }
     }
 
