@@ -16,7 +16,9 @@ public class WritableRecordItem extends EMIRecordItem implements IDynamicStackSi
     }
 
     public boolean isBurned(final ItemStack stack) {
-        final CompoundTag tag = stack.getOrCreateTag();
+        final CompoundTag tag = stack.getTag();
+        if (tag == null)
+            return false;
 
         return (tag.contains(CHANNEL_TAG, Tag.TAG_COMPOUND) && !tag.getCompound(CHANNEL_TAG).getBoolean(WRITABLE_TAG))
                 // May also be media burned
