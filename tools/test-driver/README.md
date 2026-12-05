@@ -20,7 +20,8 @@ Linux only, like GI's:
 | Driver mod (`EmiDriver.java` + GI's `Driver.java`) | A named pipe (FIFO) for its command input; the driver runs `mkfifo` itself | Linux, macOS (not Windows) |
 | `send.sh`, `fixture-w.sh`, `build.sh`, `launch-*.sh` | bash, `bc`, a JDK at `~/.jdks/openjdk-23.0.2` | Linux, macOS |
 | Capturing client argv | `/proc/<pid>/cmdline` | Linux |
-| `start-client.sh` | Hyprland (`hyprctl`) to open the game without focus, optionally on a given workspace | Linux + Hyprland |
+| `start-client.sh` | Hyprland (`hyprctl`) to open the game without focus on a given workspace; Omarchy (`omarchy`) to switch it to dwindle | Linux + Hyprland |
+| `start-server.sh` | `setsid`, `mkfifo`, `pgrep` | Linux |
 | `emi_test` audio sink | PipeWire or PulseAudio (`pactl`, `PIPEWIRE_NODE`) | Linux |
 
 ## Layout
@@ -31,7 +32,8 @@ Linux only, like GI's:
 | `fabric/`, `forge/`, `res-fabric/`, `res-forge/` | Loader entrypoints and mod metadata (mod id `emidriver`) |
 | `dump.init.gradle` | Gradle init script adding `emiDump`, which writes the compile classpaths to `build/dump/` |
 | `build.sh` | Compiles the jars into `build/` and installs them into `fabric/run/mods` and `forge/run/mods` |
-| `launch-gradle.sh`, `launch-java.sh`, `start-client.sh` | Launch clients without focus (`-w <workspace>` picks the Hyprland workspace), game audio on the `emi_test` sink |
+| `launch-gradle.sh`, `launch-java.sh`, `start-client.sh` | Launch clients without focus on Hyprland workspace 9 (`-w <workspace>` picks another), game audio on the `emi_test` sink |
+| `start-server.sh` | Starts a dev dedicated server with `nogui` on either loader, console through a FIFO |
 | `send.sh` | Sends commands to a running client and prints its output |
 | `fixture-w.sh` | Builds Fixture W (world `EMI Test`, looper L) on a running client |
 
@@ -51,7 +53,7 @@ without focus on a chosen workspace, launch through Gradle once and capture the 
 
 ```sh
 T=$PWD/tools/test-driver
-hyprctl eval "hl.exec_cmd(\"$T/launch-gradle.sh fabric runClient /tmp/gradle-client.log\", { workspace = \"3 silent\", no_initial_focus = true })"
+hyprctl eval "hl.exec_cmd(\"$T/launch-gradle.sh fabric runClient /tmp/gradle-client.log\", { workspace = \"9 silent\", no_initial_focus = true })"
 # once the window is up:
 tr '\0' '\n' < /proc/<java pid>/cmdline > tools/test-driver/build/fabric-client.argv
 ```
@@ -59,13 +61,18 @@ tr '\0' '\n' < /proc/<java pid>/cmdline > tools/test-driver/build/fabric-client.
 Then every later launch:
 
 ```sh
-tools/test-driver/start-client.sh -w 9 tools/test-driver/build/fabric-client.argv fabric/run /tmp/client.log
+tools/test-driver/start-client.sh tools/test-driver/build/fabric-client.argv fabric/run /tmp/client.log
 ```
 
-`-w <workspace>` is optional; without it the game opens on the current workspace, still without focus. Paths
-may be relative: the script resolves them before handing them to Hyprland. Forge works the same way with
-`forge runClient` and `forge/run`. Forge clients may also need `-Dorg.lwjgl.openal.libname=/usr/lib/libopenal.so.1`
-in their argv, or they lose the audio device (GI's note).
+The game opens without focus on workspace 9 (GI's tests use 8); `-w <workspace>` picks another. On Omarchy the
+script sets that workspace's layout to dwindle before every launch (at runtime only; set every time, as Omarchy
+reports a workspace that doesn't exist yet as dwindle), so game windows tile side by side. Paths may be relative: the script resolves them before handing them to
+Hyprland. Forge works the same way with `forge runClient` and `forge/run`. Forge clients lose the audio device
+without `-Dorg.lwjgl.openal.libname=/usr/lib/libopenal.so.1` (GI's note): when a Forge argv lacks it and that
+library exists, `start-client.sh` launches a copy of the argv with it added (`<run dir>/emidriver-client.argv`).
+For Forge (an argv with `-Dfml.`) it also sets `earlyWindowControl = false` in `<run dir>/config/fml.toml`,
+creating the file or key if missing: Forge's early loading window can fail its handoff under load, and the
+zenity dialog it then raises ignores the workspace rule and opens on the current screen.
 
 At start the driver sets, in memory only, `pauseOnLostFocus` off (an unfocused window must not pause the
 integrated server: the looper ticks there), skips the accessibility onboarding screen and turns off the
@@ -115,7 +122,7 @@ Positions are block coordinates `x y z`. "Client" reads the client's copy, "serv
 | `pulse x y z [ms]` | Puts a redstone block at `x y z` (must be air) and removes it after `ms` (default 300): one redstone pulse to a neighbour |
 | `power x y z on\|off` | A steady redstone block on/off |
 | `looper x y z` | Server: looper state properties, comparator signal, record, footage, writable, recording, locked, ticks, repeat tick, channel instrument and note count |
-| `be x y z` | Server: block state, block entity NBT, EMI mod tag and persistent data |
+| `be x y z` | Server: block state, block entity NBT, EMI mod tag and persistent data (`absent` when not saved). Both are read from the saved NBT, so reading creates nothing (Forge's getters would add an empty `ForgeData`) |
 | `player` | Server: the player's EMI mod tag (`Recording`, `LooperPos`), GI's instrument data, both hands with NBT |
 | `bstate x y z` | Client: block state |
 | `betag x y z` | Client: the block entity's EMI mod tag (what `SyncModTagPacket` delivered) |
@@ -129,7 +136,7 @@ Positions are block coordinates `x y z`. "Client" reads the client's copy, "serv
 | `creativetab list` | Every creative tab in display order with page (Fabric) / row / column, type and icon |
 | `creativetab <id>` | A tab's items in order, with names and NBT (`evenmoreinstruments:music_production_tab`, `genshinstrument:instruments_tab`, `tools_and_utilities`) |
 | `screenopen modlist\|controls\|inventory` | Opens ModMenu's / Forge's mod list, Controls > Key Binds, or the (creative) inventory |
-| `particles x y z r` | Note particles seen within `r` of the point since the last call, with their client tick |
+| `particles x y z r` | Note particles added within `r` of the point since the last call, with their client tick. Counted as the particle engine queues them, so a hidden window drawing one frame a second (10 ticks a frame, a note particle lives 6) misses none |
 | `parrots r` | Client parrots within `r`: `isPartyParrot()` and their jukebox position |
 | `emicfg get\|set <FIELD> [value]`, `emicfg save` | EMI's `ModClientConfigs` (`VIOLIN_SOUND_TYPE`, `PIPA_SOUND_TYPE`); `set` is in memory only, like GI's `cfg` |
 | `midicc <cc> <value> [ch]` | A MIDI control change through GI's MIDI event (sustain pedal: 64) |
@@ -145,24 +152,34 @@ Positions are block coordinates `x y z`. "Client" reads the client's copy, "serv
 
 `fixture-w.sh <run dir> [world]` runs from the title screen: `newworld EMI Test` (creates it the first time),
 waits for the player, then the plan's game rules, `kill`, `fill`, `clear`, `tp 0.5 -60 4.5 180 0` and the
-south-facing looper at `0 -60 0`, and prints `pos` and `bstate 0 -60 0`.
+south-facing looper at `0 -60 0`, and prints `pos` and `bstate 0 -60 0` once both are in place. If a mod
+failed to load (Forge shows its error screen), `newworld` refuses with an error instead of starting a world whose
+server would crash with `Missing registry: forge:biome_modifier`; restart the client.
 
 ## Dedicated server (E6)
 
-Servers are always launched with `nogui`; without it a dedicated server opens its GUI window.
+Servers are always launched with `nogui`; without it a dedicated server opens its GUI window. Neither Gradle run
+does it reliably (MDG's Forge `runServer` takes `--args=nogui` in place of its `@serverRunProgramArgs.txt` and
+exits with code 1), so start servers with `start-server.sh` on both loaders:
 
-- Fabric: `./gradlew :fabric:runServer` (run dir `fabric/run`, world `world-emi`). Loom's server run already
-  passes `nogui` (`build/dump/fabric-runServer.cmd`). It reads console commands from stdin, so a FIFO kept open
-  (`sleep infinity > srv.in &`) can feed it.
-- Forge: MDG's `runServer` hands its program args to `net.neoforged.devlaunch.Main` as
-  `@forge/build/moddev/serverRunProgramArgs.txt`, and `--args=nogui` replaces that file, so the launch exits with
-  code 1. Launch it directly instead: take the `devlaunch` command from `./gradlew :forge:runServer --info`
-  ("Starting process ... Command:"), one token per line, ending with `@.../serverRunProgramArgs.txt`, and run
-  `launch-java.sh <that argv> forge/run <log> nogui`. This run reads no console input: use an op client's `cmd`
-  (`stop` included). It needs `advertiseDedicatedServerToLan = false` in
-  `world-emi/serverconfig/forge-server.toml` (GI's Finding 2).
+```sh
+tools/test-driver/start-server.sh fabric fabric/run /tmp/server.log    # or: forge forge/run
+echo "op Alice" > fabric/run/console.fifo                               # console commands
+echo stop > fabric/run/console.fifo
+```
+
+- It runs the java command in `build/<loader>-server.argv` in `<server dir>` with `nogui` appended, in the
+  background (PID in `<server dir>/server.pid`), and returns once the log says `Done (`. Console commands go to
+  `<server dir>/console.fifo`, which stays open between commands.
+- The first time (or after `--capture <loader>`, when the build's classpath changed) it captures that command
+  from `./gradlew :<loader>:runServer`, run headless (`java.awt.headless`, so no window either) and killed as soon
+  as its java process appears, before the game starts.
+- Forge: it sets `advertiseDedicatedServerToLan = false` (GI's Finding 2: the default `true` crashes the dev
+  server in `LanServerPinger`), in `<server dir>/defaultconfigs/forge-server.toml` for new worlds and in the
+  world's `serverconfig/forge-server.toml` if it exists.
+- A new server dir gets `eula=true`; the world is `level-name` from its `server.properties` (`world` without one).
 - Each client gets its own game directory (it holds the FIFO, so `send.sh <dir>`) with the driver jar in its
-  `mods/`: `start-client.sh -w 9 <argv> <dir> <log> --username Alice`.
+  `mods/`: `start-client.sh <argv> <dir> <log> --username Alice`.
 
 ## Things the game does that look like driver bugs
 

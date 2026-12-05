@@ -1,5 +1,6 @@
 package emidriver;
 
+import com.cstav.evenmoreinstruments.EMIMain;
 import com.cstav.evenmoreinstruments.block.blockentity.LooperBlockEntity;
 import com.cstav.evenmoreinstruments.client.KeyMappings;
 import com.cstav.evenmoreinstruments.client.ModClientConfigs;
@@ -15,7 +16,6 @@ import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraftforge.common.ForgeConfigSpec;
 import javax.sound.midi.ShortMessage;
-import com.cstav.evenmoreinstruments.platform.Services;
 import com.cstav.genshinstrument.util.InstrumentEntityData;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.GuiMessage;
@@ -67,8 +67,12 @@ public final class EmiDriver {
     private static final Minecraft MC = Minecraft.getInstance();
 
     private static Method giHandle, giLog, giSample;
-    private static int particleScan;
     private static Field giSampling;
+
+    /** Set by the Forge entrypoint: Forge keeps EMI's tags inside "ForgeData", Fabric at the top of the NBT */
+    static boolean forge;
+    /** Set by the Forge entrypoint: false once a mod failed to load, when worlds can't start */
+    static java.util.function.BooleanSupplier modsLoaded = () -> true;
 
     private EmiDriver() {}
 
@@ -126,8 +130,8 @@ public final class EmiDriver {
                 if (giSampling()) {
                     MC.execute(() -> invokeGi(giSample));
                 }
-                if (++particleScan % 5 == 0) {
-                    MC.execute(EmiDriver::scanParticles); // every ~15 ms; note particles live 6 ticks
+                if (!particleHook) {
+                    MC.execute(EmiDriver::hookParticles);
                 }
             }
         }, "emidriver-sampler");
@@ -244,7 +248,7 @@ public final class EmiDriver {
             case "player" -> onServerPlayer(sp -> {
                 log("player " + sp.getName().getString() + " pos=" + sp.blockPosition().toShortString() + " sneaking=" + sp.isShiftKeyDown()
                     + " slot=" + sp.getInventory().selected + " gamemode=" + sp.gameMode.getGameModeForPlayer());
-                log("  emi=" + Services.modData().getModTag(sp));
+                log("  emi=" + savedEntityModTag(sp));
                 log("  gi=" + InstrumentEntityData.getModTag(sp) + " open=" + InstrumentEntityData.isOpen(sp));
                 log("  main=" + stack(sp.getMainHandItem()));
                 log("  off=" + stack(sp.getOffhandItem()));
@@ -259,7 +263,7 @@ public final class EmiDriver {
             case "bstate" -> log("bstate " + pos(a, 1).toShortString() + " " + MC.level.getBlockState(pos(a, 1)));
             case "betag" -> {
                 final BlockEntity be = MC.level.getBlockEntity(pos(a, 1));
-                log("betag " + pos(a, 1).toShortString() + " " + (be == null ? "no block entity" : Services.modData().getModTag(be)));
+                log("betag " + pos(a, 1).toShortString() + " " + (be == null ? "no block entity" : orAbsent(savedModTag(be.saveWithFullMetadata()))));
             }
             case "chatlog" -> { // chat lines added since the last chatlog, oldest first
                 final List<GuiMessage> msgs = field(MC.gui.getChat(), "allMessages"); // newest first
@@ -411,25 +415,36 @@ public final class EmiDriver {
 
     private record SeenParticle(Vec3 pos, int tick) {}
     private static final List<SeenParticle> NOTE_PARTICLES = new java.util.ArrayList<>();
-    private static final Set<Particle> SEEN = Collections.newSetFromMap(new WeakHashMap<>());
+    private static volatile boolean particleHook;
 
-    /** Called every few ms on the client thread: remembers each new note particle */
-    private static void scanParticles() {
-        if (MC.level == null) return;
+    /**
+     * Swaps the particle engine's queue of new particles for one that notes each note particle as it is added.
+     * Particles can't be counted by scanning the engine between frames: an unfocused or hidden window may draw
+     * about one frame a second, and each frame runs up to 10 client ticks after the queued tasks, so a note
+     * particle (6 ticks) is added and gone within one frame.
+     */
+    private static void hookParticles() {
+        if (particleHook || MC.particleEngine == null) return;
+        particleHook = true; // tried once: a failure is reported once, not every few ms
         try {
-            final Map<?, Queue<Particle>> all = field(MC.particleEngine, ParticleEngine.class, "particles");
-            final int tick = MC.gui.getGuiTicks();
-            for (Queue<Particle> q : all.values()) {
-                for (Particle p : q) {
-                    if (p instanceof NoteParticle && SEEN.add(p)) {
+            final Field f = ParticleEngine.class.getDeclaredField("particlesToAdd");
+            f.setAccessible(true);
+            @SuppressWarnings("unchecked") final Queue<Particle> old = (Queue<Particle>) f.get(MC.particleEngine);
+            final ArrayDeque<Particle> q = new ArrayDeque<>() {
+                @Override
+                public boolean add(Particle p) {
+                    if (p instanceof NoteParticle) {
                         synchronized (NOTE_PARTICLES) {
-                            NOTE_PARTICLES.add(new SeenParticle(p.getBoundingBox().getCenter(), tick));
+                            NOTE_PARTICLES.add(new SeenParticle(p.getBoundingBox().getCenter(), MC.gui.getGuiTicks()));
                         }
                     }
+                    return super.add(p);
                 }
-            }
+            };
+            q.addAll(old);
+            f.set(MC.particleEngine, q);
         } catch (ReflectiveOperationException e) {
-            throw new IllegalStateException(e);
+            throw new IllegalStateException("emidriver: cannot hook ParticleEngine.particlesToAdd", e);
         }
     }
 
@@ -484,6 +499,12 @@ public final class EmiDriver {
     // World
 
     private static void newWorld(String name) {
+        // A mod that failed to load leaves Forge's datapack registries unregistered: a world would crash its
+        // server with "Missing registry: forge:biome_modifier" and leave the client hanging on the loading screen
+        if (!modsLoaded.getAsBoolean()) {
+            throw new IllegalStateException("mod loading failed (see \"Failed to complete lifecycle event\" in the client log"
+                + " and the error screen): no world can start; restart the client");
+        }
         if (MC.getLevelSource().levelExists(name)) {
             log("loading existing world " + name);
             MC.createWorldOpenFlows().loadLevel(MC.screen, name);
@@ -555,9 +576,40 @@ public final class EmiDriver {
             log("  no block entity");
             return;
         }
-        log("  nbt=" + be.saveWithFullMetadata());
-        log("  emi=" + Services.modData().getModTag(be));
-        log("  persistent=" + Services.modData().getPersistentData(be));
+        final CompoundTag nbt = be.saveWithFullMetadata();
+        log("  nbt=" + nbt);
+        log("  emi=" + orAbsent(savedModTag(nbt)));
+        log("  persistent=" + orAbsent(savedPersistentData(nbt)));
+    }
+
+    // EMI's tags are read from the saved NBT: on Forge, getPersistentData() and both of IModDataHelper's
+    // block-entity getters create an empty compound, which then shows up in the world ("ForgeData":{}).
+
+    /** @return The block entity's persistent data as saved, or null if it has none */
+    private static CompoundTag savedPersistentData(CompoundTag nbt) {
+        final String key = forge ? "ForgeData" : EMIMain.MODID; // on Fabric the persistent data is the EMI tag
+        return nbt.contains(key, net.minecraft.nbt.Tag.TAG_COMPOUND) ? nbt.getCompound(key) : null;
+    }
+
+    /** @return The block entity's EMI tag as saved, or null if it has none */
+    private static CompoundTag savedModTag(CompoundTag nbt) {
+        final CompoundTag pd = savedPersistentData(nbt);
+        if (!forge || pd == null) return pd;
+        return pd.contains(EMIMain.MODID, net.minecraft.nbt.Tag.TAG_COMPOUND) ? pd.getCompound(EMIMain.MODID) : null;
+    }
+
+    /** @return The entity's EMI tag as saved, or "absent" */
+    private static String savedEntityModTag(ServerPlayer sp) {
+        final CompoundTag nbt = sp.saveWithoutId(new CompoundTag());
+        if (!forge) { // Fabric: EntityNBTInjector's root key
+            return orAbsent(nbt.contains(EMIMain.MODID + ":instrument_caps") ? nbt.getCompound(EMIMain.MODID + ":instrument_caps") : null);
+        }
+        final CompoundTag fd = nbt.getCompound("ForgeData");
+        return orAbsent(fd.contains(EMIMain.MODID) ? fd.getCompound(EMIMain.MODID) : null);
+    }
+
+    private static String orAbsent(CompoundTag tag) {
+        return tag == null ? "absent" : tag.toString();
     }
 
     private static String stack(ItemStack s) {
