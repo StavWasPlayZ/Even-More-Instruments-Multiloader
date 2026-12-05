@@ -1,6 +1,5 @@
 {
 	"credit": "Made with Blockbench",
-	"parent": "koto_model",
 	"textures": {
 		"0": "minecraft:block/white_wool",
 		"1": "minecraft:block/stripped_spruce_log",
