@@ -25,7 +25,7 @@ For documentation of gameplay, visit [the mod's CurseForge page](https://www.cur
   redstone. Comes with the looper wireless adapter, empty records to record onto, and pre-recorded records.
 
 ## Requirements
-- Minecraft 1.20.1, on Forge or Fabric
+- Minecraft 1.21.1, on NeoForge or Fabric
 - [Genshin Instruments](https://github.com/StavWasPlayZ/Genshin-Instruments-Multiloader) 5.2 or newer
 - Architectury API
 - On Fabric, also Fabric API and Forge Config API Port
