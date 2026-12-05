@@ -377,7 +377,7 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
             );
 
             // Cycle held notes
-            notifyHeldNotesPhase(playing ? HeldSoundPhase.ATTACK : HeldSoundPhase.RELEASE);
+            notifyHeldNotesPhase(isPlaying ? HeldSoundPhase.ATTACK : HeldSoundPhase.RELEASE);
         }
 
         return newState;
@@ -419,26 +419,24 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
     }
 
 
-    public void tick(Level pLevel, BlockPos pPos) {
-        // idk why the state isn't updated but here we are
-        final LooperBlockEntity lbe = LooperUtil.getFromPos(pLevel, pPos);
-        //noinspection DataFlowIssue
-        final boolean isPlaying = lbe.getBlockState().getValue(LooperBlock.PLAYING);
+    public void tick(final BlockState state) {
+        final boolean isPlaying = state.getValue(LooperBlock.PLAYING);
 
-        if (!isPlaying && !lbe.isRecording())
+        if (!isPlaying && !isRecording())
             return;
 
-        if (lbe.isRecording())
-            lbe.incrementTick();
+        if (isRecording()) {
+            incrementTick();
+        }
 
         if (!isPlaying)
             return;
 
-        lbe.getChannel().ifPresent((channel) -> {
+        getChannel().ifPresent((channel) -> {
             final ResourceLocation instrumentId = channel.instrumentId();
-            channel.notesAt(getTicks()).forEach((note) -> lbe.playNote(note, instrumentId));
+            channel.notesAt(getTicks()).forEach((note) -> playNote(note, instrumentId));
 
-            lbe.incrementTick();
+            incrementTick();
         });
     }
     private void playNote(final CompoundTag note, final ResourceLocation instrumentId) {

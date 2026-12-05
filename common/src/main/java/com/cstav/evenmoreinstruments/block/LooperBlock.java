@@ -103,7 +103,7 @@ public class LooperBlock extends Block implements EntityBlock, IRedstoneWireConn
                                                                   @NotNull BlockEntityType<T> pBlockEntityType) {
 
         return (!pLevel.isClientSide && pBlockEntityType == ModBlockEntities.LOOPER.get())
-            ? (level, pos, state, be) -> ((LooperBlockEntity)(be)).tick(level, pos)
+            ? (level, pos, state, be) -> ((LooperBlockEntity)(be)).tick(state)
             : null;
     }
 
