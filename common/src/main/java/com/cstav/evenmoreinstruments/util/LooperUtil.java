@@ -57,8 +57,12 @@ public class LooperUtil {
         looperTag.put(POS_TAG, NbtUtils.writeBlockPos(looperPos));
     }
 
+    /**
+     * Reading doesn't create the mod tag, as {@code instrument} may be any item, even {@link ItemStack#EMPTY}
+     */
     public static CompoundTag looperTag(final ItemStack instrument) {
-        return looperTag(EMIMain.modTag(instrument));
+        final CompoundTag modTag = instrument.getTagElement(EMIMain.MODID);
+        return (modTag == null) ? new CompoundTag() : looperTag(modTag);
     }
     public static CompoundTag looperTag(final BlockEntity instrument) {
         return looperTag(EMIMain.modTag(instrument));
