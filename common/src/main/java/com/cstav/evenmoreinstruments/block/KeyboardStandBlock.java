@@ -67,14 +67,19 @@ public class KeyboardStandBlock extends AbstractInstrumentBlock {
 
     @Override
     @SuppressWarnings("deprecation")
-    public void onRemove(@NotNull BlockState arg0, Level arg1, @NotNull BlockPos arg2, @NotNull BlockState arg3, boolean arg4) {
+    public void onRemove(@NotNull BlockState pState,
+                         Level pLevel,
+                         @NotNull BlockPos pPos,
+                         @NotNull BlockState pNewState,
+                         boolean pMovedByPiston) {
         //NOTE: Does not check for creative, because no context is given
-        if (!arg1.isClientSide && arg0.getValue(HAS_KEYBOARD))
-            arg1.addFreshEntity(
-                new ItemEntity(arg1, arg2.getX(), arg2.getY(), arg2.getZ(), new ItemStack(ModItems.KEYBOARD.get()))
+        if (!pLevel.isClientSide && pState.getValue(HAS_KEYBOARD) && !pState.is(pNewState.getBlock())) {
+            pLevel.addFreshEntity(
+                new ItemEntity(pLevel, pPos.getX(), pPos.getY(), pPos.getZ(), new ItemStack(ModItems.KEYBOARD.get()))
             );
+        }
 
-        super.onRemove(arg0, arg1, arg2, arg3, arg4);
+        super.onRemove(pState, pLevel, pPos, pNewState, pMovedByPiston);
     }
 
 
