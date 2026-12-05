@@ -73,10 +73,6 @@ loom {
     }
 }
 
-// Client output too (resources only matter): fabric.mod.json lists the client mixin
-// config, which must be readable even on a server.
-sourceSets.gametest.runtimeClasspath += sourceSets.client.output
-
 // Loom's split gives main a server-only Minecraft, so a client reference from
 // server-side code - here or in common - fails to compile. This is what enforces
 // common's client/server split.
