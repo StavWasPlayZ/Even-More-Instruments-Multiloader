@@ -117,8 +117,15 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
         channel = isRecordIn() ? LooperChannel.fromRecordData(getRecordData()).orElse(null) : null;
     }
 
-    private void updateRecordNBT() {
-        getLooperData().put(RECORD_TAG, recordIn.save(new CompoundTag()));
+    @Override
+    protected void saveAdditional(@NotNull CompoundTag pTag) {
+        // The channel writes straight to recordIn, so the record is copied into the looper's data
+        // when the looper is saved.
+        if (isRecordIn()) {
+            getLooperData().put(RECORD_TAG, recordIn.save(new CompoundTag()));
+        }
+
+        super.saveAdditional(pTag);
     }
 
     public boolean hasFootage() {
@@ -174,8 +181,6 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
         BlockState newState = getBlockState().setValue(LooperBlock.RECORD_IN, true);
         if (hasFootage())
             newState = setPlaying(true, newState);
-
-        updateRecordNBT();
 
         //noinspection DataFlowIssue
         getLevel().setBlock(getBlockPos(), newState, 3);
@@ -295,6 +300,7 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
 
     public void setRepeatTick(final int tick) {
         requireChannel().setRepeatTick(tick);
+        setChanged();
     }
 
     public void setLockedBy(final Player player) {
@@ -314,7 +320,6 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
 
         setTicks(0);
 
-        updateRecordNBT();
         setChanged();
     }
 
