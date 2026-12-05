@@ -34,3 +34,245 @@ The log must show no `Parsing error` lines: the Create recipes and their advance
 | `RecordItemTests` | Record insertion advancements; record cloning recipe (one of each, burned record given back, nothing else in the grid); writable record stack sizes; inspecting a writable record (glint, name, stack size) adds no tag |
 
 Not covered: Forge, client-side packet handling, rendering, sounds.
+
+## Agentic in-game tests (driver)
+
+Checks that need a real client, run by an agent through the test driver (`tools/test-driver`, the dev-only
+driver mod), in the same way as Genshin Instruments' plan (GI's `docs/IN_GAME_TESTS.md`). They cover what the
+GameTests above can't: screens and widgets, client-side packet handling, what the client renders and hears,
+keybinds, saving and reloading through a real client, Forge (no GameTests there), and a dedicated server with
+two clients. Server logic the GameTests already check is not repeated; where a row touches it, it checks
+only the client's side.
+
+**Kind:** **AUTO** = the driver runs it and the agent judges it (driver state, logs, NBT, screenshots);
+**AUTO-PARTIAL** = the driver covers the state and visuals, a human judges the rest (usually sound);
+**MANUAL** = needs Stav (sound by ear, old jars, third-party mods, production jars, real multiplayer feel).
+
+**Loaders:** F = Fabric, Fo = Forge. **Result** columns: PASS / FAIL / PASS* (passes, with a note) /
+- (not run) / n/a / BLOCKED (could not be run; the cell says why). Failures point to [Findings](#findings-from-the-agentic-run).
+
+Steps use GI's driver commands (`world`, `join`, `disconnect`, `slot`, `use [off]`, `cmd`, `kd`/`ku`, `nmd`/`nmu`,
+`state`, `sample`, `widgets`, `wclick`, `screen`, `opts`, `sounds`/`soundstate`, `cfg`, `midi`, `shot`, `pos`)
+and the EMI actions marked with `*`, which are listed in [Driver actions EMI needs](#driver-actions-emi-needs).
+`cmd` runs as an op on the integrated server and as the player on a dedicated server.
+
+**Fixture W** (single-player, used by every section unless said otherwise). The world `EMI Test` is a creative
+superflat world with cheats on; create it once by hand, since the driver only loads worlds. Then:
+
+```
+world EMI Test
+cmd gamerule doDaylightCycle false   ;  cmd gamerule doMobSpawning false  ;  cmd gamerule doWeatherCycle false
+cmd kill @e[type=!player]            ;  cmd fill -8 -60 -8 8 -55 8 air    ;  cmd clear @s
+cmd tp @s 0.5 -60 4.5 180 0                                         (stand south of the looper, facing north)
+cmd setblock 0 -60 0 evenmoreinstruments:looper[facing=south]       (looper L)
+```
+
+A south-facing looper toggles looping on its north face and plays from redstone on its play side, so
+ordinary clicks use the `up` face: `useon* 0 -60 0 up`. "Give X" means `cmd give @s evenmoreinstruments:X`.
+"Pair the guitar" means: give `record_writable`, `useon* 0 -60 0 up` (inserts it), give `guitar`, select it,
+`useon* 0 -60 0 up`.
+
+### E1. Launch, registration, creative tabs
+
+| # | Test | Kind | Loaders | Steps | Expected | Fabric | Forge |
+|---|---|---|---|---|---|---|---|
+| E1.1 | Client launches with EMI, GI and Architectury; clean log | AUTO | F, Fo | Launch the dev client, reach the title, `world EMI Test`, quit | No EMI errors or warnings in `latest.log`: no `Parsing error`, missing model/texture/sound, mixin apply failure (`ParrotLooperDanceInjector` is in both loaders' mixin configs), or `Services` lookup failure | PASS* - no EMI errors; one EMI warning: `Unable to load model: 'minecraft:koto_model'` (Finding 7). Rest is vanilla/dev noise | PASS* - as Fabric (koto_model warning, Finding 7); plus dev-only refmap note and the update check failing until `public/updates.json` is reachable (like GI Finding 5) |
+| E1.2 | Mod list entry | AUTO | F, Fo | `screenopen* modlist`, select EMI, `shot` | Name, version 6.2, description with real line breaks (GI Finding 4), credits; Forge's "Config" button state matches what EMI offers | PASS* - ModMenu: name, v6.2, author, GPL-3.0-only, contributor; the description has no line breaks at all, so nothing to escape. No config button (EMI has no config screen) | PASS - v6.2, credits with the two-line text, authors, homepage, license, description; Config disabled (EMI registers no config screen) |
+| E1.3 | "Music Production" tab: position and contents | AUTO | F, Fo | `creativetab* evenmoreinstruments:music_production_tab`; `creativetab* list` | The tab sits right after GI's Instruments tab (`withTabsBefore`), icon is the looper. Items, in order: looper, looper adapter, writable record, the 5 burned records (johnny, super idol, oven kid, sad violin, rickroll). No raw translation keys in the names | PASS - tab after GI's Instruments (page 1, col 1), looper icon, 8 items in the listed order | PASS - same items/order, sorted right after GI's tab |
+| E1.4 | EMI items in the vanilla and GI tabs | AUTO | F, Fo | `creativetab*` on `genshinstrument:instruments_tab`, `tools_and_utilities`, `functional_blocks`, `redstone_blocks` | Instruments tab and Tools & Utilities: violin, guitar, pipa, shamisen (each instrument placed before its accessory: violin then violin bow, shamisen then bachi, as `appearsBefore` works), koto, trombone, saxophone, keyboard, keyboard stand, the 16 note block instruments ("Harp Note Block Instrument" style names, from `%s Note Block Instrument`). Tools & Utilities also lists the 6 records. Functional blocks: koto, keyboard, looper. Redstone: looper, looper adapter. Same order on both loaders | PASS* - names and order match the code; step text corrected (instrument before its accessory, `Harp Note Block Instrument` names, records also in Tools & Utilities) | PASS* - identical order to Fabric (diffed) |
+| E1.5 | Item models and textures | AUTO-PARTIAL | F, Fo | In each tab above `shot`; then for each instrument give it, `slot`, `shot` (first person) and `cmd setblock` the looper in every `playing`/`record_in`/`looping`/`facing` combination, `lookat*` it, `shot` | No magenta-black checkerboards or missing models (the agent checks); the looks themselves are judged by a human once | PASS* - no missing models in hotbar, first person, or 32 looper states; looks for a human | PASS* - as Fabric |
+
+### E2. Instrument screens
+
+Fixture W. EMI's screens are registered with GI's `InstrumentScreenRegistry` and opened by GI's open packet,
+except the note block instruments, which open through EMI's own `OpenNoteBlockInstrumentPacket` (S2C,
+handled only on a client).
+
+| # | Test | Kind | Loaders | Steps | Expected | Fabric | Forge |
+|---|---|---|---|---|---|---|---|
+| E2.1 | Every item instrument opens and plays | AUTO | F, Fo | For guitar, pipa, trombone, saxophone; violin with `violin_bow` in the off hand; shamisen with `bachi` in the off hand: give, `slot`, `use`, `screen`, `state`, `sounds`, `kd z`/`ku z`, `nmd 10`/`nmu 10`, `soundstate`, Esc (`kd escape`) | Screen class matches (`GuitarScreen`, `PipaScreen`, ...), `instrument=evenmoreinstruments:<id>`, 21 notes; key and mouse presses press the note, draw one ring and play one `evenmoreinstruments:<sound>` sound (violin `violin_half` by default, pipa `pipa_regular`); Esc closes, `use` reopens | PASS - 6 screens, 21 notes, one ring and one sound per press (violin `violin_half`, pipa `pipa_regular`, shamisen `_stereo` under GI's default Mixed) | PASS - as Fabric |
+| E2.2 | Accessory instruments without their accessory | AUTO | F, Fo | Violin with an empty off hand: `use`, `screen`, `actionbar*`. Same for shamisen without bachi | No screen opens (not even for a frame: `sample on` logs no screen change); the action bar names the missing accessory ("Violin Bow" / "Bachi") | PASS - `use -> FAIL`, no screen change while sampling, action bar names Violin Bow / Bachi | PASS (after the driver's `actionbar` fix) |
+| E2.3 | Bow wear and breaking closes the screen | AUTO | F, Fo | `cmd gamemode survival` (creative skips `hurtAndBreak`), `cmd item replace entity @s weapon.offhand with evenmoreinstruments:violin_bow{Damage:<max-1>}`, open the violin, play one note, `screen`, `hand* off` | The bow breaks (break sound, empty off hand) and the violin screen closes; `use` then shows the "missing accessory" message. With a fresh bow, one Half Note press costs 1 durability and one Full Note press costs 2 | PASS* - needs survival (step corrected: `hurtAndBreak` skips creative). Bow at 2047 breaks, screen closes, `use` shows the message; Half 1, Full 2 durability. Break sound not logged (driver logs only non-vanilla sounds) | PASS* - as Fabric (Damage 1 per Half, +2 per Full) |
+| E2.4 | Note block instruments | AUTO | F, Fo | For each of the 16 `<instrument>_note_block_instrument` items: give, `use`, `state all`, `sounds`, `nmd 0`/`nmu 0`, `shot` (one or two of them) | `NoteBlockInstrumentScreen`, 24 notes at the smaller note size, shown as 3 rows of 8 (GI calls them 8 rows x 3 columns); bottom-left label F#, pitch rises along each row and then up a row; the sound is the vanilla `minecraft:block.note_block.<instrument>` at rising pitch; theme falls back to the floral zither's | PASS* - 24 notes in 3 rows of 8 (GI's rows/columns naming), F# bottom-left, pitch -12..11, each of the 16 plays `minecraft:block.note_block.<id>`, zither theme. Step text corrected | PASS - as Fabric |
+| E2.5 | Note block instrument MIDI | AUTO | F, Fo | `cfg MIDI_ENABLED true`, harp open, `midi on <n> 100` / `midi off <n> 0` for the lowest mapped note and the one below it | The lowest mapped MIDI note presses the F# note; the note below it is ignored (no press, no sound) | PASS* - needs `cfg MIDI_ENABLED true`; MIDI 54 presses F#, 53 ignored | PASS* - as Fabric |
+| E2.6 | Violin and pipa sound types from the options screen | AUTO | F, Fo | Open the violin, `opts`, `widgets`, `wclick` the "Violin Note Length" button until "Full Note", close options, `sounds`, `kd z`, `emicfg* get VIOLIN_SOUND_TYPE`; restart the client and reopen. Same for pipa ("Pipa Sound Type": Regular/Tremolo) | Notes now play `violin_full` (pipa: `pipa_tremolo`); the config file `config/evenmore_instrument_configs.toml` (same name on both loaders) holds the new value and it survives the restart | PASS - violin_full / pipa_tremolo after the button; file updated; values survive a restart | PASS - as Fabric (same file name) |
+| E2.7 | "Cycle Instrument Sound" key (Right Alt) | AUTO | F, Fo | Violin open with Half Note preferred: `sounds`, `kd right.alt`, `kd z`, `ku z`, `ku right.alt`, `kd z`, `ku z`, `state` while held and after | While Right Alt is held the violin plays `violin_full`, after release `violin_half` again; same on pipa. GI's transpose-up key is also Right Alt by default: record whether the labels transpose as well (on the violin `CyclableInstrumentScreen` consumes the key first, so they should not; on the guitar Right Alt should transpose as in GI) | **FAIL** - a tap works (Full while held, no transposition), but holding Right Alt (key repeat) transposes +1 and it stays transposed after release until Left Alt. Finding 1 | **FAIL** - as Fabric, Finding 1 |
+| E2.8 | Sustain pedal switches the violin and pipa sound type | AUTO | F, Fo | Violin open: `midicc* 64 127`, `midi on 60 100`, `midi off 60 0`, `midicc* 64 0`, `midi on 60 100`; same on pipa | Pedal down plays one type and pedal up the other (`TogglablePedalSound`: violin Full/Half, pipa Regular/Tremolo) | PASS* - violin: pedal down Full, up Half. Pipa: pedal down Regular, up Tremolo (`TogglablePedalSound(REGULAR, TREMOLO)`), so after pedal-up the pipa plays Tremolo even with Regular preferred | PASS* - as Fabric |
+| E2.9 | Stereo assets | AUTO-PARTIAL | F, Fo | GI channel type Stereo (`cfg` on GI's channel option), keyboard (see E2.11) and shamisen: `sounds`, play a note | The stereo variants play (keyboard and shamisen register `.stereo()`); other EMI instruments play mono. How they sound: MANUAL (E9.1) | PASS* - Stereo: shamisen and keyboard `_stereo`, guitar mono; by ear MANUAL | PASS* - as Fabric |
+| E2.10 | Koto: place, open, close on distance and on break | AUTO | F, Fo | Give `koto`, `useon* 3 -61 1 up`; `bstate*` both halves; `useon*` the koto; `screen`; `cmd tp @s 12 -60 4`; `screen`. Reopen, `opts` (options screen open), `cmd setblock 3 -60 1 air`, `screen` | Both halves placed; `KotoScreen` opens; walking more than 6 blocks away closes it (GI 1.5.4 with EMI); breaking the block while the options screen is open closes everything cleanly with no exception in the log (GI 1.5.3, Fabric#6) | PASS - both halves (3 and 4), `KotoScreen`, closed at 11.5 blocks, block removed under the options screen closes cleanly, no exception | PASS - as Fabric |
+| E2.11 | Keyboard and keyboard stand | AUTO-PARTIAL | F, Fo | `cmd setblock 0 -60 -4 evenmoreinstruments:keyboard_stand[facing=south]`, `cmd tp @s 0.5 -60 -1.5 0 0` (from the fixture spot the stand is past the server's reach), `useon*` it with an empty hand, `screen`; give `keyboard`, `useon*` the stand with it, `bstate*`, `useon*` it again, `screen`, `shot`. Place a second keyboard on the floor with `useon* -3 -61 1 up` and open it | An empty stand opens nothing; after inserting, `has_keyboard=true` on the client and the stand renders the keyboard (screenshot, judged by a human once); right-click opens `KeyboardScreen` both on the stand and on the floor | PASS* - stand at `0 -60 -4` is out of server reach from the fixture spot (step corrected: stand at `0.5 -60 -1.5`). Empty stand opens nothing, insert gives `has_keyboard=true`, opens `KeyboardScreen` on stand and floor; render OK | PASS* - as Fabric (stand reached from `0.5 -60 -1.5`) |
+| E2.12 | Third-person poses on EMI's block instruments | AUTO-PARTIAL | F, Fo | F5 to third person first (`key* f5`; key mappings don't fire under a screen), then open the koto and the keyboard, hide GI's UI with its eye toggle, `shot` front and back | A playing pose like GI's (GI 1.6.6); judged by a human once | PASS* - F5 does nothing under a screen (step corrected: F5 before opening); shots taken with UI hidden, pose for a human | PASS* - as Fabric |
+| E2.13 | EMI advancements show toasts | AUTO | F, Fo | `cmd advancement revoke @s everything`, play pipa, shamisen and koto once each, `shot` while the toast shows, `chatlog*` | "True Weeb" (`asian_instruments.json`: `koto_played`, `pipa_played`, `shamisen_played`) is granted and its toast and chat line show | PASS* - goal granted and shown in chat; its title is "True Weeb" (`asian_instruments.json`), toast queued behind GI's "A Bard's Journey" | PASS* - as Fabric |
+
+### E3. Recording through the client (record button)
+
+Fixture W. `LooperOverlayInjector` adds the Record button to GI's instrument screens when the instrument (item
+or block) carries a looper tag; the button and the Record key send `LooperRecordStatePacket`, and the server
+answers with `LooperUnplayablePacket` when the looper is gone, too far or locked. The GameTests drive these
+packets directly; here the client side is checked: the button, the key, and what the player hears.
+
+| # | Test | Kind | Loaders | Steps | Expected | Fabric | Forge |
+|---|---|---|---|---|---|---|---|
+| E3.1 | Record button only on paired instruments | AUTO | F, Fo | Open an unpaired guitar, `widgets`; Esc; pair the guitar (`actionbar*`), `use`, `widgets` | Unpaired: no Record button. Pairing shows the green "paired" message; then a "Record (`)" button, 120 wide, centred at the top (y 5) | PASS - no button unpaired; green paired message; "Record (`;`)" 120x20 at y 5, centred (the `;` is the grave key under the Hebrew layout) | PASS - as Fabric |
+| E3.2 | Record with the button, hear it back | AUTO | F, Fo | Paired guitar open: `wclick <record>`, `widgets`; `sounds`; `kd z`, `sleep 500`, `ku z`, `kd x`, `sleep 500`, `ku x`; `wclick <stop>`, `widgets`, `bstate* 0 -60 0`, `hand*`, `sleep 3000`, `soundstate`, `particles* 0 -60 0 2` | Label turns to "Stop (`)"; Stop removes the button; on the client the looper goes `playing=true`; the guitar's `evenmoreinstruments.looper` tag is gone; the two guitar sounds replay from the looper's position about 10 ticks apart (`sounds` with ticks), in a loop, with note particles above the looper | PASS* - Stop label, button removed, `playing=true`, notes replay ~10 ticks apart in a loop, particles above L. Guitar left with an empty `evenmoreinstruments:{}` compound (Finding 6) | PASS* - as Fabric (6 particles, loop, empty compound left) |
+| E3.3 | Record key (`` ` ``) does the same as the button | AUTO | F, Fo | As E3.2, pressing the key through the real input path (`key* grave.accent tap`) instead of `wclick`. Then close the screen and `key* grave.accent tap` in the world | Same as E3.2 (the button also plays its click sound). Outside an instrument screen the key does nothing. (`kd` would skip `ClientScreenInputEvent.KEY_PRESSED_PRE`, so it is not enough here) | PASS - key starts/stops like the button; outside a screen it does nothing. Click sound not observable (vanilla sound) | PASS - key starts/stops like the button; nothing outside a screen |
+| E3.4 | Recording a block instrument paired with the looper adapter | AUTO | F, Fo | Koto placed as in E2.10, writable record in L. Give `looper_adapter`, `useon*` a koto half (`actionbar*`), `useon* 0 -60 0 up` (`actionbar*`), `betag*` both koto halves; open the koto, record two notes, stop; `betag*` both halves again | Adapter messages "select the looper" then "paired"; both halves' client block entities carry the looper tag (`SyncModTagPacket`); the koto screen has the Record button; after Stop the tag is gone from both halves on the client as on the server (`cmd data get block`), and the looper plays the koto notes | **FAIL** - pairing tags both halves, but Stop clears only the opened half; the other half keeps the tag on server and client and shows a Record button that the server refuses. Finding 2 | **FAIL** - as Fabric: after Stop the other koto half keeps `{looper:{pos:...}}`. Finding 2 |
+| E3.5 | Instrument options opened mid-recording (probe) | AUTO | F, Fo | Paired guitar: Record, one note, `opts`, Esc back to the guitar, `widgets`, `chatlog*` with `cmd data get entity @s` | The button shows the server's state: "Stop" while the server still records this player. A "Record" label while the server still records (`onSetScreen` resets the client flag) is a FAIL to report | **FAIL** - after options and back, "Record" while the server still has `Recording:1b`; pressing it re-sends Record. Finding 3 | **FAIL** - as Fabric: "Record" shown while the server has `Recording:1b`. Finding 3 |
+| E3.6 | Closing the screen stops the recording | AUTO | F, Fo | Paired guitar: Record, two notes, Esc; `bstate* 0 -60 0`; `use`, `widgets` | The looper plays the two notes; reopening shows no Record button (the pairing was used up) | PASS - Esc stops, L plays the 2 notes, reopen shows no button | PASS - Esc stops, L plays 2 notes, no button on reopen |
+| E3.7 | Too far from the looper | AUTO | F, Fo | Pair the guitar, `cmd tp @s 0.5 -60 12.5`, `use`, `sleep 500`, `widgets`, `hand*` | The button appears and is removed once the server answers (`MAX_RECORD_DIST` 8); the guitar's looper tag is removed | PASS - button removed after the server answer, guitar's looper tag removed | PASS - button removed, looper tag removed from the guitar |
+| E3.8 | Looper removed while the screen is open | AUTO | F, Fo | Paired guitar open, `cmd setblock 0 -60 0 air`, `wclick <record>`, `widgets`, log | The button disappears; no exception; the player is not left recording (`cmd data get entity @s` via `chatlog*`) | PASS* - button gone, no exception, `Recording:0b`; but it leaves the client flag stale (Finding 3 (b)) | PASS* - button gone, no exception, `Recording:0b`; next Record press on a fresh pairing sends Stop (Finding 3 (b), reproduced) |
+| E3.9 | Every instrument's sound survives the record | AUTO | F, Fo | For each EMI instrument (item, koto, keyboard), one note block instrument, GI's windsong lyre, and the violin on Full Note and the pipa on Tremolo: pair, record one note, stop, `sounds` during playback | Playback uses the same sound location and pitch as the live note, including the violin and pipa sound type chosen at recording time | PASS* - guitar, pipa, trombone, sax, violin, shamisen, koto, keyboard, harp NBI, windsong lyre replay the live sound location; violin Full and pipa Tremolo kept after switching back. Pitch not compared (driver logs no pitch) | PASS* - same instruments and sound locations as Fabric (incl. violin Full, pipa Tremolo, windsong lyre `_stereo`). Pitch not compared |
+| E3.10 | Held notes in the looper (GI's nightwind horn) | AUTO-PARTIAL | F, Fo | Pair `genshinstrument:nightwind_horn`, Record, hold a note 1 s (`kd a`, `sleep 1000`, `ku a`: the horn's bottom row starts at `a`), Stop; `sounds`, `sample on`, `soundstate` over one loop. During a held note: with an empty hand (an instrument would pair instead), right-click the looper (`useon*`) to stop it; play again, `sneak* on` + `useon*` to eject mid-note | Playback starts a held sound (`phase` ATTACK, initiator = the looper) and releases it about 20 ticks later; stopping the looper releases it at once, ejecting stops it; no sound keeps ringing. How the fade sounds: MANUAL | PASS* - ATTACK+HOLD from `block:x0y-60z0`, release 20 ticks later, stop releases at once, eject stops it. Horn's bottom row is `a`, not `z`; stop/eject need an empty hand (step corrected) | PASS* - ATTACK from `block:x0y-60z0`, released 16 ticks later (note held ~1 s), stop releases next tick, eject stops it |
+
+### E4. The looper block, seen from the client
+
+Fixture W.
+
+| # | Test | Kind | Loaders | Steps | Expected | Fabric | Forge |
+|---|---|---|---|---|---|---|---|
+| E4.1 | Right-click results and messages | AUTO | F, Fo | Empty hand on empty L: `useon* 0 -60 0 up`, `actionbar*`. Insert a writable record, `actionbar*`, `bstate*`. Right-click it again (no footage). Insert a burned record, right-click with a guitar, `actionbar*`. `useon* 0 -60 0 north` twice, `bstate*`. Right-click to play/stop, `sneak* on` + right-click to eject | Red "no record"; "no footage" with `record_in=true`; the empty record pops out; yellow "Record already burned"; the north face toggles `looping`; right-click toggles `playing`; sneaking ejects one item. Each click swings the arm once, and the off hand is not used as well | PASS* - messages and states as expected; a guitar on a burned record also toggles playback (pre-existing, old repo the same; Finding 8). Arm swing not observable: the client returns CONSUME | PASS* - as Fabric (inserting a burned record starts it; a guitar on it says "Record already burned" and toggles playback, Finding 8) |
+| E4.2 | Burned records play for the client | AUTO-PARTIAL | F, Fo | Insert each of the 5 burned records in turn, `sounds` for 10 s, `particles*`, `shot` | Each plays the sound stored on each note (`SoundType`; sad violin mixes keyboard and violin Full, super idol vintage lyre, rickroll windsong lyre, johnny keyboard, oven kid trombone) from the looper's position, with note particles. How they sound: MANUAL | PASS* - each plays from L with particles; sounds follow each note's `SoundType` (sad violin = keyboard + violin_full; step corrected). By ear MANUAL | PASS* - as Fabric (same sounds per record; 12 note particles in 4 s at L) |
+| E4.3 | Redstone on Forge's hooks | AUTO | Fo (F as control) | Burned record in L; `cmd setblock` redstone wire on the play side and on another side, `bstate*` both wires; a lever on the play side, flip it with `useon*`, `bstate* 0 -60 0` | Wire connects only on the play side (Forge's `canConnectRedstone` override; Fabric's mixin is the GameTests' business), and each lever-on toggles `playing` on the client | PASS (control) - wire connects only on the play side (south), each lever-on toggles `playing` | PASS - wire connects only south (play side), N/E/W wires get nothing; lever-on toggles `playing`, lever-off doesn't. Client keeps `redstone_triggered=true` after lever-off (server clears it with flag 1, no client sync; harmless) |
+| E4.4 | Parrots dance to a playing looper | AUTO | F, Fo | Burned record in L, `cmd summon parrot 1 -60 1 {NoAI:1b}` and one at 6 blocks; `parrots* 8` while playing and 3 s after stopping | The near parrot is a party parrot while the looper plays and stops dancing after it stops; the far one never dances. Both loaders ship the mixin (Forge's `mixins.evenmoreinstruments.forge.json`, Fabric's optional config; CLAUDE.md still says Fabric-only) | PASS - near parrot party while playing, stops after; far one never | PASS - near parrot `party=true` while playing, false after; far one never; Forge mixin config loaded |
+| E4.5 | Record stacking (Forge's `getMaxStackSize(ItemStack)` hook) | AUTO | Fo (F as control) | Survival: `cmd give @s evenmoreinstruments:record_writable 20`, `inv*`; burn one with `/emirecord burn evenmoreinstruments:johnny`, give a second writable, burn it, try to merge them in the inventory (`inv*`) | Writable records stack to 16 (16 + 4); burned ones to 1; the burned record has a glint and is named "Burned Record" | PASS (control) - 16 + 4; burned stack to 1; glint on burned only | PASS - 16 + 4; burned records stay at 1 each; "Burned Record" with glint (screenshot `f4-5`) |
+| E4.6 | Record tooltips | AUTO | F, Fo | `tooltip*` on each burned record, a guitar, the koto, the looper adapter | Burned records show title and arranger ("Arranger: Saxophy" etc.); instruments show their sound credit in grey; the adapter shows the yellow "hold Shift" hint | PASS - titles + arrangers (johnny has none by design), credits, adapter Shift hint (colours not checked) | PASS - same tooltips as Fabric |
+
+### E5. Saving and reloading through the client
+
+Fixture W. EMI's data lives in a mod tag on players and block entities: Forge's `getPersistentData()`, Fabric's
+NBT mixins. The GameTests check the save/load round trip on Fabric only.
+
+| # | Test | Kind | Loaders | Steps | Expected | Fabric | Forge |
+|---|---|---|---|---|---|---|---|
+| E5.1 | Looper, records and pairings survive save and quit | AUTO | F, Fo (Fo is the main target) | Record two notes into L; pair a second looper L2 at `-2 -60 -2` (writable record in it; stand at `-1.5 -60 1.5` to reach it) with a guitar and with a keyboard (adapter); `disconnect`, `world EMI Test`; `sounds`, `bstate*`, `hand*`, `cmd data get block` for L and both keyboard halves | L still plays the same two notes; the record, ticks and channel are intact; the guitar and both keyboard halves keep their looper tag on the server | PASS - L replays its 2 notes, record/channel intact, guitar and both keyboard halves keep the tag on the server | PASS - L replays its 2 notes; guitar and both keyboard halves keep the tag in `ForgeData` on the server |
+| E5.2 | Paired block instrument after reload (probe) | AUTO | F, Fo | Continuing E5.1: `betag*` both keyboard halves, open the keyboard, `widgets`. Also: `cmd tp @s 0 -60 300`, wait for the chunk to unload, come back, check again | The Record button is shown. **Suspected FAIL:** nothing sends a block entity's EMI tag to the client after a load or chunk reload (no `getUpdateTag`; only `SyncModTagPacket` at pairing), and the button reads the client's copy | **FAIL** - confirmed: server has the tag, client `betag` `{}` on both halves, no Record button. Finding 4 | **FAIL** - as Fabric, also after a chunk unload (tp 400 blocks and back): client `{}` on both halves, no Record button. Finding 4 |
+| E5.3 | Recording state across relog | AUTO | F, Fo | Paired guitar: Record, one note, `disconnect` (screen open), `world EMI Test`; `cmd data get entity @s`, `cmd data get block 0 -60 0`; pair again and record | No leftover recording flag on the player; the looper is not locked; a new recording works. (The GameTests cover the server path; this goes through a real quit and the Forge data seam) | PASS - `Recording:0b`, looper unlocked, new recording works | PASS - `ForgeData` `{Recording:0b}`, looper unlocked, new recording works |
+| E5.4 | Data-pack and saved records survive a restart | AUTO | F, Fo | `/emirecord save emitest:mine` with a recorded writable record in hand; quit the client; restart; `world EMI Test`; give a writable record, `/emirecord burn emitest:mine`, insert it, `sounds` | `saves/EMI Test/generated/emitest/evenmoreinstruments/records/mine.json` exists after the restart and the burned record plays the saved notes | PASS - `mine.json` exists after restart, burns and plays | PASS - `mine.json` there after a client restart, burns and plays |
+| E5.5 | Data-pack record | AUTO | F, Fo | Copy `mine.json` into `saves/EMI Test/datapacks/emitest/data/emitest/evenmoreinstruments/records/song.json` and `my.song.json` (plus `pack.mcmeta`), `/reload`, `chatlog*`; `suggest* /emirecord burn emitest:`; burn `emitest:song` and `emitest:my.song`, insert each | Both load with ids `emitest:song` / `emitest:my.song` (no `evenmoreinstruments/records/` prefix, no `.json`; the MIGRATION_PLAN Phase 4 check); both play. Tab completion offers only saved (`generated/`) records, not data-pack ones (`f84ba26`) | PASS* - both load (`emitest:song`, `emitest:my.song`) and play. Data-pack records are not suggested by design (`f84ba26` suggests only saved records); step corrected | PASS* - as Fabric (both load and play; suggestions list only `emitest:mine`) |
+
+### E6. Dedicated server, two clients (A = Alice, B = Bob)
+
+A dedicated server (`runServer`) with fixture W built by commands on its console, A and B joined with `join`.
+Steps say which client runs them. Fabric's dev server needs `fabric/build/resources/client` on its classpath
+(Finding 5); Forge's needs `advertiseDedicatedServerToLan = false` in `world-emi/serverconfig/forge-server.toml`
+(GI's Finding 2). Each client runs in its own game directory with `--username Alice` / `--username Bob`; on a
+dedicated server `hold` doesn't work, so items come from `item replace` on the console and `slot`.
+
+| # | Test | Kind | Loaders | Steps | Expected | Fabric | Forge |
+|---|---|---|---|---|---|---|---|
+| E6.1 | Dedicated server boots | AUTO | F, Fo | `runServer`, `stop` | `Done`, no client classes loaded, EMI's packets registered. Fabric: like GI's Finding 1, `mixins.evenmoreinstruments.optional.json` sits in the client resources but is listed in `fabric.mod.json`; check whether the dev server run fails on it | **FAIL** (dev only) - `runServer` crashes: `Error parsing or using Mixin config mixins.evenmoreinstruments.optional.json`. Finding 5. Booted with client resources appended; then `Done`, EMI's C2S receivers registered | PASS* (dev) - first boot crashes in Forge's `LanServerPinger` like GI Finding 2; with `advertiseDedicatedServerToLan = false`, `Done`, no client classes loaded |
+| E6.2 | Both clients join | AUTO | F, Fo | A and B `join localhost:25565` | Both join; on Forge the handshake accepts the `evenmoreinstruments:main` channel at protocol 2.0 | PASS (with the Finding 5 workaround) | PASS - both join; client debug log: `Channel 'evenmoreinstruments:main' : Version test of '2.0' from server : ACCEPTED` |
+| E6.3 | B hears and sees A's looper | AUTO | F, Fo | B stands 4 blocks from L with a parrot nearby. A records and stops. B: `sounds`, `particles*`, `bstate*`, `parrots*` | B's client gets `playing=true`, plays the notes from L's position, shows note particles, and B's parrot dances (`LooperPlayStatePacket` goes to every player in the level) | PASS - Bob: `playing=true`, both notes in a loop, 10 particles, parrot `party=true` | PASS - Bob: `playing=true`, both notes looping, 13 particles, parrot `party=true` |
+| E6.4 | A looper locked by A refuses B | AUTO | F, Fo | A and B both pair a guitar to L. A: Record, one note. B: open the guitar, `wclick <record>`, `widgets`, play a note. A: Stop | B's Record button disappears (`LooperUnplayablePacket`); playback has only A's note | PASS - Bob's button removed, channel holds only Alice's note | PASS - Bob's button removed after his Record; channel holds only Alice's note |
+| E6.5 | B opens a block instrument A paired | AUTO | F, Fo | A pairs the keyboard to a looper with a writable record. B (who was not near when it was paired) opens the keyboard, `widgets`, `betag*` | Expected: B sees the Record button. Same suspected FAIL as E5.2 | **FAIL** - confirmed: Bob's client tag `{}`, no Record button (server has it). Finding 4 | **FAIL** - as Fabric: server `ForgeData` has the tag, Bob's client `{}` on both halves, no Record button. Finding 4 |
+| E6.6 | `/emirecord` permissions and suggestions | AUTO | F, Fo | B not an op: `suggest* /emirecord `, `suggest* /emirecord burn `, `/emirecord burn evenmoreinstruments:johnny` with a writable record in hand. A op: `suggest* /emirecord ` | B sees only `burn` and can burn his own record; A also sees `save` and `remove`; `burn` suggestions list the records | PASS* - Bob sees only `burn` and can burn; Alice sees burn/remove/save; burn lists only saved records | PASS* - Bob sees only `burn`, burns his record, `save` refused; Alice sees burn/remove/save. No saved records in this world, so burn suggestions are empty |
+| E6.7 | Mismatched EMI versions are refused | MANUAL | Fo | A client built with another `PROTOCOL_VERSION`, or the old 6.1.4 Forge jar, joins | Refused at login naming `evenmoreinstruments:main`. MANUAL: needs a second build or the old jar | - | - |
+| E6.8 | Real jamming with the looper | MANUAL | F, Fo | Two people record and play along | How latency and timing feel | - | - |
+
+### E7. Create integration
+
+| # | Test | Kind | Loaders | Steps | Expected | Fabric | Forge |
+|---|---|---|---|---|---|---|---|
+| E7.1 | Without Create: clean log | AUTO | Fo (F: GameTests) | Launch, `world EMI Test`, check the log; `suggest* /recipe give @s evenmoreinstruments:create/` | No `Parsing error` or recipe/advancement errors; the `create/trombone` and `create/saxophone` recipes and the `create_brass` advancement are absent | n/a (GameTests) | PASS - no `Parsing error`; no `create/` recipes suggested; `recipes/create_brass` advancement unknown |
+| E7.2 | With Create: the recipes load | AUTO | F, Fo | Add Create (and its dependencies) for 1.20.1 to the run's mods, as GI's compat run did (sha-verified downloads); `suggest*` as above, `/recipe give`, `chatlog*` | Both Create recipes and the advancement load, no errors | BLOCKED - needs Create and its dependencies downloaded and added to a run (dev needs build-file changes for remapping, or a production install); not done in this run | BLOCKED - as Fabric |
+
+### E8. Keybinds and controls
+
+| # | Test | Kind | Loaders | Steps | Expected | Fabric | Forge |
+|---|---|---|---|---|---|---|---|
+| E8.1 | EMI's keys in Controls | AUTO | F, Fo | `screenopen* controls`, `shot` | Category "Even More Instruments! Keymaps" with "Record" (`` ` ``) and "Cycle Instrument Sound" (Right Alt). On Forge both use GI's instrument conflict context; "Cycle Instrument Sound" shares Right Alt with GI's transpose-up, so Forge may mark it red like GI's Finding 3 (cosmetic) | PASS* - category and both keys; Record shows `;` (Hebrew layout). Cycle Instrument Sound and GI's Transpose Up both flagged red on Right Alt (a real clash, Finding 1) | PASS* - category, "Cycle Instrument Sound" (Right Alt) and "Record" (`` ` ``); Cycle and GI's Transpose Up both marked red (Finding 1; Forge's marker also ignores contexts, GI Finding 3) |
+
+### E9. Manual only
+
+| # | Test | Kind | Why not automated |
+|---|---|---|---|
+| E9.1 | Timbre and tuning of every EMI instrument, stereo keyboard/shamisen, violin Full vs Half, pipa Tremolo, note block instrument pitches | MANUAL | Sound judged by ear; the driver only proves that the right sound location plays |
+| E9.2 | Worlds saved by the old 6.1.4 Forge and Fabric jars load on both loaders (looper NBT, records, paired instruments) | MANUAL | Needs the old jars and worlds made with them |
+| E9.3 | Production `-server` jars on both loaders, full-jar clients join | MANUAL | Needs production loader installs |
+| E9.4 | Recipes and tags in a recipe viewer (JEI/REI/EMI) | MANUAL | Third-party mods, judged by eye |
+
+### Findings from the agentic run
+
+Run 2026-12-05 (automated, no human) with `tools/test-driver` on Fabric and Forge 47.2.30 (dev runs), keyboard
+layout `us,il`. Labels showing Hebrew letters or `;` for the grave key in some Fabric cells came from the Hebrew
+layout being active then (vanilla `InputConstants.Key.getDisplayName()`); with the US layout they read `` ` ``.
+No EMI or GI source was changed.
+
+1. **Holding Right Alt on the violin or pipa screen transposes the instrument and it stays transposed**
+   (E2.7, E8.1; both loaders). Repro: open the violin, hold Right Alt (a second press before the release, as key repeat sends),
+   release, play a note: `pitch=1 transposed=true` until Left Alt is pressed. A single tap works (Full while held,
+   no transposition). Cause: `CyclableInstrumentScreen.changeSoundType`
+   (`common/src/client/.../CyclableInstrumentScreen.java:65-67`) returns `false` for a second press while
+   `soundTypeChanged` is set, so `keyPressed` (:45-47) falls through to GI's `InstrumentScreen.keyPressed`, whose
+   transpose-up handler fires because EMI's `INSTRUMENT_TYPE_MODIFIER` default (`KeyMappings.java:16-21`, Right
+   Alt) is the same key as GI's `TRANSPOSE_UP_MODIFIER` (GI `InstrumentKeyMappings.java:28-32`). The release is then
+   consumed by `changeSoundType` (:51, :68-74), so GI's transposition never sees the key-up and never resets.
+   Vanilla 1.20.1 sends both PRESS and REPEAT to `Screen.keyPressed`. Both loaders' Controls screens mark the two
+   keys red.
+2. **Stopping a recording on a double block instrument clears the looper tag on one half only** (E3.4; both loaders,
+   koto and keyboard). Repro: pair the koto (adapter, both halves get the tag), open it from one half, Record, play,
+   Stop; `betag` that half `{}`, the other half `{looper:{pos:...}}` on server and client; opening that half shows
+   a Record button the server refuses. Cause: `LooperRecordStateUtil.handleBlock`
+   (`common/src/main/.../util/LooperRecordStateUtil.java:53-54`) removes and syncs the tag of `instrumentBlock`
+   only, while `LooperUtil.getFromBlockInstrument` (`LooperUtil.java:113-127`) and pairing
+   (`LooperAdapterItem.java:136-138`) handle both halves of an `IDoubleBlock`.
+3. **The client's recording flag goes out of step with the server** (E3.5, E3.8; both loaders).
+   (a) Repro: Record, play, open Instrument Options and press Esc back: the button says "Record" while the player
+   has `Recording:1b`; pressing it sends `record=true` again (label turns to "Stop") and a second press is needed to
+   stop. Cause: `LooperOverlayInjector.onSetScreen` (`common/src/client/.../LooperOverlayInjector.java:114-121`)
+   sets `isRecording = false` when the options screen replaces the instrument screen, and `afterScreenInit`
+   (:78-86) always builds the button as "Record" instead of asking the server's state.
+   (b) Repro: E3.8 (remove the looper, press Record: refused), then pair a fresh looper and press Record: the client
+   sends Stop and the button disappears; `Recording:0b`. Cause: `handleLooperRemoved` (:89-92) clears the button
+   and screen but not `isRecording`, which `onRecordPress` (:135-143) set before the refusal.
+4. **A paired block instrument shows no Record button after a reload, a chunk reload, or to another player**
+   (E5.2, E6.5; both loaders; the suspected FAIL confirmed). Repro: pair the keyboard with the adapter, save and
+   quit, rejoin (or go 400 blocks away and back, or have a second player open it): the server has the tag
+   (`data get block`: `ForgeData`/`evenmoreinstruments`), the client's `betag` is `{}` on both halves, no button.
+   Cause: neither `ModInstrumentBlockEntity` (`common/src/main/.../block/blockentity/ModInstrumentBlockEntity.java`)
+   nor GI's `InstrumentBlockEntity` overrides `getUpdateTag`/`getUpdatePacket`, so the mod tag only reaches the
+   client through `SyncModTagPacket` at pairing (`LooperAdapterItem.java:136-138`), to the pairing player; and
+   `LooperOverlayInjector.afterScreenInit` (:64-73) only asks the server (`DoesLooperExistPacket`) when the client
+   already has the tag.
+5. **Fabric dev `runServer` crashes** (E6.1, like GI's Finding 1): `Error parsing or using Mixin config
+   mixins.evenmoreinstruments.optional.json ... could not be read`. `fabric.mod.json:30-32` lists the config, which
+   lives in `fabric/src/client/resources`; Loom's server run has only `main` on its classpath (the GameTest run
+   already adds `sourceSets.client.output` in `fabric/build.gradle`). Production jars merge both, so probably
+   dev-only. Workaround used: launch with `fabric/build/resources/client` appended to the classpath.
+6. **Stopping a recording leaves an empty `evenmoreinstruments:{}` compound on the instrument** (E3.2, E3.7; both
+   loaders). `LooperUtil.remLooperTag` (`LooperUtil.java:41-46`) removes only the `looper` key. Harmless so far
+   (instruments don't stack), noted because the item no longer equals a fresh one.
+7. **Model warning for the koto** (E1.1; both loaders): `Unable to load model: 'minecraft:koto_model' referenced from
+   evenmoreinstruments:koto#...`. `assets/evenmoreinstruments/models/block/koto_left.json:3` has
+   `"parent": "koto_model"` without a namespace; the old loader-specific repo has the same line and the koto still
+   renders.
+8. **Right-clicking a looper holding a burned record with an instrument also toggles playback** (E4.1; both
+   loaders; the old repo behaves the same). "Record already burned" is shown, then `pairInstrumentItem`
+   (`LooperBlock.java:228-243`) returns `FAIL`, so the action chain (:132-138) goes on to `cyclePlaying`.
+   Possibly intended; noted because the message reads like a refusal.
+
+### Driver actions EMI needs
+
+GI's driver has no way to click a block, sneak, press a key through the game's input path, or read the
+client's world, chat or items. Rows above assume these (names are suggestions, to reconcile with the driver):
+
+| Action | Does | Used by |
+|---|---|---|
+| `useon <x> <y> <z> <face> [off]` | `gameMode.useItemOn` with a hit on the face's centre, then swing | Pairing, inserting, toggling, ejecting, placing koto/keyboard, levers |
+| `sneak on\|off` | Holds the sneak key so the server sees `isShiftKeyDown` | Eject (E3.10, E4.1) |
+| `key <name> [down\|up\|tap]` | Presses a key through `KeyboardHandler.keyPress`, so key mappings and `ClientScreenInputEvent` fire (unlike `kd`, which calls the screen) | Record key (E3.3), F5 (E2.12) |
+| `actionbar` | Prints the current action bar message (`Gui` overlay) | Pairing and looper messages |
+| `chatlog` | Prints chat and command feedback since the last call | Command results, `data get`, advancements |
+| `bstate <x> <y> <z>` | Prints the client's block state | Looper `playing`/`record_in`/`looping`, stand, wire |
+| `betag <x> <y> <z>` | Prints the client's EMI mod tag of a block entity (`Services.modData().getModTag`) | E3.4, E5.2, E6.5 |
+| `hand [off]`, `inv` | Prints the client's held stack (item, count, NBT) / inventory stacks | Looper tag on items, bow, stacking |
+| `creativetab <id>\|list` | Lists a creative tab's items in display order with names / the tab order | E1.3, E1.4 |
+| `screenopen modlist\|controls\|inventory` | Opens a vanilla or loader screen | E1.2, E8.1 |
+| `lookat <x> <y> <z>` | Turns the camera to a point | Screenshots of blocks and particles |
+| `particles <x> <y> <z> <r>` | Counts note particles near a point since the last call | Playback (E3.2, E4.2, E6.3) |
+| `parrots <r>` | Lists nearby parrots on the client with `isPartyParrot()` and their jukebox position | E4.4, E6.3 |
+| `emicfg get\|set <key> [value]` | Reads or sets EMI's `ModClientConfigs` (GI's `cfg` only knows GI's) | E2.6 |
+| `midicc <cc> <value> [ch]` | Sends a MIDI control change (sustain pedal is 64) | E2.8 |
+| `tooltip <slot>` | Prints an item's tooltip lines | E4.6 |
+| `suggest <command line>` | Prints the command suggestions the client gets for a partial command | E5.5, E6.6, E7 |
+| `sounds` with game ticks | GI's `sounds`, with the client tick on each line | Replay timing (E3.2, E3.10) |

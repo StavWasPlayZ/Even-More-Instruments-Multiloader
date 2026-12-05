@@ -1,0 +1,26 @@
+def outDir = new File(gradle.startParameter.currentDir, 'tools/test-driver/build/dump')
+allprojects { p ->
+    p.afterEvaluate {
+        if (p.path == ':fabric' || p.path == ':forge') {
+            def loader = p.name
+            p.tasks.register('emiDump') {
+                def runTasks = p.tasks.matching { it.name in ['runClient', 'runServer'] }
+                dependsOn({ runTasks.collect { it.taskDependencies.getDependencies(it) }.flatten() })
+                dependsOn(loader == 'fabric' ? 'classes' : 'classes')
+                if (loader == 'fabric') dependsOn('clientClasses')
+                doLast {
+                    outDir.mkdirs()
+                    runTasks.each { t ->
+                        new File(outDir, "${loader}-${t.name}.cmd").text = t.commandLine.join('\n')
+                        new File(outDir, "${loader}-${t.name}.wd").text = t.workingDir.absolutePath
+                    }
+                    def ss = p.sourceSets
+                    def cp = loader == 'fabric'
+                        ? (ss.client.compileClasspath + ss.client.output + ss.main.output)
+                        : (ss.main.compileClasspath + ss.main.output)
+                    new File(outDir, "${loader}-compile.cp").text = cp.files.collect { it.absolutePath }.join(':')
+                }
+            }
+        }
+    }
+}

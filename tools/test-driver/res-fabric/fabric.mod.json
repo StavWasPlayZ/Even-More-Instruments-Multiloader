@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "id": "emidriver",
+  "version": "1.0",
+  "name": "EMI test driver",
+  "environment": "client",
+  "entrypoints": { "client": ["emidriver.FabricEntry"] },
+  "depends": { "evenmoreinstruments": "*", "genshinstrument": "*" }
+}

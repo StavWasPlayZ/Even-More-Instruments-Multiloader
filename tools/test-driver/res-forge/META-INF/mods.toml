@@ -1,0 +1,7 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="test"
+[[mods]]
+modId="emidriver"
+version="1.0"
+displayName="EMI test driver"
