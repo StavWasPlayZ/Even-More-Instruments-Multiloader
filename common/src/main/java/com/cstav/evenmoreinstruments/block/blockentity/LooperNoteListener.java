@@ -12,8 +12,6 @@ import net.minecraft.world.level.Level;
 
 import java.util.Optional;
 
-import static com.cstav.evenmoreinstruments.item.emirecord.EMIRecordItem.INSTRUMENT_ID_TAG;
-
 /**
  * Listens to instrument played events
  * and writes it to a matching looper.
@@ -72,7 +70,11 @@ public class LooperNoteListener {
         } else {
             looperBE.setLockedBy(player);
             looperBE.setRecording(true);
-            looperBE.getChannel().putString(INSTRUMENT_ID_TAG, event.soundMeta().instrumentId().toString());
+
+            // Present: The record is writable
+            looperBE.getChannel().ifPresent(
+                (channel) -> channel.setInstrumentId(event.soundMeta().instrumentId())
+            );
         }
 
         return Optional.of(looperBE);
