@@ -168,8 +168,8 @@ doesn't work, so items come from `item replace` on the console (or Alice's `cmd`
 | E6.4 | A looper locked by A refuses B | AUTO | F, Fo | A and B both pair a guitar to L. A: Record, one note. B: open the guitar, `wclick <record>`, `widgets`, play a note. A: Stop | B's Record button disappears (`LooperUnplayablePacket`); playback has only A's note | PASS - Bob's button removed, channel holds only Alice's note | PASS - Bob's button removed after his Record; channel holds only Alice's note |
 | E6.5 | B opens a block instrument A paired | AUTO | F, Fo | A pairs the keyboard to a looper with a writable record. B (who was not near when it was paired) opens the keyboard, `widgets`, `betag*` | B's client copy of both halves has the looper tag and B sees the Record button (first run: FAIL, Finding 4) | PASS - re-run after `9d70ea4`/`c06defa`: Bob was 400 blocks away while Alice paired; back near it, Bob's `betag` `{looper:{pos:{X:0,Y:-60,Z:0}}}` on both halves and the keyboard shows "Record" | PASS - re-run: as Fabric |
 | E6.6 | `/emirecord` permissions and suggestions | AUTO | F, Fo | B not an op: `suggest* /emirecord `, `suggest* /emirecord burn `, `/emirecord burn evenmoreinstruments:johnny` with a writable record in hand. A op: `suggest* /emirecord ` | B sees only `burn` and can burn his own record; A also sees `save` and `remove`; `burn` suggestions list the records | PASS* - Bob sees only `burn` and can burn; Alice sees burn/remove/save; burn lists only saved records | PASS* - Bob sees only `burn`, burns his record, `save` refused; Alice sees burn/remove/save. No saved records in this world, so burn suggestions are empty |
-| E6.7 | Mismatched EMI versions are refused | MANUAL | Fo | A client built with another `PROTOCOL_VERSION`, or the old 6.1.4 Forge jar, joins | Refused at login naming `evenmoreinstruments:main`. MANUAL: needs a second build or the old jar | - | - |
-| E6.8 | Real jamming with the looper | MANUAL | F, Fo | Two people record and play along | How latency and timing feel | - | - |
+| E6.7 | Mismatched EMI versions are refused | MANUAL | Fo | A client built with another `PROTOCOL_VERSION`, or the old 6.1.4 Forge jar, joins | Refused at login naming `evenmoreinstruments:main`. MANUAL: needs a second build or the old jar | n/a | PASS - Stav |
+| E6.8 | Real jamming with the looper | MANUAL | F, Fo | Two people record and play along | How latency and timing feel | PASS - Stav | PASS - Stav |
 | E6.9 | Unpairing a block instrument reaches every client | AUTO | F, Fo | Continuing E6.5, B near the keyboard: B `betag*` both halves. A opens the keyboard, Record, two notes, Stop; A and B `betag*` both halves; A `cmd data get block` both; B opens the keyboard, `widgets`. Then the looper gone: A puts a fresh writable record in L, pairs the koto (adapter), B `betag*` both koto halves; A `cmd setblock 0 -60 0 air` and opens the koto; A and B `betag*` both halves | After Stop, and after A opens an instrument whose looper is gone, both halves lose the looper tag on the server, on A's client and on B's client (`c06defa` sends a block update for each half; before it only the acting player was told), and B's keyboard shows no Record button | PASS - Stop: Bob's `betag` goes from `{looper:{pos:...}}` to `{}` on both keyboard halves, server data has no `evenmoreinstruments`, Bob's keyboard has no button while L plays. Looper gone: Bob's koto halves go from the tag to `{}`, server too | PASS - as Fabric (server keeps Forge's own empty `ForgeData: {}`); Bob hears L loop the keyboard notes after the Stop |
 
 ### E7. Create integration
@@ -187,12 +187,12 @@ doesn't work, so items come from `item replace` on the console (or Alice's `cmd`
 
 ### E9. Manual only
 
-| # | Test | Kind | Why not automated |
-|---|---|---|---|
-| E9.1 | Timbre and tuning of every EMI instrument, stereo keyboard/shamisen, violin Full vs Half, pipa Tremolo, note block instrument pitches | MANUAL | Sound judged by ear; the driver only proves that the right sound location plays |
-| E9.2 | Worlds saved by the old 6.1.4 Forge and Fabric jars load on both loaders (looper NBT, records, paired instruments) | MANUAL | Needs the old jars and worlds made with them |
-| E9.3 | Production `-server` jars on both loaders, full-jar clients join | MANUAL | Needs production loader installs |
-| E9.4 | Recipes and tags in a recipe viewer (JEI/REI/EMI) | MANUAL | Third-party mods, judged by eye |
+| # | Test | Kind | Why not automated | Result |
+|---|---|---|---|---|
+| E9.1 | Timbre and tuning of every EMI instrument, stereo keyboard/shamisen, violin Full vs Half, pipa Tremolo, note block instrument pitches | MANUAL | Sound judged by ear; the driver only proves that the right sound location plays | PASS - Stav |
+| E9.2 | Worlds saved by the old 6.1.4 Forge and Fabric jars load on both loaders (looper NBT, records, paired instruments) | MANUAL | Needs the old jars and worlds made with them | PASS - Stav |
+| E9.3 | Production `-server` jars on both loaders, full-jar clients join | MANUAL | Needs production loader installs | PASS - Stav |
+| E9.4 | Recipes and tags in a recipe viewer (JEI/REI/EMI) | MANUAL | Third-party mods, judged by eye | PASS - Stav |
 
 ### Findings from the agentic run
 
