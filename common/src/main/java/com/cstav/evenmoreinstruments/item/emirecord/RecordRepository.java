@@ -137,7 +137,7 @@ public class RecordRepository {
             gson.toJson(jsonData, outStream);
         }
 
-        RECORDS.put(name, channel);
+        RECORDS.put(name, channel.copy());
     }
 
     public static void removeRecord(final ResourceLocation name) throws IOException {
