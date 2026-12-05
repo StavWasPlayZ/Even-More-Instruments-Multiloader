@@ -224,6 +224,52 @@ both loaders. What the port changed, and where a row should look harder:
 - The dev NeoForge server needs no `advertiseDedicatedServerToLan` workaround; `start-server.sh neoforge` boots
   it with `nogui` (checked: `Done`, `evenmoreinstruments_looperMaxNotes` = 255).
 
+### 1.21.1 results
+
+Run 2026-12-06 (automated, no human) with `tools/test-driver` on Fabric (loader 0.20.1, API 0.116.19) and
+NeoForge 21.1.268, GI 5.2 from Maven local, Architectury 13.0.12. Clients on workspace 9 with game audio on the
+`gi_test` null sink; servers with `nogui`. Legacy data: copies of the 1.20.1 Fabric and Forge `EMI Test` worlds.
+
+| Check | Fabric | NeoForge |
+|---|---|---|
+| E1.1 launch, clean log | PASS - dev noise only | PASS* - dev noise; GI's and EMI's update checks 404 (`updates.json` not published) |
+| E1.3/E1.4 creative tabs | PASS - same order and contents as 1.20.1 | FAIL - GI's `GICreativeModeTabs` fills tabs with `output::accept` inside Architectury's `CreativeTabRegistry.modify`; on NeoForge 21.1.268 that is `insertAfter(EMPTY)`, which throws "Itemstack 0 minecraft:air does not exist in tab's list" and stops the rebuild: Functional, Redstone, Tools and later tabs, GI's and EMI's tabs, are empty (GI's) |
+| E2.1/E2.4 every instrument opens and plays | PASS - 6 item instruments, 16 note block instruments, `evenmoreinstruments:` sounds | PASS |
+| E2.6 sound type config persists | FAIL - `evenmore_instrument_configs.toml` keeps HALF_NOTE after the button and a restart: `ModConfigSpec` `set()` no longer saves and EMI never calls `save()` | FAIL - as Fabric |
+| E2.7 Cycle Instrument Sound (Right Alt) | PASS | PASS |
+| E2.10/E2.11 koto, keyboard, keyboard stand | PASS - opens with empty hand, stick, dirt, guitar (`useWithoutItem`); closes on distance; break under the options screen is clean | PASS |
+| E2.12 block instrument pose | PASS* - arms forward, for a human | PASS* - as Fabric |
+| E3.2/E3.3 record by button and key, play back | PASS | PASS |
+| E4.1 looper interaction split | PASS - empty hand/stick/dirt toggle playback (dirt not placed), north face toggles looping, sneak-eject | PASS |
+| E4.3/E4.5 redstone hook, record stacking | (control not run) | PASS - wire only on the play side, pulses toggle; 16 + 4 |
+| E4.4 parrots | PASS | PASS - NeoForge mixin config loaded |
+| `record_injected` advancements | PASS - Composer, Interesting Record, Holan'i | PASS |
+| E5.1/E5.2 save and reload | PASS | PASS - tags under `NeoForgeData` |
+| E5 1.20.1 world | PASS - burned and writable records in loopers load; guitar's legacy `custom_data` looper tag `{X,Y,Z}` pairs, records, is removed; legacy keyboard halves record | PASS - `ForgeData` read into `NeoForgeData`; as Fabric (legacy looper `Ticks` reset to 0) |
+| E6.1-E6.5, E6.9 dedicated server, two clients | PASS - B hears and sees A's looper, parrot dances; B gets the block instrument tag | PASS - also unpair reaches A's client |
+| E6.7 protocol refusal | n/a | PASS - client with the protocol payload patched to 9.9 refused: `evenmoreinstruments:protocol` ... client 9.9, server 2.0 |
+| E7.1 without Create | PASS (GameTests, no `Parsing error`) | PASS - no `Parsing error` |
+| E7.2 with Create | n/a - no Fabric Create for 1.21.1 | PASS - Create 6.0.10 (Flywheel 1.0.6, Ponder 1.0.82 bundled): recipes suggested, brass ingot unlocks both |
+| E8.1 keys in Controls | PASS* - both Right Alt marked red (cosmetic) | PASS* - as Fabric |
+| E9 | HUMAN | HUMAN |
+
+`start-client.sh` on NeoForge: one launch without the OpenAL flag and with `earlyWindowControl = true` started
+the sound engine, played notes and opened on the chosen workspace with no dialog; the workarounds look unneeded
+but are kept (one run only).
+
+PORT_TESTING section 3 rows applied to 1.21.1:
+- Networking (1.20.5 payloads, NeoForge payload registrar): E3, E6 (both loaders), NeoForge protocol refusal.
+- Item NBT to data components: E3, E5 with real 1.20.1 worlds (records, instrument looper tags, adapter).
+- Data-pack renames (`recipe/`, `advancement/`, `"id"` results, `neoforge:conditions`, pack format 34, trigger
+  `evenmoreinstruments:record_injected`): E7, the record advancements; recipes also by `RecipeTests`.
+- `ResourceLocation` construction: sounds per namespace (E2), packets (E3, E6).
+- Keybinds / key conflict API (GI's NeoForge `InstrumentKeyConflictContext`): E2.7, E3.3, E8.
+- Creative tab API: E1.3/E1.4.
+- New loader (NeoForge replacing Forge): every row on NeoForge, incl. the parrot mixin, redstone and stack-size
+  hooks, configs (`ModConfigSpec`), mod data (`NeoForgeData`), dedicated server.
+- Not applied: GUI rendering, entity render states, item models, sound engine (unchanged in 1.21.1).
+- Also: the 1.20.5 block interaction split (`useItemOn`/`useWithoutItem`) on koto, keyboard, keyboard stand, looper.
+
 ### Findings from the agentic run
 
 Run 2026-12-05 (automated, no human) with `tools/test-driver` on Fabric and Forge 47.2.30 (dev runs), keyboard
