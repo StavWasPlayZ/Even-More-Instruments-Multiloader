@@ -42,7 +42,7 @@ public class ModInstrumentBlockEntity extends InstrumentBlockEntity {
     @Override
     public @NotNull CompoundTag getUpdateTag() {
         final CompoundTag tag = new CompoundTag();
-        tag.put(EMIMain.MODID, EMIMain.modTag(this).copy());
+        tag.put(EMIMain.MODID, Services.modData().readModTag(this).copy());
         return tag;
     }
 

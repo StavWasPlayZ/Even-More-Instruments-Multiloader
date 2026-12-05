@@ -2,6 +2,7 @@ package com.cstav.evenmoreinstruments.util;
 
 import com.cstav.evenmoreinstruments.EMIMain;
 import com.cstav.evenmoreinstruments.block.blockentity.LooperBlockEntity;
+import com.cstav.evenmoreinstruments.block.blockentity.ModInstrumentBlockEntity;
 import com.cstav.evenmoreinstruments.block.partial.IDoubleBlock;
 import com.cstav.evenmoreinstruments.item.emirecord.EMIRecordItem;
 import com.cstav.evenmoreinstruments.networking.EMIPacketHandler;
@@ -66,13 +67,17 @@ public class LooperUtil {
     }
 
     /**
-     * Sends the block instrument's mod tag, and its other half's, to the player's client
+     * Sends the block instrument's mod tag - and its other half's - to clients.
      */
     public static void syncModTag(final ServerPlayer player, final BlockEntity instrument) {
         for (final BlockEntity half : withOtherHalf(instrument)) {
-            EMIPacketHandler.sendToClient(
-                new SyncModTagPacket(Services.modData().readModTag(half), half.getBlockPos()), player
-            );
+            if (half instanceof ModInstrumentBlockEntity mibe) {
+                mibe.syncToClients();
+            } else {
+                EMIPacketHandler.sendToClient(
+                    new SyncModTagPacket(Services.modData().readModTag(half), half.getBlockPos()), player
+                );
+            }
         }
     }
 
