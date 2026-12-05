@@ -1,14 +1,15 @@
 package emidriver;
 
-import net.minecraftforge.fml.ModLoader;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.fml.ModLoader;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.loading.FMLEnvironment;
 
 @Mod("emidriver")
-public class ForgeEntry {
-    public ForgeEntry() {
-        if (net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient()) {
-            EmiDriver.forge = true;
-            EmiDriver.modsLoaded = ModLoader::isLoadingStateValid;
+public class NeoForgeEntry {
+    public NeoForgeEntry() {
+        if (FMLEnvironment.dist.isClient()) {
+            EmiDriver.neoforge = true;
+            EmiDriver.modsLoaded = () -> !ModLoader.hasErrors();
             EmiDriver.start();
         }
     }

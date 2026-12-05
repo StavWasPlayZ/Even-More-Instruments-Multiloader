@@ -14,7 +14,7 @@ import net.minecraft.world.entity.animal.Parrot;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraftforge.common.ForgeConfigSpec;
+import net.neoforged.neoforge.common.ModConfigSpec;
 import javax.sound.midi.ShortMessage;
 import com.cstav.genshinstrument.util.InstrumentEntityData;
 import com.mojang.blaze3d.platform.InputConstants;
@@ -34,6 +34,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.GameType;
@@ -69,9 +70,9 @@ public final class EmiDriver {
     private static Method giHandle, giLog, giSample;
     private static Field giSampling;
 
-    /** Set by the Forge entrypoint: Forge keeps EMI's tags inside "ForgeData", Fabric at the top of the NBT */
-    static boolean forge;
-    /** Set by the Forge entrypoint: false once a mod failed to load, when worlds can't start */
+    /** Set by the NeoForge entrypoint: NeoForge keeps EMI's tags inside "NeoForgeData", Fabric at the top of the NBT */
+    static boolean neoforge;
+    /** Set by the NeoForge entrypoint: false once a mod failed to load, when worlds can't start */
     static java.util.function.BooleanSupplier modsLoaded = () -> true;
 
     private EmiDriver() {}
@@ -263,7 +264,7 @@ public final class EmiDriver {
             case "bstate" -> log("bstate " + pos(a, 1).toShortString() + " " + MC.level.getBlockState(pos(a, 1)));
             case "betag" -> {
                 final BlockEntity be = MC.level.getBlockEntity(pos(a, 1));
-                log("betag " + pos(a, 1).toShortString() + " " + (be == null ? "no block entity" : orAbsent(savedModTag(be.saveWithFullMetadata()))));
+                log("betag " + pos(a, 1).toShortString() + " " + (be == null ? "no block entity" : orAbsent(savedModTag(be.saveWithFullMetadata(MC.level.registryAccess())))));
             }
             case "chatlog" -> { // chat lines added since the last chatlog, oldest first
                 final List<GuiMessage> msgs = field(MC.gui.getChat(), "allMessages"); // newest first
@@ -320,7 +321,7 @@ public final class EmiDriver {
             case "screenopen" -> {
                 final Screen parent = MC.screen;
                 switch (a[1]) {
-                    case "controls" -> MC.setScreen(new net.minecraft.client.gui.screens.controls.KeyBindsScreen(parent, MC.options));
+                    case "controls" -> MC.setScreen(new net.minecraft.client.gui.screens.options.controls.KeyBindsScreen(parent, MC.options));
                     case "inventory" -> MC.setScreen(MC.gameMode.hasInfiniteItems()
                         ? new net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen(MC.player, MC.player.connection.enabledFeatures(), MC.options.operatorItemsTab().get())
                         : new net.minecraft.client.gui.screens.inventory.InventoryScreen(MC.player));
@@ -331,7 +332,7 @@ public final class EmiDriver {
             }
             case "scroll" -> { // scroll x y amount: mouse wheel over a point of the current screen (positive scrolls up)
                 final double x = Double.parseDouble(a[1]), y = Double.parseDouble(a[2]), d = Double.parseDouble(a[3]);
-                log("scroll " + x + "," + y + " " + d + " -> " + MC.screen.mouseScrolled(x, y, d));
+                log("scroll " + x + "," + y + " " + d + " -> " + MC.screen.mouseScrolled(x, y, 0, d));
             }
             case "creativetab" -> creativeTab(a[1]);
             case "particles" -> { // particles x y z r: note particles seen within r of the point since the last call
@@ -363,7 +364,7 @@ public final class EmiDriver {
                     break;
                 }
                 @SuppressWarnings("unchecked")
-                final ForgeConfigSpec.ConfigValue<Object> cv = (ForgeConfigSpec.ConfigValue<Object>) ModClientConfigs.class.getField(a[2]).get(null);
+                final ModConfigSpec.ConfigValue<Object> cv = (ModConfigSpec.ConfigValue<Object>) ModClientConfigs.class.getField(a[2]).get(null);
                 if (a[1].equals("set")) {
                     final Object cur = cv.get();
                     cv.set(cur instanceof Enum<?> e ? enumValue(e, a[3]) : cur instanceof Boolean ? Boolean.parseBoolean(a[3]) : a[3]);
@@ -381,7 +382,7 @@ public final class EmiDriver {
             case "tooltip" -> { // tooltip <inventory slot>
                 final ItemStack s = MC.player.getInventory().getItem(Integer.parseInt(a[1]));
                 log("tooltip slot" + a[1] + " " + stack(s));
-                for (Component c : s.getTooltipLines(MC.player, TooltipFlag.Default.NORMAL)) log("  | " + c.getString());
+                for (Component c : s.getTooltipLines(Item.TooltipContext.of(MC.level), MC.player, TooltipFlag.Default.NORMAL)) log("  | " + c.getString());
             }
             case "suggest" -> { // suggest <command line>: what the client offers, server-side suggestions included
                 // The client keeps one pending server request, so each suggest waits for the one before it
@@ -449,12 +450,12 @@ public final class EmiDriver {
     }
 
     private static Screen modListScreen(Screen parent) throws ReflectiveOperationException {
-        for (String cls : List.of("com.terraformersmc.modmenu.gui.ModsScreen", "net.minecraftforge.client.gui.ModListScreen")) {
+        for (String cls : List.of("com.terraformersmc.modmenu.gui.ModsScreen", "net.neoforged.neoforge.client.gui.ModListScreen")) {
             try {
                 return (Screen) Class.forName(cls).getConstructor(Screen.class).newInstance(parent);
             } catch (ClassNotFoundException ignored) {}
         }
-        throw new IllegalStateException("no mod list screen: neither ModMenu nor Forge's ModListScreen is present");
+        throw new IllegalStateException("no mod list screen: neither ModMenu nor NeoForge's ModListScreen is present");
     }
 
     @SuppressWarnings("unchecked")
@@ -462,10 +463,10 @@ public final class EmiDriver {
         final var feats = MC.player.connection.enabledFeatures();
         CreativeModeTabs.tryRebuildTabContents(feats, MC.options.operatorItemsTab().get() && MC.player.canUseGameMasterBlocks(), MC.level.registryAccess());
         if (id.equals("list")) {
-            // Display order: Forge sorts the tabs itself; on Fabric it is registry order, paged by Fabric API
+            // Display order: NeoForge sorts the tabs itself; on Fabric it is registry order, paged by Fabric API
             List<CreativeModeTab> tabs = CreativeModeTabs.allTabs();
             try {
-                tabs = (List<CreativeModeTab>) Class.forName("net.minecraftforge.common.CreativeModeTabRegistry").getMethod("getSortedCreativeModeTabs").invoke(null);
+                tabs = (List<CreativeModeTab>) Class.forName("net.neoforged.neoforge.common.CreativeModeTabRegistry").getMethod("getSortedCreativeModeTabs").invoke(null);
             } catch (ClassNotFoundException ignored) {}
             int i = 0;
             for (CreativeModeTab t : tabs) {
@@ -478,12 +479,12 @@ public final class EmiDriver {
             }
             return;
         }
-        final CreativeModeTab t = BuiltInRegistries.CREATIVE_MODE_TAB.get(new ResourceLocation(id.contains(":") ? id : "minecraft:" + id));
+        final CreativeModeTab t = BuiltInRegistries.CREATIVE_MODE_TAB.get(ResourceLocation.parse(id.contains(":") ? id : "minecraft:" + id));
         if (t == null) throw new IllegalArgumentException("no creative tab " + id);
         log("tab " + id + " '" + t.getDisplayName().getString() + "' items=" + t.getDisplayItems().size());
         int i = 0;
         for (ItemStack s : t.getDisplayItems()) {
-            log("  " + i++ + " " + BuiltInRegistries.ITEM.getKey(s.getItem()) + " '" + s.getHoverName().getString() + "'" + (s.hasTag() ? " " + s.getTag() : ""));
+            log("  " + i++ + " " + BuiltInRegistries.ITEM.getKey(s.getItem()) + " '" + s.getHoverName().getString() + "'" + (s.getComponentsPatch().isEmpty() ? "" : " " + s.getComponentsPatch()));
         }
     }
 
@@ -499,22 +500,23 @@ public final class EmiDriver {
     // World
 
     private static void newWorld(String name) {
-        // A mod that failed to load leaves Forge's datapack registries unregistered: a world would crash its
-        // server with "Missing registry: forge:biome_modifier" and leave the client hanging on the loading screen
+        // A mod that failed to load leaves (Neo)Forge's datapack registries unregistered: a world would crash its
+        // server with a missing registry and leave the client hanging on the loading screen
         if (!modsLoaded.getAsBoolean()) {
             throw new IllegalStateException("mod loading failed (see \"Failed to complete lifecycle event\" in the client log"
                 + " and the error screen): no world can start; restart the client");
         }
         if (MC.getLevelSource().levelExists(name)) {
             log("loading existing world " + name);
-            MC.createWorldOpenFlows().loadLevel(MC.screen, name);
+            MC.createWorldOpenFlows().openWorld(name, () -> log("ERR world " + name + " failed to open"));
             return;
         }
         log("creating flat creative world " + name);
         final LevelSettings settings = new LevelSettings(name, GameType.CREATIVE, false, Difficulty.PEACEFUL, true,
             new GameRules(), WorldDataConfiguration.DEFAULT);
         MC.createWorldOpenFlows().createFreshLevel(name, settings, new WorldOptions(0, false, false),
-            ra -> ra.registryOrThrow(Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions());
+            ra -> ra.registryOrThrow(Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+            MC.screen);
     }
 
     private static IntegratedServer server() {
@@ -576,35 +578,35 @@ public final class EmiDriver {
             log("  no block entity");
             return;
         }
-        final CompoundTag nbt = be.saveWithFullMetadata();
+        final CompoundTag nbt = be.saveWithFullMetadata(lvl.registryAccess());
         log("  nbt=" + nbt);
         log("  emi=" + orAbsent(savedModTag(nbt)));
         log("  persistent=" + orAbsent(savedPersistentData(nbt)));
     }
 
-    // EMI's tags are read from the saved NBT: on Forge, getPersistentData() and both of IModDataHelper's
-    // block-entity getters create an empty compound, which then shows up in the world ("ForgeData":{}).
+    // EMI's tags are read from the saved NBT: on NeoForge, getPersistentData() and both of IModDataHelper's
+    // block-entity getters create an empty compound, which then shows up in the world ("NeoForgeData":{}).
 
     /** @return The block entity's persistent data as saved, or null if it has none */
     private static CompoundTag savedPersistentData(CompoundTag nbt) {
-        final String key = forge ? "ForgeData" : EMIMain.MODID; // on Fabric the persistent data is the EMI tag
+        final String key = neoforge ? "NeoForgeData" : EMIMain.MODID; // on Fabric the persistent data is the EMI tag
         return nbt.contains(key, net.minecraft.nbt.Tag.TAG_COMPOUND) ? nbt.getCompound(key) : null;
     }
 
     /** @return The block entity's EMI tag as saved, or null if it has none */
     private static CompoundTag savedModTag(CompoundTag nbt) {
         final CompoundTag pd = savedPersistentData(nbt);
-        if (!forge || pd == null) return pd;
+        if (!neoforge || pd == null) return pd;
         return pd.contains(EMIMain.MODID, net.minecraft.nbt.Tag.TAG_COMPOUND) ? pd.getCompound(EMIMain.MODID) : null;
     }
 
     /** @return The entity's EMI tag as saved, or "absent" */
     private static String savedEntityModTag(ServerPlayer sp) {
         final CompoundTag nbt = sp.saveWithoutId(new CompoundTag());
-        if (!forge) { // Fabric: EntityNBTInjector's root key
+        if (!neoforge) { // Fabric: EntityNBTInjector's root key
             return orAbsent(nbt.contains(EMIMain.MODID + ":instrument_caps") ? nbt.getCompound(EMIMain.MODID + ":instrument_caps") : null);
         }
-        final CompoundTag fd = nbt.getCompound("ForgeData");
+        final CompoundTag fd = nbt.getCompound("NeoForgeData");
         return orAbsent(fd.contains(EMIMain.MODID) ? fd.getCompound(EMIMain.MODID) : null);
     }
 
@@ -613,7 +615,7 @@ public final class EmiDriver {
     }
 
     private static String stack(ItemStack s) {
-        return s.isEmpty() ? "empty" : s.getCount() + "x " + s.getItem() + (s.hasTag() ? " " + s.getTag() : "");
+        return s.isEmpty() ? "empty" : s.getCount() + "x " + s.getItem() + (s.getComponentsPatch().isEmpty() ? "" : " " + s.getComponentsPatch());
     }
 
     // Helpers

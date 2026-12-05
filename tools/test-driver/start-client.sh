@@ -12,8 +12,8 @@ fi
 # Hyprland runs the command from its own working directory, so relative paths must be resolved here
 ARGV=$(realpath -m "$1"); RUN=$(realpath -m "$2"); LOG=$(realpath -m "$3")
 
-if grep -q -- '-Dfml\.' "$ARGV"; then # Forge (as GI's start-client.sh detects it)
-    # Forge clients lose the audio device without the system OpenAL (GI's note): when the argv lacks the flag,
+if grep -q -- '-Dfml\.' "$ARGV"; then # NeoForge (as GI's start-client.sh detects it)
+    # Forge clients lost the audio device without the system OpenAL (GI's note), kept for NeoForge: when the argv lacks the flag,
     # launch a copy (kept in the run dir) with it added after the java executable
     AL=/usr/lib/libopenal.so.1
     if ! grep -q '^-Dorg\.lwjgl\.openal\.libname=' "$ARGV" && [ -e "$AL" ]; then
@@ -21,7 +21,7 @@ if grep -q -- '-Dfml\.' "$ARGV"; then # Forge (as GI's start-client.sh detects i
         { head -n 1 "$ARGV"; echo "-Dorg.lwjgl.openal.libname=$AL"; tail -n +2 "$ARGV"; } > "$RUN/emidriver-client.argv"
         ARGV=$RUN/emidriver-client.argv
     fi
-    # Forge's early loading window can fail its handoff under load and then raise a zenity dialog, which ignores
+    # FML's early loading window can fail its handoff under load and then raise a zenity dialog, which ignores
     # the workspace rule: turn it off in the run dir's config/fml.toml, changing only that key
     FML=$RUN/config/fml.toml
     mkdir -p "$RUN/config"

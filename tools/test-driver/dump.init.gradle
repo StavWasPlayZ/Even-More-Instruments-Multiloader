@@ -1,12 +1,12 @@
 def outDir = new File(gradle.startParameter.currentDir, 'tools/test-driver/build/dump')
 allprojects { p ->
     p.afterEvaluate {
-        if (p.path == ':fabric' || p.path == ':forge') {
+        if (p.path == ':fabric' || p.path == ':neoforge') {
             def loader = p.name
             p.tasks.register('emiDump') {
                 def runTasks = p.tasks.matching { it.name in ['runClient', 'runServer'] }
                 dependsOn({ runTasks.collect { it.taskDependencies.getDependencies(it) }.flatten() })
-                dependsOn(loader == 'fabric' ? 'classes' : 'classes')
+                dependsOn('classes')
                 if (loader == 'fabric') dependsOn('clientClasses')
                 doLast {
                     outDir.mkdirs()
