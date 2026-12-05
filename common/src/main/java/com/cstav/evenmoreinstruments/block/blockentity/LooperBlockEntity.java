@@ -383,8 +383,8 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
         return newState;
     }
 
+    @SuppressWarnings("DataFlowIssue")
     private void notifyHeldNotesPhase(final HeldSoundPhase phase) {
-        //noinspection DataFlowIssue
         cachedHeldNotes.forEach((bi) ->
             HeldNoteSoundPacketUtil.sendPlayNotePackets(
                 level,
@@ -513,8 +513,8 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
         );
     }
 
+    @SuppressWarnings("DataFlowIssue")
     public void triggerEmitNoteParticle(final int pitch) {
-        //noinspection DataFlowIssue
         getLevel().blockEvent(getBlockPos(), ModBlocks.LOOPER.get(), 42, pitch);
     }
 
@@ -582,7 +582,7 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
             .filter((lbe) -> lbe.isLockedBy(player))
             .ifPresent((lbe) -> {
                 lbe.reset();
-                lbe.getLooperData().putBoolean(RECORDING_TAG, false);
+                lbe.setRecording(false);
             });
 
         LooperUtil.setNotRecording(player);

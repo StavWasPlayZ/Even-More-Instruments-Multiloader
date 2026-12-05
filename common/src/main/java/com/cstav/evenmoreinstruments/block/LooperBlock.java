@@ -230,17 +230,17 @@ public class LooperBlock extends Block implements EntityBlock, IRedstoneWireConn
         if (!(heldStack.getItem() instanceof InstrumentItem))
             return InteractionResult.FAIL;
 
-        if (lbe.isWritable()) {
-            if (LooperUtil.performPair(lbe, () -> LooperUtil.createLooperTag(heldStack, pPos), pPlayer))
-                return InteractionResult.SUCCESS;
-        } else {
+        if (!lbe.isWritable()) {
             pPlayer.displayClientMessage(
-                Component.translatable("evenmoreinstruments.record.not_writable").withStyle(ChatFormatting.YELLOW)
-                , true);
+                Component.translatable("evenmoreinstruments.record.not_writable").withStyle(ChatFormatting.YELLOW),
+                true
+            );
             return InteractionResult.FAIL;
         }
 
-        return InteractionResult.FAIL;
+        return LooperUtil.performPair(lbe, () -> LooperUtil.createLooperTag(heldStack, pPos), pPlayer)
+            ? InteractionResult.SUCCESS
+            : InteractionResult.FAIL;
     }
     protected InteractionResult cyclePlaying(BlockState pState, Level pLevel, BlockPos pPos, Player pPlayer,
                                              LooperBlockEntity lbe, ItemStack heldStack, BlockHitResult pHit) {
@@ -346,7 +346,8 @@ public class LooperBlock extends Block implements EntityBlock, IRedstoneWireConn
 
 
     @Override
-    public boolean triggerEvent(@NotNull BlockState pState, @NotNull Level pLevel, BlockPos pPos, int pId, int pParam) {
+    @SuppressWarnings("deprecation")
+    public boolean triggerEvent(@NotNull BlockState pState, @NotNull Level pLevel, @NotNull BlockPos pPos, int pId, int pParam) {
         return switch (pId) {
             case 42 -> emitNoteParticle(pLevel, pPos, pParam);
             default -> false;
