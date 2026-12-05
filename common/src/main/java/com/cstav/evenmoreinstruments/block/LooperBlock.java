@@ -266,15 +266,14 @@ public class LooperBlock extends Block implements EntityBlock, IRedstoneWireConn
 
 
     @Override
-    public void playerWillDestroy(@NotNull Level pLevel, @NotNull BlockPos pPos, @NotNull BlockState pState, @NotNull Player pPlayer) {
-        super.playerWillDestroy(pLevel, pPos, pState, pPlayer);
-        if (pLevel.isClientSide())
-            return;
+    @SuppressWarnings("deprecation")
+    public void onRemove(@NotNull BlockState pState, @NotNull Level pLevel, @NotNull BlockPos pPos, @NotNull BlockState pNewState,
+                         boolean pMovedByPiston) {
+        if (!pState.is(pNewState.getBlock()) && (pLevel.getBlockEntity(pPos) instanceof LooperBlockEntity lbe) && lbe.isRecordIn()) {
+            lbe.popRecord();
+        }
 
-        if (!(pLevel.getBlockEntity(pPos) instanceof LooperBlockEntity lbe))
-            return;
-
-        lbe.popRecord();
+        super.onRemove(pState, pLevel, pPos, pNewState, pMovedByPiston);
     }
 
 

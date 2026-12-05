@@ -209,12 +209,16 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
         setChannel(null);
         setRecording(false);
 
+        // Not when the looper itself is being removed
         //noinspection DataFlowIssue
-        getLevel().setBlock(getBlockPos(),
-            setPlaying(false, getBlockState())
-                .setValue(LooperBlock.RECORD_IN, false),
-            3
-        );
+        final BlockState state = getLevel().getBlockState(getBlockPos());
+        if (state.getBlock() instanceof LooperBlock) {
+            getLevel().setBlock(getBlockPos(),
+                setPlaying(false, state)
+                    .setValue(LooperBlock.RECORD_IN, false),
+                3
+            );
+        }
 
         getLooperData().remove(RECORD_TAG);
         reset();
