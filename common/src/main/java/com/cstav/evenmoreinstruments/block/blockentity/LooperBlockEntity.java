@@ -101,6 +101,11 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
      * Retrieves the channel (footage) information from the inserted record
      */
     private void updateChannel() {
+        if (!isRecordIn()) {
+            setChannel(null);
+            return;
+        }
+
         final CompoundTag recordData = recordIn.getOrCreateTag();
 
         if (recordData.contains(CHANNEL_TAG, Tag.TAG_COMPOUND)) {
@@ -108,6 +113,9 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
         }
         else if (recordData.contains(BURNED_MEDIA_TAG, Tag.TAG_STRING)) {
             setChannel(RecordRepository.getRecord(getBurnedMediaLoc()).orElse(null));
+        }
+        else {
+            setChannel(null);
         }
     }
     protected ResourceLocation getBurnedMediaLoc() {
@@ -144,6 +152,11 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
         super.load(pTag);
         recordIn = ItemStack.of(getLooperData().getCompound(RECORD_TAG));
         updateChannel();
+
+        // Heals loopers saved recording after their record was taken out
+        if (getChannel() == null) {
+            setRecording(false);
+        }
     }
 
     //#region ContainerSingleItem implementation
@@ -183,6 +196,9 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
 
         final ItemStack prev = recordIn;
         recordIn = ItemStack.EMPTY;
+        // The record leaves with its footage; nothing may write to it anymore
+        setChannel(null);
+        setRecording(false);
 
         //noinspection DataFlowIssue
         getLevel().setBlock(getBlockPos(),

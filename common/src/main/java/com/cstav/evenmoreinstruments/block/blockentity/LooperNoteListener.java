@@ -59,11 +59,10 @@ public class LooperNoteListener {
         final Level level = player.level();
 
         final LooperBlockEntity looperBE = LooperUtil.getFromEvent(event);
-        if (looperBE == null || looperBE.isCapped(level))
-            return Optional.empty();
-
         // Omit if record is not writable
-        if (!looperBE.isWritable())
+        if (looperBE == null || !looperBE.isWritable())
+            return Optional.empty();
+        if (looperBE.isCapped(level))
             return Optional.empty();
 
 
