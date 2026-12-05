@@ -4,6 +4,7 @@ import com.cstav.evenmoreinstruments.EMIMain;
 import com.cstav.evenmoreinstruments.block.LooperBlock;
 import com.cstav.evenmoreinstruments.block.ModBlocks;
 import com.cstav.evenmoreinstruments.block.blockentity.LooperBlockEntity;
+import com.cstav.evenmoreinstruments.block.blockentity.LooperChannel;
 import com.cstav.evenmoreinstruments.item.ModItems;
 import com.cstav.evenmoreinstruments.item.emirecord.EMIRecordItem;
 import com.cstav.evenmoreinstruments.sound.ModSounds;
@@ -46,7 +47,8 @@ public class NbtRoundTripTests implements FabricGameTest {
 
             check(ItemStack.matches(loaded.getItem(0), lbe.getItem(0)), "record not restored: " + loaded.getItem(0));
             check(loaded.getTicks() == ticks, "ticks not restored: " + loaded.getTicks() + " != " + ticks);
-            check(loaded.getChannel() != null && loaded.getChannel().equals(lbe.getChannel()), "channel not restored");
+            check(loaded.getChannel().isPresent()
+                && loaded.getChannel().map(LooperChannel::tag).equals(lbe.getChannel().map(LooperChannel::tag)), "channel not restored");
             check(loaded.hasFootage(), "restored looper has no footage");
             helper.succeed();
         });

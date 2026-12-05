@@ -127,7 +127,7 @@ public class LooperAdapterTests implements FabricGameTest {
         check(useAdapterOn(helper, player, adapter, LOOPER) == InteractionResult.SUCCESS, "selecting the first looper failed");
         useAdapterOn(helper, player, adapter, emptyLooper);
 
-        check(!empty.getChannel().contains(EMIRecordItem.REPEAT_TICK_TAG), "synced a looper without footage");
+        check(!empty.getChannel().orElseThrow().tag().contains(EMIRecordItem.REPEAT_TICK_TAG), "synced a looper without footage");
         check(empty.isWritable(), "the empty record is no longer writable");
 
         logout(player);

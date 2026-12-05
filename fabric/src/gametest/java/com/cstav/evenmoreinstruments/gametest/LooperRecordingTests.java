@@ -76,7 +76,7 @@ public class LooperRecordingTests implements FabricGameTest {
     }
 
     private static int noteCount(final LooperBlockEntity lbe) {
-        return lbe.getChannel().getList(EMIRecordItem.NOTES_TAG, Tag.TAG_COMPOUND).size();
+        return lbe.getChannel().orElseThrow().noteCount();
     }
 
     /**
@@ -126,7 +126,7 @@ public class LooperRecordingTests implements FabricGameTest {
 
             setRecording(player, false);
 
-            final CompoundTag channel = lbe.getChannel();
+            final CompoundTag channel = lbe.getChannel().orElseThrow().tag();
             check(noteCount(lbe) == 5, "expected 5 recorded notes, got " + noteCount(lbe));
             check(GUITAR_ID.toString().equals(channel.getString(EMIRecordItem.INSTRUMENT_ID_TAG)), "wrong InstrumentId");
             check(!channel.getBoolean(EMIRecordItem.WRITABLE_TAG), "record still writable");
@@ -208,12 +208,12 @@ public class LooperRecordingTests implements FabricGameTest {
         playNotes(player, 3);
         lbe.popRecord();
 
-        check(lbe.getChannel() == null && !lbe.isWritable() && !lbe.hasFootage(), "looper still holds the ejected record's channel");
+        check(lbe.getChannel().isEmpty() && !lbe.isWritable() && !lbe.hasFootage(), "looper still holds the ejected record's channel");
         check(!lbe.isRecording(), "empty looper still recording");
 
         // Further notes go nowhere
         playNotes(player, 2);
-        check(lbe.getChannel() == null, "notes written to an empty looper");
+        check(lbe.getChannel().isEmpty(), "notes written to an empty looper");
 
         check(!((LooperBlockEntity) reload(lbe)).isRecording(), "empty looper recording after a reload");
 

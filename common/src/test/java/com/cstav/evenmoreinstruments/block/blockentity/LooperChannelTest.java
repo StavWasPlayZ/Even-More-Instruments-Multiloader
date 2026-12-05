@@ -1,0 +1,99 @@
+package com.cstav.evenmoreinstruments.block.blockentity;
+
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+import java.util.OptionalInt;
+
+import static com.cstav.evenmoreinstruments.item.emirecord.EMIRecordItem.*;
+import static org.junit.jupiter.api.Assertions.*;
+
+class LooperChannelTest {
+
+    @Test
+    void everyVolumeSurvivesItsRoundTrip() {
+        for (int volume = 0; volume <= 100; volume++) {
+            assertEquals(volume, LooperChannel.fromStoredVolume(LooperChannel.toStoredVolume(volume)));
+        }
+    }
+
+    @Test
+    void storedVolumeKeepsItsFormat() {
+        assertEquals(.53f, LooperChannel.toStoredVolume(53));
+        assertEquals(53, LooperChannel.fromStoredVolume(.53f));
+    }
+
+
+    @Test
+    void notesAtGroupsByTimestampInRecordOrder() {
+        final CompoundTag first = note(5, 1), second = note(5, 2), other = note(7, 3);
+        final LooperChannel channel = channelWith(first, other, second);
+
+        assertEquals(List.of(first, second), channel.notesAt(5));
+        assertEquals(List.of(other), channel.notesAt(7));
+        assertTrue(channel.notesAt(6).isEmpty());
+    }
+
+    @Test
+    void notesAtSeesNotesChangedThroughTheChannel() {
+        final LooperChannel channel = channelWith(note(5, 1));
+        assertEquals(1, channel.notesAt(5).size());
+
+        channel.clearNotes();
+        assertTrue(channel.notesAt(5).isEmpty());
+        assertFalse(channel.hasFootage());
+        assertEquals(0, channel.noteCount());
+    }
+
+    @Test
+    void writesGoToTheBackingTag() {
+        final CompoundTag tag = new CompoundTag();
+        final LooperChannel channel = new LooperChannel(tag);
+
+        channel.setWritable(true);
+        channel.setRepeatTick(40);
+
+        assertTrue(tag.getBoolean(WRITABLE_TAG));
+        assertEquals(40, tag.getInt(REPEAT_TICK_TAG));
+        assertSame(tag, channel.tag());
+    }
+
+    @Test
+    void repeatTickIsEmptyUntilSet() {
+        final LooperChannel channel = new LooperChannel(new CompoundTag());
+        assertEquals(OptionalInt.empty(), channel.repeatTick());
+
+        channel.setRepeatTick(0);
+        assertEquals(OptionalInt.of(0), channel.repeatTick());
+    }
+
+    @Test
+    void fromRecordDataReadsTheRecordsOwnChannel() {
+        final CompoundTag recordData = new CompoundTag();
+        assertTrue(LooperChannel.fromRecordData(recordData).isEmpty());
+
+        final CompoundTag channelTag = new CompoundTag();
+        recordData.put(CHANNEL_TAG, channelTag);
+
+        assertSame(channelTag, LooperChannel.fromRecordData(recordData).orElseThrow().tag());
+    }
+
+
+    private static LooperChannel channelWith(final CompoundTag... notes) {
+        final ListTag list = new ListTag();
+        list.addAll(List.of(notes));
+
+        final CompoundTag tag = new CompoundTag();
+        tag.put(NOTES_TAG, list);
+        return new LooperChannel(tag);
+    }
+
+    private static CompoundTag note(final int timestamp, final int pitch) {
+        final CompoundTag note = new CompoundTag();
+        note.putInt(TIMESTAMP_TAG, timestamp);
+        note.putInt(PITCH_TAG, pitch);
+        return note;
+    }
+}
