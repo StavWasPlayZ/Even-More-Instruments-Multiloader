@@ -454,7 +454,7 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
         final CompoundTag noteTag = new CompoundTag();
 
         noteTag.putInt(PITCH_TAG, soundMeta.pitch());
-        noteTag.putFloat(VOLUME_TAG, soundMeta.volume() / 100f);
+        noteTag.putFloat(VOLUME_TAG, toStoredVolume(soundMeta.volume()));
 
         noteTag.putInt(TIMESTAMP_TAG, timestamp);
 
@@ -560,9 +560,19 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
         return new NoteSoundMetadata(
             getBlockPos(),
             noteTag.getInt(PITCH_TAG),
-            (int)(noteTag.getFloat(VOLUME_TAG) * 100),
+            fromStoredVolume(noteTag.getFloat(VOLUME_TAG)),
             instrumentId, Optional.empty()
         );
+    }
+
+    /**
+     * Records store a note's volume (0-100) as a fraction of 1
+     */
+    static float toStoredVolume(final int volume) {
+        return volume / 100f;
+    }
+    static int fromStoredVolume(final float storedVolume) {
+        return Math.round(storedVolume * 100);
     }
 
     public void triggerEmitNoteParticle(final int pitch) {
