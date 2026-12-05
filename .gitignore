@@ -22,5 +22,6 @@ build
 eclipse
 run
 
-# claude code (local settings, agent worktrees)
-.claude/
+# claude code (local settings, agent worktrees); project skills are tracked
+.claude/*
+!.claude/skills/
