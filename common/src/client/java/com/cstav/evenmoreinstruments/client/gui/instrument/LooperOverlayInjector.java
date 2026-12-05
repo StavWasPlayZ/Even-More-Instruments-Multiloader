@@ -9,7 +9,6 @@ import com.cstav.genshinstrument.client.gui.screen.instrument.partial.Instrument
 import com.cstav.genshinstrument.util.InstrumentEntityData;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import dev.architectury.event.CompoundEventResult;
 import dev.architectury.event.EventResult;
 import dev.architectury.event.events.client.ClientGuiEvent;
 import dev.architectury.event.events.client.ClientScreenInputEvent;
@@ -23,72 +22,117 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
 @Environment(EnvType.CLIENT)
 public class LooperOverlayInjector {
     public static void load() {
         ClientGuiEvent.INIT_POST.register(LooperOverlayInjector::afterScreenInit);
-        ClientGuiEvent.SET_SCREEN.register(LooperOverlayInjector::onSetScreen);
         ClientScreenInputEvent.KEY_PRESSED_PRE.register(LooperOverlayInjector::onKeyboardPress);
     }
 
     private static final int REC_BTN_WIDTH = 120;
 
-    private static InstrumentScreen screen = null;
+    /**
+     * The instrument screen the button was last added to
+     */
+    private static InstrumentScreen lastScreen = null;
+    /**
+     * Whether {@link #lastScreen} records. Survives the screen re-initializing, as it does when returning from its
+     * options screen or on a resize.
+     */
     private static boolean isRecording = false;
     private static Button recordBtn;
 
-    @SuppressWarnings("resource")
     public static void afterScreenInit(final Screen screen, final ScreenAccess access) {
         if (!(screen instanceof InstrumentScreen instrumentScreen))
             return;
+
+        resetStateFor(instrumentScreen);
 
         final Player player = Minecraft.getInstance().player;
         if (player == null)
             return;
 
-        if (InstrumentEntityData.isItem(player)) {
-            final InteractionHand hand = InstrumentEntityData.getHand(player);
-            if (hand == null)
-                return;
+        if (!isPairedToLooper(player))
+            return;
 
-            final ItemStack instrumentItem = player.getItemInHand(hand);
+        // Calling this method will not help in this method run: we'll still add the button.
+        // However, if a LooperUnplayablePacket does come back, it will be responsible to remove it.
+        requestLooperCheck(player);
 
-            if (!LooperUtil.hasLooperTag(instrumentItem))
-                return;
+        LooperOverlayInjector.lastScreen = instrumentScreen;
+        addRecordButton(instrumentScreen, access);
+    }
 
-            EMIPacketHandler.sendToServer(new DoesLooperExistPacket(hand));
-        } else {
-            final BlockPos instrumentBlockPos = InstrumentEntityData.getBlockPos(player);
-            if (instrumentBlockPos == null)
-                return;
-
-            final BlockEntity instrumentBE = player.level().getBlockEntity(instrumentBlockPos);
-
-            if (!LooperUtil.hasLooperTag(instrumentBE))
-                return;
-
-            EMIPacketHandler.sendToServer(new DoesLooperExistPacket());
+    /**
+     * Re-initializing cleared the old button. The recording state only carries over
+     * when it is the same screen re-initializing.
+     */
+    private static void resetStateFor(final InstrumentScreen screen) {
+        recordBtn = null;
+        if (screen != LooperOverlayInjector.lastScreen) {
+            LooperOverlayInjector.lastScreen = null;
+            isRecording = false;
         }
+    }
 
-        LooperOverlayInjector.screen = instrumentScreen;
+    /**
+     * @return Whether the instrument the player is playing holds a looper tag
+     */
+    private static boolean isPairedToLooper(final Player player) {
+        return InstrumentEntityData.isItem(player)
+            ? isItemPaired(player)
+            : isBlockPaired(player);
+    }
+    private static boolean isItemPaired(final Player player) {
+        final InteractionHand hand = InstrumentEntityData.getHand(player);
+        return (hand != null) && LooperUtil.hasLooperTag(player.getItemInHand(hand));
+    }
+    @SuppressWarnings("resource")
+    private static boolean isBlockPaired(final Player player) {
+        final BlockPos instrumentBlockPos = InstrumentEntityData.getBlockPos(player);
+        if (instrumentBlockPos == null)
+            return false;
 
+        final BlockEntity instrumentBE = player.level().getBlockEntity(instrumentBlockPos);
+        return LooperUtil.hasLooperTag(instrumentBE);
+    }
+
+    /**
+     * Asks the server whether the paired instrument's looper still exists
+     * @see #isPairedToLooper
+     */
+    private static void requestLooperCheck(final Player player) {
+        EMIPacketHandler.sendToServer(InstrumentEntityData.isItem(player)
+            ? new DoesLooperExistPacket(InstrumentEntityData.getHand(player))
+            : new DoesLooperExistPacket()
+        );
+    }
+
+    private static void addRecordButton(final InstrumentScreen screen, final ScreenAccess access) {
         access.addRenderableWidget(
             recordBtn = Button.builder(
-                    appendRecordKeyHint(Component.translatable("button.evenmoreinstruments.record")),
+                    recordButtonMessage(),
                     LooperOverlayInjector::onRecordPress
                 )
                 .width(REC_BTN_WIDTH)
-                .pos((instrumentScreen.width - REC_BTN_WIDTH) / 2, 5)
+                .pos((screen.width - REC_BTN_WIDTH) / 2, 5)
                 .build()
         );
     }
 
     public static void handleLooperRemoved() {
         removeRecordButton();
-        screen = null;
+        lastScreen = null;
+        // The server refused, or the looper is gone: the player doesn't record
+        isRecording = false;
+    }
+
+    private static MutableComponent recordButtonMessage() {
+        return appendRecordKeyHint(Component.translatable(
+            isRecording ? "button.evenmoreinstruments.stop" : "button.evenmoreinstruments.record"
+        ));
     }
 
     private static MutableComponent appendRecordKeyHint(final MutableComponent component) {
@@ -107,19 +151,6 @@ public class LooperOverlayInjector {
         return EventResult.pass();
     }
 
-    /**
-     * Fires before a screen replaces the current one - including the instrument's own
-     * options screen, as the Fabric donor's removal hook did.
-     */
-    private static CompoundEventResult<Screen> onSetScreen(final Screen newScreen) {
-        if ((screen != null) && (Minecraft.getInstance().screen == screen) && (newScreen != screen)) {
-            isRecording = false;
-            screen = null;
-        }
-
-        return CompoundEventResult.pass();
-    }
-
     private static void onRecordPress(final Button btn) {
         final LocalPlayer player = Minecraft.getInstance().player;
 
@@ -132,23 +163,24 @@ public class LooperOverlayInjector {
             : null;
 
 
+        isRecording = !isRecording;
+
         if (isRecording) {
-            removeRecordButton();
-            screen = null;
+            btn.setMessage(recordButtonMessage());
         } else {
-            btn.setMessage(appendRecordKeyHint(Component.translatable("button.evenmoreinstruments.stop")));
+            removeRecordButton();
+            lastScreen = null;
         }
 
-        isRecording = !isRecording;
         EMIPacketHandler.sendToServer(new LooperRecordStatePacket(isRecording, hand));
     }
 
 
     public static void removeRecordButton() {
-        if (screen == null)
+        if (lastScreen == null)
             return;
 
-        screen.removeWidget(recordBtn);
+        lastScreen.removeWidget(recordBtn);
         recordBtn = null;
     }
 }

@@ -3,6 +3,7 @@ package com.cstav.evenmoreinstruments.item;
 import com.cstav.evenmoreinstruments.EMIMain;
 import com.cstav.evenmoreinstruments.block.LooperBlock;
 import com.cstav.evenmoreinstruments.block.blockentity.LooperBlockEntity;
+import com.cstav.evenmoreinstruments.block.blockentity.ModInstrumentBlockEntity;
 import com.cstav.evenmoreinstruments.block.partial.IDoubleBlock;
 import com.cstav.evenmoreinstruments.networking.EMIPacketHandler;
 import com.cstav.evenmoreinstruments.networking.packet.SyncModTagPacket;
@@ -125,13 +126,27 @@ public class LooperAdapterItem extends Item {
             if (instrumentBlock instanceof IDoubleBlock doubleBlock)
                 otherBlockPos = doubleBlock.getOtherBlock(instrumentBlockState, instrumentBlockPos, player.level());
 
+            final BlockEntity otherBE = (otherBlockPos == null) ? null : player.level().getBlockEntity(otherBlockPos);
+
             LooperUtil.createLooperTag(ibe, looperBlockPos);
-            if (otherBlockPos != null)
-                LooperUtil.createLooperTag(player.level().getBlockEntity(otherBlockPos), looperBlockPos);
+            if (otherBE != null) {
+                LooperUtil.createLooperTag(otherBE, looperBlockPos);
+            }
 
             ibe.setChanged();
+            if (otherBE != null) {
+                otherBE.setChanged();
+            }
 
-            // Handle syncing data to client
+            // Every client tracking the instrument reads the tag to show the Record button
+            if (ibe instanceof ModInstrumentBlockEntity mibe) {
+                mibe.syncToClients();
+            }
+            if (otherBE instanceof ModInstrumentBlockEntity otherMibe) {
+                otherMibe.syncToClients();
+            }
+
+            // Instrument blocks of other mods have no update packet; sync at least the pairing player
             if (player instanceof ServerPlayer serverPlayer) {
                 EMIPacketHandler.sendToClient(new SyncModTagPacket(EMIMain.modTag(ibe), instrumentBlockPos), serverPlayer);
                 if (otherBlockPos != null)
