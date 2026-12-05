@@ -21,3 +21,6 @@ build
 # other
 eclipse
 run
+
+# claude code (local settings, agent worktrees)
+.claude/
