@@ -56,8 +56,9 @@ world in `fabric/build/gametest/` is reused between runs; tests that change shar
   (`evenmoreinstruments.accesswidener`) / AT instead of invoker mixins. Forge has no mixin setup, so the
   parrot-dances-to-looper mixin is Fabric-only. Mixins only fire events or call one method.
 - **The looper** is most of EMI's logic:
-  - `LooperBlockEntity` stores its channel (notes, `InstrumentId`, `Writable`, `RepeatTick`) in its mod tag
-    (`getLooperData()`).
+  - `LooperBlockEntity` stores the inserted record and its ticks in its mod tag (`getLooperData()`). The
+    channel (notes, `InstrumentId`, `Writable`, `RepeatTick`) lives on the record and is read and written
+    through `LooperChannel`, a live view over that tag that indexes notes by tick: change notes only through it.
   - A record is written by a player whose instrument is paired to the looper (`LooperUtil`, the looper tag on
     the instrument). The player's recording state lives in `LooperRecordEntityData`.
   - `LooperRecordStateUtil` starts and stops recording. `LooperNoteListener` writes notes, capped by the
