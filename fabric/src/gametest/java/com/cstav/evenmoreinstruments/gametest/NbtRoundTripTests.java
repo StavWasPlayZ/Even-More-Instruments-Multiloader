@@ -1,5 +1,6 @@
 package com.cstav.evenmoreinstruments.gametest;
 
+import com.cstav.evenmoreinstruments.EMIMain;
 import com.cstav.evenmoreinstruments.block.ModBlocks;
 import com.cstav.evenmoreinstruments.block.blockentity.LooperBlockEntity;
 import com.cstav.evenmoreinstruments.item.ModItems;
@@ -85,7 +86,7 @@ public class NbtRoundTripTests implements FabricGameTest {
         final BlockPos looperPos = helper.absolutePos(LOOPER);
 
         LooperRecordEntityData.setRecording(player, looperPos);
-        // Copied as if written to disk: the saved tag holds the player's live mod tag
+        // Copied as if written to disk
         final CompoundTag saved = player.saveWithoutId(new CompoundTag()).copy();
 
         LooperRecordEntityData.setNotRecording(player);
@@ -93,6 +94,46 @@ public class NbtRoundTripTests implements FabricGameTest {
 
         check(LooperRecordEntityData.isRecording(player), "recording flag not restored");
         check(looperPos.equals(LooperRecordEntityData.getLooperPos(player)), "recording looper position not restored");
+
+        LooperRecordEntityData.setNotRecording(player);
+        logout(player);
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void blockEntityModTagDetachedFromSavedData(final GameTestHelper helper) {
+        final BlockPos instrument = new BlockPos(1, 1, 1);
+        helper.setBlock(instrument, ModBlocks.KEYBOARD_STAND.get());
+        final BlockEntity be = helper.getBlockEntity(instrument);
+        EMIMain.modTag(be).putBoolean("Before", true);
+
+        //noinspection DataFlowIssue
+        final CompoundTag saved = be.saveWithFullMetadata();
+        EMIMain.modTag(be).putBoolean("AfterSave", true);
+        check(!saved.getCompound(EMIMain.MODID).contains("AfterSave"), "the saved data follows the live mod tag");
+
+        final BlockEntity loaded = BlockEntity.loadStatic(be.getBlockPos(), be.getBlockState(), saved);
+        check(loaded != null && EMIMain.modTag(loaded).getBoolean("Before"), "mod tag not restored");
+        saved.getCompound(EMIMain.MODID).putBoolean("AfterLoad", true);
+        check(!EMIMain.modTag(loaded).contains("AfterLoad"), "the loaded mod tag follows the data it was loaded from");
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void playerModTagDetachedFromSavedData(final GameTestHelper helper) {
+        final ServerPlayer player = player(helper, 1, 1);
+        final BlockPos looperPos = helper.absolutePos(LOOPER);
+
+        LooperRecordEntityData.setRecording(player, looperPos);
+        final CompoundTag saved = player.saveWithoutId(new CompoundTag());
+
+        LooperRecordEntityData.setNotRecording(player);
+        player.load(saved);
+        check(LooperRecordEntityData.isRecording(player), "the saved data follows the live mod tag");
+
+        LooperRecordEntityData.setNotRecording(player);
+        player.load(saved);
+        check(LooperRecordEntityData.isRecording(player), "the loaded mod tag follows the data it was loaded from");
 
         LooperRecordEntityData.setNotRecording(player);
         logout(player);

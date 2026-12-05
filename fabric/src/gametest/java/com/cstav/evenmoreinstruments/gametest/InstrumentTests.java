@@ -19,6 +19,7 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -58,6 +59,9 @@ public class InstrumentTests implements FabricGameTest {
         helper.setBlock(KOTO.west(), left.setValue(DoubleInstrumentBlock.PART, BlockPart.RIGHT));
     }
 
+    /**
+     * @return How many of {@code item} lie on the ground around {@link #KOTO}
+     */
     private static int droppedCount(final GameTestHelper helper, final Item item) {
         int count = 0;
         for (final ItemEntity entity : helper.getEntities(EntityType.ITEM, KOTO, 3)) {
@@ -155,13 +159,48 @@ public class InstrumentTests implements FabricGameTest {
         check(keyboard.useOn(new UseOnContext(player, InteractionHand.MAIN_HAND, hit(helper, stand, Direction.UP)))
             == InteractionResult.SUCCESS, "putting the keyboard on the stand failed");
         check(helper.getBlockState(stand).getValue(KeyboardStandBlock.HAS_KEYBOARD), "stand has no keyboard");
-        check(keyboard.isEmpty(), "keyboard not taken from the hand");
+        check(keyboard.getCount() == 1, "a creative player's keyboard was taken from the hand");
 
         player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
         check(useBlock(helper, stand, player) == InteractionResult.SUCCESS, "the stand with a keyboard did not open");
         check(InstrumentEntityData.isOpen(player) && !InstrumentEntityData.isItem(player), "the stand's keyboard is not open");
 
         logout(player);
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void keyboardStandTakesSurvivalKeyboard(final GameTestHelper helper) {
+        final ServerPlayer player = player(helper, 3.5, 1.5);
+        player.setGameMode(GameType.SURVIVAL);
+        final BlockPos stand = new BlockPos(3, 1, 3);
+        helper.setBlock(stand, ModBlocks.KEYBOARD_STAND.get());
+
+        final ItemStack keyboard = new ItemStack(ModItems.KEYBOARD.get());
+        player.setItemInHand(InteractionHand.MAIN_HAND, keyboard);
+        keyboard.useOn(new UseOnContext(player, InteractionHand.MAIN_HAND, hit(helper, stand, Direction.UP)));
+        check(helper.getBlockState(stand).getValue(KeyboardStandBlock.HAS_KEYBOARD), "stand has no keyboard");
+        check(keyboard.isEmpty(), "keyboard not taken from a survival player's hand");
+
+        logout(player);
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void keyboardStandDropsKeyboardOnlyWhenRemoved(final GameTestHelper helper) {
+        final BlockState withKeyboard = ModBlocks.KEYBOARD_STAND.get().defaultBlockState()
+            .setValue(KeyboardStandBlock.HAS_KEYBOARD, true);
+        helper.setBlock(KOTO, withKeyboard);
+
+        // As a debug stick or a wrench turns it
+        helper.setBlock(KOTO, withKeyboard.setValue(KeyboardStandBlock.FACING, Direction.EAST));
+        check(droppedCount(helper, ModItems.KEYBOARD.get()) == 0, "turning the stand dropped its keyboard");
+
+        helper.getLevel().destroyBlock(helper.absolutePos(KOTO), true);
+        final int dropped = droppedCount(helper, ModItems.KEYBOARD.get());
+        check(dropped == 1, "breaking the stand dropped " + dropped + " keyboards");
+
+        helper.getEntities(EntityType.ITEM, KOTO, 3).forEach(ItemEntity::discard);
         helper.succeed();
     }
 

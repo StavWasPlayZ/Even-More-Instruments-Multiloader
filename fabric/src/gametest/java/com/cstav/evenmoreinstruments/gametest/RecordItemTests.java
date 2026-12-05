@@ -14,6 +14,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.inventory.TransientCraftingContainer;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.item.crafting.RecipeType;
 
@@ -113,9 +114,36 @@ public class RecordItemTests implements FabricGameTest {
     }
 
     @GameTest(template = EMPTY_STRUCTURE)
+    public void cloningRecipeRejectsExtraItems(final GameTestHelper helper) {
+        check(recipeFor(helper, grid(
+            new ItemStack(ModItems.RECORD_WRITABLE.get()), burnedWritable(), new ItemStack(Items.DIRT)
+        )).isEmpty(), "matched with an extra item");
+        check(recipeFor(helper, grid(
+            new ItemStack(ModItems.RECORD_WRITABLE.get()), burnedWritable(), new ItemStack(ModItems.RECORD_WRITABLE.get())
+        )).isEmpty(), "matched with an extra writable record");
+        check(recipeFor(helper, grid(
+            new ItemStack(ModItems.RECORD_WRITABLE.get()), burnedWritable(), burnedWritable()
+        )).isEmpty(), "matched with an extra burned record");
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
     public void writableRecordStackSize(final GameTestHelper helper) {
         check(new ItemStack(ModItems.RECORD_WRITABLE.get()).getMaxStackSize() == 16, "empty writable records don't stack to 16");
         check(burnedWritable().getMaxStackSize() == 1, "burned records stack");
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void inspectingWritableRecordsAddsNoTag(final GameTestHelper helper) {
+        final ItemStack record = new ItemStack(ModItems.RECORD_WRITABLE.get());
+        record.hasFoil();
+        record.getHoverName();
+        record.getMaxStackSize();
+
+        check(record.getTag() == null, "inspecting a writable record gave it the tag " + record.getTag());
+        check(ItemStack.isSameItemSameTags(record, new ItemStack(ModItems.RECORD_WRITABLE.get())),
+            "an inspected writable record no longer stacks with a new one");
         helper.succeed();
     }
 

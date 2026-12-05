@@ -3,13 +3,17 @@ package com.cstav.evenmoreinstruments.gametest;
 import com.cstav.evenmoreinstruments.EMIMain;
 import com.cstav.evenmoreinstruments.item.ModItems;
 import com.cstav.evenmoreinstruments.item.emirecord.BurnedRecordItem;
+import com.cstav.evenmoreinstruments.item.emirecord.EMIRecordItem;
+import com.cstav.evenmoreinstruments.item.emirecord.RecordRepository;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
@@ -19,6 +23,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Optional;
 
 import static com.cstav.evenmoreinstruments.gametest.EMIGameTestUtil.*;
 
@@ -75,6 +80,44 @@ public class RecordCommandTests implements FabricGameTest {
 
         check(BUILT_IN.equals(record.getOrCreateTag().getString(BurnedRecordItem.BURNED_MEDIA_TAG)), "BurnedMedia not set");
         check(record.getMaxStackSize() == 1, "burned record still stacks");
+
+        logout(player);
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE, batch = BATCH)
+    public void burnFindsRecordInOffHand(final GameTestHelper helper) throws CommandSyntaxException {
+        final ServerPlayer player = player(helper, 1, 1);
+        final ItemStack record = new ItemStack(ModItems.RECORD_WRITABLE.get());
+        hold(player, ItemStack.EMPTY);
+        player.setItemInHand(InteractionHand.OFF_HAND, record);
+
+        run(player, "emirecord burn " + BUILT_IN);
+        check(BUILT_IN.equals(record.getOrCreateTag().getString(BurnedRecordItem.BURNED_MEDIA_TAG)),
+            "the off hand's record was not burned");
+
+        logout(player);
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE, batch = BATCH)
+    public void saveStoresACopy(final GameTestHelper helper) throws CommandSyntaxException {
+        final ServerPlayer player = player(helper, 1, 1);
+        final ItemStack record = new ItemStack(ModItems.RECORD_WRITABLE.get());
+        // Not writable, so burned
+        final CompoundTag channel = record.getOrCreateTagElement(EMIRecordItem.CHANNEL_TAG);
+        channel.putString(EMIRecordItem.INSTRUMENT_ID_TAG, "gametest:before");
+        hold(player, record);
+
+        run(player, "emirecord save gametest:detached");
+        channel.putString(EMIRecordItem.INSTRUMENT_ID_TAG, "gametest:after");
+
+        final Optional<CompoundTag> saved = RecordRepository.getRecord(new ResourceLocation("gametest", "detached"));
+        run(player, "emirecord remove gametest:detached");
+
+        check(saved.isPresent(), "saved record not found");
+        check("gametest:before".equals(saved.get().getString(EMIRecordItem.INSTRUMENT_ID_TAG)),
+            "changing the record's item changed the saved record");
 
         logout(player);
         helper.succeed();
