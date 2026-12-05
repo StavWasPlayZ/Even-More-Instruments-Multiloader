@@ -2,8 +2,9 @@
 # Usage: start-client.sh [-w <workspace>] <argv file> <run dir> <log> [extra args]
 # Opens the game without focus, silently on the given Hyprland workspace (9 by default; GI uses 8), then waits
 # until its sound engine has started. On Omarchy, the workspace is switched to the dwindle layout first, so the
-# game windows tile side by side.
+# game windows tile side by side. Refuses to start when the gi_test audio sink is missing.
 T=$(cd "$(dirname "$0")" && pwd)
+source "$T/audio-sink.sh" # checked here too, as launch-java.sh's refusal would only reach Hyprland
 WS=9
 if [ "$1" = "-w" ]; then
     WS=$2

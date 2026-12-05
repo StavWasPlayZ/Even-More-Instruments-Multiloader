@@ -22,7 +22,7 @@ Linux only, like GI's:
 | Capturing client argv | `/proc/<pid>/cmdline` | Linux |
 | `start-client.sh` | Hyprland (`hyprctl`) to open the game without focus on a given workspace; Omarchy (`omarchy`) to switch it to dwindle | Linux + Hyprland |
 | `start-server.sh` | `setsid`, `mkfifo`, `pgrep` | Linux |
-| `emi_test` audio sink | PipeWire or PulseAudio (`pactl`, `PIPEWIRE_NODE`) | Linux |
+| `gi_test` audio sink | PipeWire or PulseAudio (`pactl`, `PULSE_SINK`, `PIPEWIRE_NODE`) | Linux |
 
 ## Layout
 
@@ -32,7 +32,8 @@ Linux only, like GI's:
 | `fabric/`, `neoforge/`, `res-fabric/`, `res-neoforge/` | Loader entrypoints and mod metadata (mod id `emidriver`) |
 | `dump.init.gradle` | Gradle init script adding `emiDump`, which writes the compile classpaths to `build/dump/` |
 | `build.sh` | Compiles the jars into `build/` and installs them into `fabric/run/mods` and `neoforge/run/mods` |
-| `launch-gradle.sh`, `launch-java.sh`, `start-client.sh` | Launch clients without focus on Hyprland workspace 9 (`-w <workspace>` picks another), game audio on the `emi_test` sink |
+| `launch-gradle.sh`, `launch-java.sh`, `start-client.sh` | Launch clients without focus on Hyprland workspace 9 (`-w <workspace>` picks another), game audio on the `gi_test` sink (they refuse to start without it) |
+| `audio-sink.sh` | Sourced by the client launchers: checks that the `gi_test` sink exists and routes audio to it |
 | `start-server.sh` | Starts a dev dedicated server with `nogui` on either loader, console through a FIFO |
 | `send.sh` | Sends commands to a running client and prints its output |
 | `fixture-w.sh` | Builds Fixture W (world `EMI Test`, looper L) on a running client |
@@ -46,7 +47,7 @@ another), so GI's checkout can be on any branch. From the repo root:
 ```sh
 JAVA_HOME=$HOME/.jdks/openjdk-23.0.2 ./gradlew -I tools/test-driver/dump.init.gradle :fabric:emiDump :neoforge:emiDump
 tools/test-driver/build.sh
-pactl load-module module-null-sink sink_name=emi_test   # keep game audio off the speakers
+pactl load-module module-null-sink sink_name=gi_test   # once, if missing; GI's driver uses the same sink
 ```
 
 Once the jar is in `fabric/run/mods`, a plain `./gradlew :fabric:runClient` loads the driver too. To launch
@@ -196,4 +197,4 @@ echo stop > fabric/run/console.fifo
 - The driver depends on GI's `Driver` internals (`handle`, `log`, `sample`, `out`, `sampling`), reached by
   reflection. If GI changes them, the driver stops at start with a message naming `gidriver.Driver`.
 - Afterwards, remove the jars from `fabric/run/mods` and `neoforge/run/mods` so normal dev runs don't load the
-  driver, and unload the `emi_test` sink.
+  driver. Leave the `gi_test` sink loaded: GI's driver uses it too.
