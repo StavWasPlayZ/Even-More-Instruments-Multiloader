@@ -621,7 +621,7 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
 
         player.level()
             .getBlockEntity(looperPos, ModBlockEntities.LOOPER.get())
-            .filter((lbe) -> lbe.lockedBy.equals(player))
+            .filter((lbe) -> lbe.isLockedBy(player))
             .ifPresent((lbe) -> {
                 lbe.reset();
                 lbe.getLooperData().putBoolean(RECORDING_TAG, false);

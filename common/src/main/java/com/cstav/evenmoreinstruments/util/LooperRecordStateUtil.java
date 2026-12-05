@@ -85,8 +85,11 @@ public class LooperRecordStateUtil {
 
             LooperUtil.setRecording(player, lbe.getBlockPos());
         } else {
-            if (!lbe.isLockedBy(player))
+            // Recording only starts with the first note
+            if (!lbe.isLockedBy(player)) {
+                LooperUtil.setNotRecording(player);
                 return;
+            }
 
             lbe.lock();
 
