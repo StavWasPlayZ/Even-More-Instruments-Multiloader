@@ -30,6 +30,19 @@ public class ForgeModDataHelper implements IModDataHelper {
     }
 
     @Override
+    public CompoundTag readModTag(final BlockEntity blockEntity) {
+        return blockEntity.getPersistentData().getCompound(EMIMain.MODID);
+    }
+
+    @Override
+    public void removeModTagIfEmpty(final BlockEntity blockEntity) {
+        final CompoundTag persistentData = blockEntity.getPersistentData();
+        if (persistentData.getCompound(EMIMain.MODID).isEmpty()) {
+            persistentData.remove(EMIMain.MODID);
+        }
+    }
+
+    @Override
     public void setModTag(final BlockEntity blockEntity, final CompoundTag tag) {
         blockEntity.getPersistentData().put(EMIMain.MODID, tag);
     }

@@ -1,10 +1,8 @@
 package com.cstav.evenmoreinstruments.util;
 
-import com.cstav.evenmoreinstruments.EMIMain;
 import com.cstav.evenmoreinstruments.block.blockentity.LooperBlockEntity;
 import com.cstav.evenmoreinstruments.networking.EMIPacketHandler;
 import com.cstav.evenmoreinstruments.networking.packet.LooperUnplayablePacket;
-import com.cstav.evenmoreinstruments.networking.packet.SyncModTagPacket;
 import com.cstav.genshinstrument.util.InstrumentEntityData;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -46,12 +44,13 @@ public class LooperRecordStateUtil {
 
         final LooperBlockEntity lbe = LooperUtil.getFromBlockInstrument(player.level(), instrumentBlock);
         if (lbe == null) {
+            LooperUtil.syncModTag(player, instrumentBlock);
             notifyLooperUnplayable(player);
             return;
         }
 
         changeRecordingState(player, lbe, () -> LooperUtil.remLooperTag(instrumentBlock), recording);
-        EMIPacketHandler.sendToClient(new SyncModTagPacket(EMIMain.modTag(instrumentBlock), instrumentBlockPos), player);
+        LooperUtil.syncModTag(player, instrumentBlock);
     }
 
     public static void handleItem(ServerPlayer player, InteractionHand hand, boolean recording) {

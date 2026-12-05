@@ -4,6 +4,9 @@ import com.cstav.evenmoreinstruments.EMIMain;
 import com.cstav.evenmoreinstruments.block.blockentity.LooperBlockEntity;
 import com.cstav.evenmoreinstruments.block.partial.IDoubleBlock;
 import com.cstav.evenmoreinstruments.item.emirecord.EMIRecordItem;
+import com.cstav.evenmoreinstruments.networking.EMIPacketHandler;
+import com.cstav.evenmoreinstruments.networking.packet.SyncModTagPacket;
+import com.cstav.evenmoreinstruments.platform.Services;
 import com.cstav.genshinstrument.event.InstrumentPlayedEvent.InstrumentPlayedEventArgs;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -11,13 +14,14 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtUtils;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -29,20 +33,65 @@ public class LooperUtil {
 
     // Handle instrument's looper tag
     public static boolean hasLooperTag(final ItemStack instrument) {
-        return hasLooperTag(EMIMain.modTag(instrument));
+        return !looperTag(instrument).isEmpty();
     }
     public static boolean hasLooperTag(final BlockEntity instrument) {
-        return hasLooperTag(EMIMain.modTag(instrument));
-    }
-    private static boolean hasLooperTag(final CompoundTag modTag) {
-        return modTag.contains(LOOPER_TAG, CompoundTag.TAG_COMPOUND) && !modTag.getCompound(LOOPER_TAG).isEmpty();
+        return !looperTag(instrument).isEmpty();
     }
 
+    /**
+     * Removes the looper tag, and the mod tag with it if nothing else lives in it
+     */
     public static void remLooperTag(final ItemStack instrument) {
-        EMIMain.modTag(instrument).remove(LOOPER_TAG);
+        final CompoundTag modTag = instrument.getTagElement(EMIMain.MODID);
+        if (modTag == null)
+            return;
+
+        modTag.remove(LOOPER_TAG);
+        if (modTag.isEmpty()) {
+            instrument.removeTagKey(EMIMain.MODID);
+        }
     }
+    /**
+     * Removes the looper tag from the instrument and, for an {@link IDoubleBlock}, from its other half.
+     * The mod tag goes with it if nothing else lives in it.
+     * @see #syncModTag
+     */
     public static void remLooperTag(final BlockEntity instrument) {
-        EMIMain.modTag(instrument).remove(LOOPER_TAG);
+        for (final BlockEntity half : withOtherHalf(instrument)) {
+            Services.modData().readModTag(half).remove(LOOPER_TAG);
+            Services.modData().removeModTagIfEmpty(half);
+            half.setChanged();
+        }
+    }
+
+    /**
+     * Sends the block instrument's mod tag, and its other half's, to the player's client
+     */
+    public static void syncModTag(final ServerPlayer player, final BlockEntity instrument) {
+        for (final BlockEntity half : withOtherHalf(instrument)) {
+            EMIPacketHandler.sendToClient(
+                new SyncModTagPacket(Services.modData().readModTag(half), half.getBlockPos()), player
+            );
+        }
+    }
+
+    /**
+     * @return The instrument together with its other half's block entity if it is an {@link IDoubleBlock}
+     */
+    private static List<BlockEntity> withOtherHalf(final BlockEntity instrument) {
+        final IDoubleBlock doubleBlock = IDoubleBlock.of(instrument);
+        if (doubleBlock == null)
+            return List.of(instrument);
+
+        final Level level = instrument.getLevel();
+        final BlockPos otherPos = doubleBlock.getOtherBlock(instrument.getBlockState(), instrument.getBlockPos(), level);
+        //noinspection DataFlowIssue
+        final BlockEntity other = (otherPos == null) ? null : level.getBlockEntity(otherPos);
+
+        return (other == null)
+                ? List.of(instrument)
+                : List.of(instrument, other);
     }
 
     public static void createLooperTag(final ItemStack instrument, final BlockPos looperPos) {
@@ -65,7 +114,7 @@ public class LooperUtil {
         return (modTag == null) ? new CompoundTag() : looperTag(modTag);
     }
     public static CompoundTag looperTag(final BlockEntity instrument) {
-        return looperTag(EMIMain.modTag(instrument));
+        return looperTag(Services.modData().readModTag(instrument));
     }
     public static CompoundTag looperTag(final CompoundTag parentTag) {
         return parentTag.contains(LOOPER_TAG, CompoundTag.TAG_COMPOUND)
@@ -111,20 +160,7 @@ public class LooperUtil {
     }
     @Nullable
     public static LooperBlockEntity getFromBlockInstrument(final Level level, final BlockEntity instrument) {
-        return getFromInstrument(level, LooperUtil.looperTag(instrument), () -> {
-            LooperUtil.remLooperTag(instrument);
-
-            final BlockPos pos = instrument.getBlockPos();
-            final BlockState state = level.getBlockState(pos);
-            if (!(state.getBlock() instanceof IDoubleBlock doubleBlock))
-                return;
-
-            final BlockPos otherPos = doubleBlock.getOtherBlock(state, pos, level);
-            final BlockEntity other = (otherPos == null) ? null : level.getBlockEntity(otherPos);
-            if (other != null) {
-                LooperUtil.remLooperTag(other);
-            }
-        });
+        return getFromInstrument(level, LooperUtil.looperTag(instrument), () -> LooperUtil.remLooperTag(instrument));
     }
     /**
      * Attempts to get the looper pointed out by {@code looperData}. Removes its reference if not found.

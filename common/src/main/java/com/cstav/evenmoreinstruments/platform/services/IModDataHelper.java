@@ -25,6 +25,15 @@ public interface IModDataHelper {
      * @return The block entity's EMI tag, holding e.g. an instrument's looper link
      */
     CompoundTag getModTag(BlockEntity blockEntity);
+    /**
+     * @return The block entity's EMI tag without creating it. If it has none, an empty compound
+     * whose modifications don't persist
+     */
+    CompoundTag readModTag(BlockEntity blockEntity);
+    /**
+     * Drops the block entity's EMI tag if nothing lives in it
+     */
+    void removeModTagIfEmpty(BlockEntity blockEntity);
 
     void setModTag(BlockEntity blockEntity, CompoundTag tag);
 

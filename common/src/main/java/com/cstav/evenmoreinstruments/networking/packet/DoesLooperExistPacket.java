@@ -1,6 +1,5 @@
 package com.cstav.evenmoreinstruments.networking.packet;
 
-import com.cstav.evenmoreinstruments.EMIMain;
 import com.cstav.evenmoreinstruments.block.blockentity.LooperBlockEntity;
 import com.cstav.evenmoreinstruments.networking.EMIPacketHandler;
 import com.cstav.evenmoreinstruments.util.LooperUtil;
@@ -47,42 +46,52 @@ public class DoesLooperExistPacket implements IModPacket {
     @Override
     public void handle(final Player lPlayer) {
         final ServerPlayer player = (ServerPlayer) lPlayer;
-        final Level level = player.level();
 
-        LooperBlockEntity looperBE;
+        final boolean looperMissing = hand
+            .map(interactionHand -> isItemLooperMissing(player, interactionHand))
+            .orElseGet(() -> isBlockLooperMissing(player));
 
-        if (hand.isPresent()) {
-            final ItemStack instrumentItem = player.getItemInHand(hand.get());
-            looperBE = LooperUtil.getFromItemInstrument(level, instrumentItem);
-
-            // For items, also check if we are too far away
-            if ((looperBE != null) && !looperBE.getBlockPos().closerToCenterThan(player.position(), MAX_RECORD_DIST)) {
-                looperBE = null;
-                LooperUtil.remLooperTag(instrumentItem);
-            }
-        } else {
-            final BlockPos instrumentBlockPos = InstrumentEntityData.getBlockPos(player);
-            if (instrumentBlockPos == null)
-                return;
-
-            final BlockEntity instrumentBlockEntity = level.getBlockEntity(instrumentBlockPos);
-            if (instrumentBlockEntity == null)
-                return;
-
-            looperBE = LooperUtil.getFromBlockInstrument(level, instrumentBlockEntity);
-
-            // Manually update the tag removal for the client
-            if (looperBE == null) {
-                EMIPacketHandler.sendToClient(
-                    new SyncModTagPacket(EMIMain.modTag(instrumentBlockEntity), instrumentBlockPos), player
-                );
-            }
-
-        }
-
-        if (looperBE == null) {
+        if (looperMissing) {
             EMIPacketHandler.sendToClient(new LooperUnplayablePacket(), player);
         }
+    }
+
+    /**
+     * @return Whether the item instrument's looper is gone or too far away. The instrument is unpaired if so.
+     */
+    private static boolean isItemLooperMissing(final ServerPlayer player, final InteractionHand hand) {
+        final ItemStack instrumentItem = player.getItemInHand(hand);
+        final LooperBlockEntity looperBE = LooperUtil.getFromItemInstrument(player.level(), instrumentItem);
+        if (looperBE == null)
+            return true;
+
+        // For items, also check if we are too far away
+        if (looperBE.getBlockPos().closerToCenterThan(player.position(), MAX_RECORD_DIST))
+            return false;
+
+        LooperUtil.remLooperTag(instrumentItem);
+        return true;
+    }
+
+    /**
+     * @return Whether the block instrument's looper is gone. The instrument is unpaired if so.
+     */
+    private static boolean isBlockLooperMissing(final ServerPlayer player) {
+        final BlockPos instrumentBlockPos = InstrumentEntityData.getBlockPos(player);
+        if (instrumentBlockPos == null)
+            return false;
+
+        final Level level = player.level();
+        final BlockEntity instrumentBlockEntity = level.getBlockEntity(instrumentBlockPos);
+        if (instrumentBlockEntity == null)
+            return false;
+
+        if (LooperUtil.getFromBlockInstrument(level, instrumentBlockEntity) != null)
+            return false;
+
+        // Manually update the tag removal for the client
+        LooperUtil.syncModTag(player, instrumentBlockEntity);
+        return true;
     }
 
 }

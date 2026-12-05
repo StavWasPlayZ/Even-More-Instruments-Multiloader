@@ -29,6 +29,17 @@ public class FabricModDataHelper implements IModDataHelper {
     }
 
     @Override
+    public CompoundTag readModTag(final BlockEntity blockEntity) {
+        return getModTag(blockEntity);
+    }
+
+    /**
+     * The EMI tag is the persistent data itself, which is only saved when it holds something
+     */
+    @Override
+    public void removeModTagIfEmpty(final BlockEntity blockEntity) {}
+
+    @Override
     public void setModTag(final BlockEntity blockEntity, final CompoundTag tag) {
         ((InjectedBlockEntity) blockEntity).evenmoreinstruments$setModTag(tag);
     }
