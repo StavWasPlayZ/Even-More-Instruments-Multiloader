@@ -234,7 +234,6 @@ public class LegacyDataTests {
 
         final BlockEntity be = helper.getBlockEntity(instrument, BlockEntity.class);
         final HolderLookup.Provider registries = helper.getLevel().registryAccess();
-        //noinspection DataFlowIssue
         final CompoundTag saved = be.saveWithFullMetadata(registries).merge(parse(oldData));
 
         final BlockEntity loaded = BlockEntity.loadStatic(be.getBlockPos(), be.getBlockState(), saved, registries);

@@ -13,6 +13,7 @@ import net.minecraft.core.BlockPos;
  * {@code evenmoreinstruments} and {@code evenmoreinstruments:instrument_caps}. Block entities move it over
  * as they load; the player's recording state was session state and is dropped.
  */
+@SuppressWarnings("UnstableApiUsage")
 public final class ModAttachments {
     private ModAttachments() {}
 
