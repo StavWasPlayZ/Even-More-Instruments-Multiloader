@@ -422,9 +422,21 @@ public class LegacyDataTests {
 
     @GameTest
     public void portNeoForgeLooperWithDataVersionMovesToRoot(final GameTestHelper helper) {
-        checkMovedLooper(helper, loadLooper(helper, "{NeoForgeData: {Ticks: 7, Recording: 0b, RecordDataVersion: "
-            + currentDataVersion() + ", Record: " + PORT_RECORD + "}}"));
+        final String oldData = "{NeoForgeData: {Ticks: 7, Recording: 0b, RecordDataVersion: "
+            + currentDataVersion() + ", Record: " + PORT_RECORD + "}}";
+        checkMovedLooper(helper, loadLooper(helper, oldData));
+        checkNeoForgeDataDropped(oldData);
         helper.succeed();
+    }
+
+    /**
+     * NeoForge drops {@link LooperBlockEntity#LEGACY_KEYS} from the looper's persistent data,
+     * which a Fabric GameTest can't load: check that they cover all of {@code oldData}'s
+     */
+    private static void checkNeoForgeDataDropped(final String oldData) {
+        final CompoundTag neoForgeData = parse(oldData).getCompoundOrEmpty(LegacyBlockEntityData.NEOFORGE_DATA_TAG);
+        LooperBlockEntity.LEGACY_KEYS.forEach(neoForgeData::remove);
+        check(neoForgeData.isEmpty(), "old looper data left in NeoForge's persistent data: " + neoForgeData);
     }
 
     /**

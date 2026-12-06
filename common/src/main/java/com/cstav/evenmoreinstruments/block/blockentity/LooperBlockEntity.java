@@ -77,8 +77,8 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
      * The keys EMI saved the looper's data under before 6.2, in NeoForge's persistent data among others.
      * See {@link LegacyBlockEntityData}
      */
-    private static final List<String> LEGACY_KEYS = List.of(
-        RECORD_TAG, RECORDING_TAG, TICKS_TAG,
+    public static final List<String> LEGACY_KEYS = List.of(
+        RECORD_TAG, RECORD_DATA_VERSION_TAG, RECORDING_TAG, TICKS_TAG,
         "channel", "recording", "ticks", "repeatTick",
         EMIMain.MODID
     );
