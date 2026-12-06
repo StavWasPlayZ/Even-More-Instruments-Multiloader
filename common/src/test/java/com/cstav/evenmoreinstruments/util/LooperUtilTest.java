@@ -2,8 +2,8 @@ package com.cstav.evenmoreinstruments.util;
 
 import com.cstav.evenmoreinstruments.block.blockentity.LooperBlockEntity;
 import com.cstav.evenmoreinstruments.item.emirecord.EMIRecordItem;
-import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Field;
@@ -15,58 +15,57 @@ import static org.junit.jupiter.api.Assertions.*;
 class LooperUtilTest {
 
     @Test
-    void looperTagReturnsTheStoredCompound() {
-        final CompoundTag looperTag = new CompoundTag();
-        final CompoundTag parent = new CompoundTag();
-        parent.put(LooperUtil.LOOPER_TAG, looperTag);
+    void legacyLooperGivesUpItsFootage() {
+        final CompoundTag note = new CompoundTag();
+        note.putInt("pitch", 2);
+        note.putFloat("volume", .5f);
+        note.putInt("soundIndex", 1);
+        note.putString("soundType", "evenmoreinstruments:guitar_note_0");
+        note.putInt("timestamp", 4);
+        final ListTag notes = new ListTag();
+        notes.add(note);
 
-        assertSame(looperTag, LooperUtil.looperTag(parent));
+        final CompoundTag channel = new CompoundTag();
+        channel.putString("instrumentId", "evenmoreinstruments:guitar");
+        channel.put("notes", notes);
+
+        final CompoundTag looperData = new CompoundTag();
+        looperData.put("channel", channel);
+        looperData.putInt("repeatTick", 10);
+        looperData.putInt("ticks", 3);
+        looperData.putBoolean("recording", false);
+
+        final CompoundTag migrated = LooperUtil.migrateLegacyLooper(looperData).orElseThrow();
+
+        final CompoundTag expectedNote = new CompoundTag();
+        expectedNote.putInt(EMIRecordItem.PITCH_TAG, 2);
+        expectedNote.putFloat(EMIRecordItem.VOLUME_TAG, .5f);
+        expectedNote.putInt(EMIRecordItem.SOUND_INDEX_TAG, 1);
+        expectedNote.putString(EMIRecordItem.SOUND_TYPE_TAG, "evenmoreinstruments:guitar_note_0");
+        expectedNote.putInt(EMIRecordItem.TIMESTAMP_TAG, 4);
+        final ListTag expectedNotes = new ListTag();
+        expectedNotes.add(expectedNote);
+
+        final CompoundTag expectedChannel = new CompoundTag();
+        expectedChannel.putString(EMIRecordItem.INSTRUMENT_ID_TAG, "evenmoreinstruments:guitar");
+        expectedChannel.put(EMIRecordItem.NOTES_TAG, expectedNotes);
+        expectedChannel.putBoolean(EMIRecordItem.WRITABLE_TAG, false);
+        expectedChannel.putInt(EMIRecordItem.REPEAT_TICK_TAG, 10);
+        assertEquals(expectedChannel, migrated);
+
+        final CompoundTag expectedLooper = new CompoundTag();
+        expectedLooper.putInt(LooperBlockEntity.TICKS_TAG, 3);
+        expectedLooper.putBoolean(LooperBlockEntity.RECORDING_TAG, false);
+        assertEquals(expectedLooper, looperData, "The looper keeps its own state under the current keys");
     }
 
     @Test
-    void looperTagIsEmptyWhenMissing() {
-        final CompoundTag parent = new CompoundTag();
+    void currentLooperIsNotLegacy() {
+        final CompoundTag looperData = new CompoundTag();
+        looperData.putInt(LooperBlockEntity.TICKS_TAG, 3);
 
-        assertTrue(LooperUtil.looperTag(parent).isEmpty());
-        assertFalse(parent.contains(LooperUtil.LOOPER_TAG), "Reading doesn't create the tag");
-    }
-
-    @Test
-    void looperTagIsEmptyWhenOfAnotherType() {
-        final CompoundTag parent = new CompoundTag();
-        parent.putString(LooperUtil.LOOPER_TAG, "not a compound");
-
-        assertTrue(LooperUtil.looperTag(parent).isEmpty());
-    }
-
-    @Test
-    void readsTheLooperPosition() {
-        final BlockPos pos = new BlockPos(12, -40, 300);
-
-        assertEquals(pos, LooperUtil.getLooperPos(looperTagAt(pos)));
-    }
-
-    @Test
-    void looperPositionDefaultsToTheOrigin() {
-        assertEquals(BlockPos.ZERO, LooperUtil.getLooperPos(new CompoundTag()));
-    }
-
-    @Test
-    void isSameBlockComparesThePosition() {
-        final BlockPos pos = new BlockPos(1, 2, 3);
-        final CompoundTag looperTag = looperTagAt(pos);
-
-        assertTrue(LooperUtil.isSameBlock(looperTag, pos));
-        assertFalse(LooperUtil.isSameBlock(looperTag, pos.above()));
-    }
-
-    @Test
-    void isSameBlockNeedsAPosition() {
-        final CompoundTag looperTag = new CompoundTag();
-        assertFalse(LooperUtil.isSameBlock(looperTag, BlockPos.ZERO));
-
-        looperTag.putInt(LooperUtil.POS_TAG, 0);
-        assertFalse(LooperUtil.isSameBlock(looperTag, BlockPos.ZERO));
+        assertTrue(LooperUtil.migrateLegacyLooper(looperData).isEmpty());
+        assertEquals(1, looperData.size(), "Reading doesn't change a current looper");
     }
 
     @Test
@@ -87,11 +86,5 @@ class LooperUtilTest {
             entry("channel", EMIRecordItem.CHANNEL_TAG),
             entry("repeatTick", EMIRecordItem.REPEAT_TICK_TAG)
         ), field.get(null));
-    }
-
-    private static CompoundTag looperTagAt(final BlockPos pos) {
-        final CompoundTag looperTag = new CompoundTag();
-        CommonUtil.writeBlockPos(looperTag, LooperUtil.POS_TAG, pos);
-        return looperTag;
     }
 }
