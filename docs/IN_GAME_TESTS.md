@@ -308,12 +308,18 @@ Findings:
 1. NeoForge: block instruments (keyboard on its stand, koto) don't pose the arms; item instruments do, and Fabric
    poses both. EMI has no pose code: GI's `ClientEvents.poseForBlockInstrument` needs the client's
    `InstrumentEntityData` block position (sent to GI).
-2. `/emirecord` errors taking an `Identifier` argument (`record_invalid`, `invalid_namespace`, `illegal_name`)
-   fail to encode ("This value needs to be parsed as component"); the player sees "Can't deliver chat message".
-3. Fabric API 0.141 sorts modded creative tabs by namespace, so EMI's tab precedes GI's on Fabric (cosmetic).
-4. `item/trombone(_played).json` lack a `particle` texture (1.21.11 warns).
-5. Driver: `EmiDriver.MC` is captured at mod construction, which NeoForge 21.11 runs before `Minecraft` exists
-   (mod load fails); `fixture-w.sh` uses pre-1.21.11 game rule names; `creativetab list` shows no Fabric page.
+2. **Fixed** in `74b8f6b` (re-run on a Fabric dedicated server: all four errors arrive in chat; also on 1.21.1,
+   where `RecordCommandTests` showed the same failure). `/emirecord` errors taking an `Identifier` argument
+   (`record_invalid`, `invalid_namespace`, `illegal_name`) fail to encode ("This value needs to be parsed as
+   component"); the player sees "Can't deliver chat message".
+3. **Not fixed.** Fabric API 0.141 sorts modded creative tabs by namespace, so EMI's tab precedes GI's on Fabric
+   (cosmetic). Its `CreativeModeTabsMixin` pages tabs by `shouldDisplay`, then namespace and path, with no API to
+   order a tab after another; only a mixin against Fabric API's could change it.
+4. **Fixed** in `fb4e427` (no `Missing texture` lines on either loader). `item/trombone(_played).json` lack a
+   `particle` texture (1.21.11 warns).
+5. **Fixed** in `85398a2` (the driver loads on a NeoForge client; Fabric lists pages). Driver: `EmiDriver.MC`
+   is captured at mod construction, which NeoForge 21.11 runs before `Minecraft` exists (mod load fails);
+   `fixture-w.sh` uses pre-1.21.11 game rule names; `creativetab list` shows no Fabric page.
 
 PORT_TESTING section 3 rows applied to 1.21.11:
 - Networking (`ProtocolPayload` registers both handlers, packets unchanged at 2.0): E3, E6 on both loaders, NeoForge
