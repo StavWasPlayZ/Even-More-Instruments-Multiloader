@@ -287,7 +287,7 @@ NeoForge 21.11.48, GI 5.2 from Maven local, Architectury 19.0.1. Clients on work
 | E2.1/E2.4 every instrument opens and plays | PASS | PASS |
 | E2.7 Cycle Instrument Sound | - | PASS |
 | E2.10/E2.11 koto, keyboard, keyboard stand | PASS | PASS |
-| E2.12 block instrument pose | PASS* - arms forward (keyboard stand), for a human | FAIL - arms stay down on the keyboard stand and koto; item instruments pose. GI's block pose path (Finding 1) |
+| E2.12 block instrument pose | PASS* - arms forward (keyboard stand, also shot at 45°), for a human | PASS* - re-run at `b85a984` with the camera at about 45° side/front: arms forward on the keyboard stand and the koto, as on Fabric; for a human. The first run's FAIL was a camera-angle artifact (Finding 1) |
 | Block removal (`preRemoveSideEffects`, `affectNeighborsAfterRemoval`) | PASS - looper record drops on break, `setblock … destroy` and TNT (not on plain `/setblock`, like vanilla's jukebox); stand drops its keyboard; one keyboard/koto half removes the other | PASS - same |
 | E3.1-E3.3 record by button and key, play back | PASS | PASS |
 | E4.1 looping toggle, sneak-eject | PASS | PASS |
@@ -305,9 +305,11 @@ NeoForge 21.11.48, GI 5.2 from Maven local, Architectury 19.0.1. Clients on work
 | E9 | HUMAN | HUMAN |
 
 Findings:
-1. NeoForge: block instruments (keyboard on its stand, koto) don't pose the arms; item instruments do, and Fabric
-   poses both. EMI has no pose code: GI's `ClientEvents.poseForBlockInstrument` needs the client's
-   `InstrumentEntityData` block position (sent to GI).
+1. **Not a bug** (re-run at `b85a984`). The first run reported that NeoForge block instruments (keyboard on its stand,
+   koto) didn't pose the arms. That was a camera-angle artifact: the block pose only raises both arms forward,
+   which a straight-on front shot foreshortens, and that shot was also taken from farther away than Fabric's.
+   GI confirmed the client has the block position and its bridge poses both arms. With the camera at about 45°
+   side/front, both loaders show the arms forward on the keyboard stand and the koto.
 2. **Fixed** in `74b8f6b` (re-run on a Fabric dedicated server: all four errors arrive in chat; also on 1.21.1,
    where `RecordCommandTests` showed the same failure). `/emirecord` errors taking an `Identifier` argument
    (`record_invalid`, `invalid_namespace`, `illegal_name`) fail to encode ("This value needs to be parsed as
