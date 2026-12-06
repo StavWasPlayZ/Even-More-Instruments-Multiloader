@@ -228,7 +228,8 @@ public class LegacyDataTests {
         final ItemStack record = stack(helper, PORT_RECORD);
 
         check(PORT_NOTES.equals(notesOf(record)), "1.21.1 record's notes not read: " + record);
-        check(record.get(ModDataComponents.CHANNEL.get()).repeatTick().equals(Optional.of(REPEAT_TICK)), "1.21.1 record's RepeatTick not read");
+        final RecordChannel channel = record.get(ModDataComponents.CHANNEL.get());
+        check(channel != null && channel.repeatTick().equals(Optional.of(REPEAT_TICK)), "1.21.1 record's RepeatTick not read");
         helper.succeed();
     }
 
