@@ -275,7 +275,7 @@ public final class EmiDriver {
             case "be" -> onServer(lvl -> describeBlockEntity(lvl, pos(a, 1)));
             case "player" -> onServerPlayer(sp -> {
                 log("player " + sp.getName().getString() + " pos=" + sp.blockPosition().toShortString() + " sneaking=" + sp.isShiftKeyDown()
-                    + " slot=" + sp.getInventory().selected + " gamemode=" + sp.gameMode.getGameModeForPlayer());
+                    + " slot=" + sp.getInventory().getSelectedSlot() + " gamemode=" + sp.gameMode.getGameModeForPlayer());
                 log("  emi recordingLooper=" + LooperRecordEntityData.getLooperPos(sp));
                 log("  gi=" + InstrumentEntityData.getOpenState(sp) + " open=" + InstrumentEntityData.isOpen(sp));
                 log("  main=" + stack(sp.getMainHandItem()));
