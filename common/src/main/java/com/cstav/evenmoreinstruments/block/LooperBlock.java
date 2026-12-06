@@ -2,13 +2,11 @@ package com.cstav.evenmoreinstruments.block;
 
 import com.cstav.evenmoreinstruments.block.blockentity.LooperBlockEntity;
 import com.cstav.evenmoreinstruments.block.blockentity.ModBlockEntities;
-import com.cstav.evenmoreinstruments.block.partial.IRedstoneWireConnector;
 import com.cstav.evenmoreinstruments.block.util.LooperInteractionRunnable;
 import com.cstav.evenmoreinstruments.criteria.ModCriteria;
 import com.cstav.evenmoreinstruments.item.emirecord.EMIRecordItem;
 import com.cstav.evenmoreinstruments.util.LooperUtil;
 import com.cstav.genshinstrument.item.InstrumentItem;
-import com.mojang.serialization.MapCodec;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -42,14 +40,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 import java.util.function.Function;
 
-public class LooperBlock extends Block implements EntityBlock, IRedstoneWireConnector {
-    public static final MapCodec<LooperBlock> CODEC = simpleCodec(LooperBlock::new);
-
-    @Override
-    protected @NotNull MapCodec<? extends Block> codec() {
-        return CODEC;
-    }
-
+public class LooperBlock extends Block implements EntityBlock {
     /**
      * Redstone signal above this level will cause the looper to play.
      * Otherwise, will cycle play state.
@@ -206,9 +197,8 @@ public class LooperBlock extends Block implements EntityBlock, IRedstoneWireConn
             heldStack.shrink(1);
 
         if (!lbe.hasFootage()) {
-            pPlayer.displayClientMessage(
-                Component.translatable("evenmoreinstruments.record.no_footage"),
-                true
+            pPlayer.sendOverlayMessage(
+                Component.translatable("evenmoreinstruments.record.no_footage")
             );
         }
 
@@ -217,9 +207,8 @@ public class LooperBlock extends Block implements EntityBlock, IRedstoneWireConn
     protected InteractionResult validateRecordPresence(BlockState pState, Level pLevel, BlockPos pPos, Player pPlayer,
                                                        LooperBlockEntity lbe, ItemStack heldStack, BlockHitResult pHit) {
         if (!pState.getValue(RECORD_IN)) {
-            pPlayer.displayClientMessage(
-                Component.translatable("evenmoreinstruments.looper.no_record").withStyle(ChatFormatting.RED),
-                true
+            pPlayer.sendOverlayMessage(
+                Component.translatable("evenmoreinstruments.looper.no_record").withStyle(ChatFormatting.RED)
             );
             return InteractionResult.CONSUME;
         }
@@ -248,9 +237,8 @@ public class LooperBlock extends Block implements EntityBlock, IRedstoneWireConn
             return InteractionResult.FAIL;
 
         if (!lbe.isWritable()) {
-            pPlayer.displayClientMessage(
-                Component.translatable("evenmoreinstruments.record.not_writable").withStyle(ChatFormatting.YELLOW),
-                true
+            pPlayer.sendOverlayMessage(
+                Component.translatable("evenmoreinstruments.record.not_writable").withStyle(ChatFormatting.YELLOW)
             );
             return InteractionResult.FAIL;
         }
@@ -263,9 +251,8 @@ public class LooperBlock extends Block implements EntityBlock, IRedstoneWireConn
                                              LooperBlockEntity lbe, ItemStack heldStack, BlockHitResult pHit) {
         if (!lbe.hasFootage()) {
             if (lbe.isWritable()) {
-                pPlayer.displayClientMessage(
-                    Component.translatable("evenmoreinstruments.record.no_footage"),
-                    true
+                pPlayer.sendOverlayMessage(
+                    Component.translatable("evenmoreinstruments.record.no_footage")
                 );
             }
 
@@ -320,15 +307,13 @@ public class LooperBlock extends Block implements EntityBlock, IRedstoneWireConn
         }
     }
 
+    /**
+     * Redstone wire connects only on the play side
+     */
     @Override
-    public boolean canConnectRedstone(BlockState state, @Nullable Direction direction) {
+    protected boolean shouldRedstoneWireConnectTo(@NotNull BlockState state, @NotNull BlockGetter level,
+                                                  @NotNull BlockPos pos, @Nullable Direction direction) {
         return getPlayDir(state).getOpposite() == direction;
-    }
-
-    // Forge's IForgeBlock hook. Common compiles against vanilla, hence no @Override.
-    @SuppressWarnings("unused")
-    public boolean canConnectRedstone(BlockState state, BlockGetter level, BlockPos pos, @Nullable Direction direction) {
-        return canConnectRedstone(state, direction);
     }
 
 

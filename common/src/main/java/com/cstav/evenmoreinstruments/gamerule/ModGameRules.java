@@ -3,10 +3,11 @@ package com.cstav.evenmoreinstruments.gamerule;
 import com.cstav.evenmoreinstruments.EMIMain;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.serialization.Codec;
-import com.mojang.serialization.Dynamic;
 import dev.architectury.registry.registries.DeferredRegister;
 import dev.architectury.registry.registries.RegistrySupplier;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.util.datafix.DataFixTypes;
 import net.minecraft.util.datafix.fixes.GameRuleRegistryFix;
 import net.minecraft.world.flag.FeatureFlagSet;
 import net.minecraft.world.level.gamerules.GameRule;
@@ -46,31 +47,27 @@ public final class ModGameRules {
      * Renames EMI's game rules in a world saved before 1.21.11 to their registry ids, the way vanilla's
      * {@link GameRuleRegistryFix} does its own: that fix leaves other mods' rules as they were, and the
      * game drops a rule it doesn't know when it loads the world.
-     * @param levelData The level's data, after the data fixers ran on it
-     * @return The level data with EMI's game rules renamed
+     * <p>
+     * Since 26.1 the game rules are saved data of their own ({@code data/minecraft/game_rules.dat}), which
+     * vanilla's file fixer moves out of an older world's {@code level.dat}, other mods' rules included.
+     * @param type The kind of saved data read; anything but the game rules is left as is
+     * @param savedData The saved data as read from its file, after the data fixers ran on it. Changed in place.
      */
-    public static Dynamic<?> migrateLegacyRules(final Dynamic<?> levelData) {
-        final Optional<? extends Dynamic<?>> gameRules = levelData.get("game_rules").result();
-        if (gameRules.isEmpty())
-            return levelData;
+    public static void migrateLegacyRules(final DataFixTypes type, final CompoundTag savedData) {
+        if (type != DataFixTypes.SAVED_DATA_GAME_RULES)
+            return;
 
-        final Optional<String> legacyValue = gameRules.get()
-            .get(LEGACY_LOOPER_MAX_NOTES)
-            .asString()
-            .result();
-        if (legacyValue.isEmpty())
-            return levelData;
+        savedData.getCompound("data").ifPresent((gameRules) -> {
+            final Optional<String> legacyValue = gameRules.getString(LEGACY_LOOPER_MAX_NOTES);
+            if (legacyValue.isEmpty())
+                return;
 
-        Dynamic<?> newRules = gameRules.get().remove(LEGACY_LOOPER_MAX_NOTES);
-        try {
-            newRules = newRules.set(
-                RULE_LOOPER_MAX_NOTES.getId().toString(),
-                newRules.createInt(Integer.parseInt(legacyValue.get()))
-            );
-        } catch (NumberFormatException e) {
-            EMIMain.LOGGER.warn("Dropping invalid looper max notes game rule value {}", legacyValue.get());
-        }
-
-        return levelData.set("game_rules", newRules);
+            gameRules.remove(LEGACY_LOOPER_MAX_NOTES);
+            try {
+                gameRules.putInt(RULE_LOOPER_MAX_NOTES.getId().toString(), Integer.parseInt(legacyValue.get()));
+            } catch (NumberFormatException e) {
+                EMIMain.LOGGER.warn("Dropping invalid looper max notes game rule value {}", legacyValue.get());
+            }
+        });
     }
 }

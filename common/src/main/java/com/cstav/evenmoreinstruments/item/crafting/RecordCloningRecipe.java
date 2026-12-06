@@ -2,10 +2,11 @@ package com.cstav.evenmoreinstruments.item.crafting;
 
 import com.cstav.evenmoreinstruments.item.ModItems;
 import com.cstav.evenmoreinstruments.item.emirecord.WritableRecordItem;
-import net.minecraft.core.HolderLookup;
+import com.mojang.serialization.MapCodec;
 import net.minecraft.core.NonNullList;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.crafting.CraftingBookCategory;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.CustomRecipe;
 import net.minecraft.world.item.crafting.RecipeSerializer;
@@ -15,9 +16,10 @@ import org.jetbrains.annotations.NotNull;
 import java.util.Optional;
 
 public class RecordCloningRecipe extends CustomRecipe {
-    public RecordCloningRecipe(CraftingBookCategory pCategory) {
-        super(pCategory);
-    }
+    /** The recipe has no settings, so one instance serves every recipe of this type */
+    public static final RecordCloningRecipe INSTANCE = new RecordCloningRecipe();
+    public static final MapCodec<RecordCloningRecipe> MAP_CODEC = MapCodec.unit(INSTANCE);
+    public static final StreamCodec<RegistryFriendlyByteBuf, RecordCloningRecipe> STREAM_CODEC = StreamCodec.unit(INSTANCE);
 
     /**
      * Used to check if a recipe matches current crafting inventory
@@ -34,7 +36,7 @@ public class RecordCloningRecipe extends CustomRecipe {
     }
 
     @Override
-    public @NotNull ItemStack assemble(@NotNull CraftingInput pContainer, @NotNull HolderLookup.Provider pRegistries) {
+    public @NotNull ItemStack assemble(@NotNull CraftingInput pContainer) {
         return getIngredientsFromContainer(pContainer)
             .map((ingredients) -> ingredients[1].copyWithCount(1))
             .orElse(ItemStack.EMPTY);
