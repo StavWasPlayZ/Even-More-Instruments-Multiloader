@@ -124,10 +124,10 @@ Positions are block coordinates `x y z`. "Client" reads the client's copy, "serv
 | `pulse x y z [ms]` | Puts a redstone block at `x y z` (must be air) and removes it after `ms` (default 300): one redstone pulse to a neighbour |
 | `power x y z on\|off` | A steady redstone block on/off |
 | `looper x y z` | Server: looper state properties, comparator signal, record, footage, writable, recording, locked, ticks, repeat tick, channel instrument and note count |
-| `be x y z` | Server: block state, block entity NBT, EMI mod tag and persistent data (`absent` when not saved). Both are read from the saved NBT, so reading creates nothing (NeoForge's getters would add an empty `NeoForgeData`) |
-| `player` | Server: the player's EMI mod tag (`Recording`, `LooperPos`), GI's instrument data, both hands with NBT |
+| `be x y z` | Server: block state, block entity NBT (EMI's own instruments save `LooperPos`, other mods' the `evenmoreinstruments:looper_link` attachment) and the looper link read back |
+| `player` | Server: the looper the player records to (EMI's `recording_looper` attachment), GI's open state, both hands with NBT |
 | `bstate x y z` | Client: block state |
-| `betag x y z` | Client: the block entity's EMI mod tag (what `SyncModTagPacket` delivered) |
+| `betag x y z` | Client: the block entity's looper link (what `SyncLooperLinkPacket` or the chunk delivered) |
 | `hand [off]`, `inv` | Client: held stack / all inventory stacks, with count and NBT |
 | `tooltip <slot>` | Client: tooltip lines of an inventory slot's stack |
 | `actionbar` | The current action bar message, its translation key and ticks left |

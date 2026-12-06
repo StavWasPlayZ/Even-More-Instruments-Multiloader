@@ -4,6 +4,8 @@ import com.cstav.evenmoreinstruments.EMIMain;
 import com.cstav.evenmoreinstruments.block.blockentity.LooperBlockEntity;
 import com.cstav.evenmoreinstruments.client.KeyMappings;
 import com.cstav.evenmoreinstruments.client.ModClientConfigs;
+import com.cstav.evenmoreinstruments.util.LooperRecordEntityData;
+import com.cstav.evenmoreinstruments.util.LooperUtil;
 import com.cstav.genshinstrument.event.MidiEvent;
 import net.minecraft.client.particle.NoteParticle;
 import net.minecraft.client.particle.Particle;
@@ -27,7 +29,6 @@ import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerLevel;
@@ -249,8 +250,8 @@ public final class EmiDriver {
             case "player" -> onServerPlayer(sp -> {
                 log("player " + sp.getName().getString() + " pos=" + sp.blockPosition().toShortString() + " sneaking=" + sp.isShiftKeyDown()
                     + " slot=" + sp.getInventory().selected + " gamemode=" + sp.gameMode.getGameModeForPlayer());
-                log("  emi=" + savedEntityModTag(sp));
-                log("  gi=" + InstrumentEntityData.getModTag(sp) + " open=" + InstrumentEntityData.isOpen(sp));
+                log("  emi recordingLooper=" + LooperRecordEntityData.getLooperPos(sp));
+                log("  gi=" + InstrumentEntityData.getOpenState(sp) + " open=" + InstrumentEntityData.isOpen(sp));
                 log("  main=" + stack(sp.getMainHandItem()));
                 log("  off=" + stack(sp.getOffhandItem()));
             });
@@ -264,7 +265,7 @@ public final class EmiDriver {
             case "bstate" -> log("bstate " + pos(a, 1).toShortString() + " " + MC.level.getBlockState(pos(a, 1)));
             case "betag" -> {
                 final BlockEntity be = MC.level.getBlockEntity(pos(a, 1));
-                log("betag " + pos(a, 1).toShortString() + " " + (be == null ? "no block entity" : orAbsent(savedModTag(be.saveWithFullMetadata(MC.level.registryAccess())))));
+                log("betag " + pos(a, 1).toShortString() + " " + (be == null ? "no block entity" : "looperLink=" + LooperUtil.getLooperLink(be)));
             }
             case "chatlog" -> { // chat lines added since the last chatlog, oldest first
                 final List<GuiMessage> msgs = field(MC.gui.getChat(), "allMessages"); // newest first
@@ -578,40 +579,8 @@ public final class EmiDriver {
             log("  no block entity");
             return;
         }
-        final CompoundTag nbt = be.saveWithFullMetadata(lvl.registryAccess());
-        log("  nbt=" + nbt);
-        log("  emi=" + orAbsent(savedModTag(nbt)));
-        log("  persistent=" + orAbsent(savedPersistentData(nbt)));
-    }
-
-    // EMI's tags are read from the saved NBT: on NeoForge, getPersistentData() and both of IModDataHelper's
-    // block-entity getters create an empty compound, which then shows up in the world ("NeoForgeData":{}).
-
-    /** @return The block entity's persistent data as saved, or null if it has none */
-    private static CompoundTag savedPersistentData(CompoundTag nbt) {
-        final String key = neoforge ? "NeoForgeData" : EMIMain.MODID; // on Fabric the persistent data is the EMI tag
-        return nbt.contains(key, net.minecraft.nbt.Tag.TAG_COMPOUND) ? nbt.getCompound(key) : null;
-    }
-
-    /** @return The block entity's EMI tag as saved, or null if it has none */
-    private static CompoundTag savedModTag(CompoundTag nbt) {
-        final CompoundTag pd = savedPersistentData(nbt);
-        if (!neoforge || pd == null) return pd;
-        return pd.contains(EMIMain.MODID, net.minecraft.nbt.Tag.TAG_COMPOUND) ? pd.getCompound(EMIMain.MODID) : null;
-    }
-
-    /** @return The entity's EMI tag as saved, or "absent" */
-    private static String savedEntityModTag(ServerPlayer sp) {
-        final CompoundTag nbt = sp.saveWithoutId(new CompoundTag());
-        if (!neoforge) { // Fabric: EntityNBTInjector's root key
-            return orAbsent(nbt.contains(EMIMain.MODID + ":instrument_caps") ? nbt.getCompound(EMIMain.MODID + ":instrument_caps") : null);
-        }
-        final CompoundTag fd = nbt.getCompound("NeoForgeData");
-        return orAbsent(fd.contains(EMIMain.MODID) ? fd.getCompound(EMIMain.MODID) : null);
-    }
-
-    private static String orAbsent(CompoundTag tag) {
-        return tag == null ? "absent" : tag.toString();
+        log("  nbt=" + be.saveWithFullMetadata(lvl.registryAccess()));
+        log("  looperLink=" + LooperUtil.getLooperLink(be));
     }
 
     private static String stack(ItemStack s) {
