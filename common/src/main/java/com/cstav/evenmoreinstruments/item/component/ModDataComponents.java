@@ -2,6 +2,7 @@ package com.cstav.evenmoreinstruments.item.component;
 
 import com.cstav.evenmoreinstruments.EMIMain;
 import com.cstav.evenmoreinstruments.block.LooperLink;
+import com.cstav.evenmoreinstruments.item.emirecord.RecordChannel;
 import com.cstav.evenmoreinstruments.item.emirecord.RecordRepository;
 import dev.architectury.registry.registries.DeferredRegister;
 import dev.architectury.registry.registries.RegistrySupplier;
@@ -9,7 +10,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
-import net.minecraft.world.item.component.CustomData;
 
 import java.util.function.UnaryOperator;
 
@@ -39,10 +39,9 @@ public final class ModDataComponents {
      * A record's channel (footage): the notes a looper plays.
      * Synced, as clients need it to tell burned records apart (their glint and stack size).
      */
-    @SuppressWarnings("deprecation") // CustomData's stream codec is deprecated only to discourage syncing NBT
-    public static final RegistrySupplier<DataComponentType<CustomData>> CHANNEL = register(
+    public static final RegistrySupplier<DataComponentType<RecordChannel>> CHANNEL = register(
         "channel",
-        (builder) -> builder.persistent(CustomData.CODEC).networkSynchronized(CustomData.STREAM_CODEC)
+        (builder) -> builder.persistent(RecordChannel.CODEC).networkSynchronized(RecordChannel.STREAM_CODEC)
     );
 
     /**
