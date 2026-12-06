@@ -272,6 +272,67 @@ PORT_TESTING section 3 rows applied to 1.21.1:
 - Not applied: GUI rendering, entity render states, item models, sound engine (unchanged in 1.21.1).
 - Also: the 1.20.5 block interaction split (`useItemOn`/`useWithoutItem`) on koto, keyboard, keyboard stand, looper.
 
+### 1.21.11 results
+
+Run 2026-12-06 (automated, no human) with `tools/test-driver` on Fabric (loader 0.20.1, API 0.141.7) and
+NeoForge 21.11.48, GI 5.2 from Maven local, Architectury 19.0.1. Clients on workspace 9 with game audio on the
+`gi_test` null sink; servers with `nogui`. Legacy data: copies of the 1.21.1 `EMI Test 1211` worlds with
+`evenmoreinstruments_looperMaxNotes` set to 42. NeoForge ran with a locally patched driver (Finding 5 below).
+
+| Check | Fabric | NeoForge |
+|---|---|---|
+| E1.1 launch, clean log | PASS* - no `Parsing error`; new WARN: `item/trombone` and `item/trombone_played` have no `particle` texture | PASS* - same WARN; update checks 404 |
+| E1.3/E1.4 creative tabs | PASS* - contents and order as 1.21.1; Music Production now sorts before GI's Instruments on page 2 (Fabric API 0.141 sorts modded tabs by namespace) | PASS - Instruments then Music Production; EMI items identical to Fabric (diffed) |
+| E1.5 item models | PASS - saxophone and trombone switch to the played model (`instrument_open` condition) | PASS* - no missing models in the log |
+| E2.1/E2.4 every instrument opens and plays | PASS | PASS |
+| E2.7 Cycle Instrument Sound | - | PASS |
+| E2.10/E2.11 koto, keyboard, keyboard stand | PASS | PASS |
+| E2.12 block instrument pose | PASS* - arms forward (keyboard stand), for a human | FAIL - arms stay down on the keyboard stand and koto; item instruments pose. GI's block pose path (Finding 1) |
+| Block removal (`preRemoveSideEffects`, `affectNeighborsAfterRemoval`) | PASS - looper record drops on break, `setblock … destroy` and TNT (not on plain `/setblock`, like vanilla's jukebox); stand drops its keyboard; one keyboard/koto half removes the other | PASS - same |
+| E3.1-E3.3 record by button and key, play back | PASS | PASS |
+| E4.1 looping toggle, sneak-eject | PASS | PASS |
+| E4.3/E4.5 redstone hook, record stacking | PASS (control) | PASS - wire only on the play side, pulses toggle; 16 + 4 |
+| E4.4 parrots | PASS | PASS |
+| E4.6 tooltips and credits | PASS | PASS |
+| E5.1 save and reload | PASS - also `RecordDataVersion` saved, game rule kept | PASS - tags under `NeoForgeData` |
+| Game rule `evenmoreinstruments:looper_max_notes` | PASS - suggested, default 255; 1.21.1 world value 42 migrated | PASS - same |
+| 1.21.1 world looper record | PASS - loads, plays, resaved with `RecordDataVersion:4671` | PASS |
+| `/emirecord` save/burn/suggest | PASS* - error messages with an id argument fail to encode (Finding 2) | PASS |
+| E6.1-E6.3, E6.6 dedicated server, two clients | PASS | PASS |
+| E6.7 protocol refusal | n/a | PASS - client with the payload patched to 9.9 refused on `evenmoreinstruments:protocol` |
+| E7 Create | n/a - no Create for 1.21.11; no `Parsing error` | n/a - same; no `create/` recipes or advancement |
+| E8.1 keys in Controls | PASS* - category "Even More Instruments! Keymaps", Right Alt no longer marked | PASS* - Right Alt marked yellow (cosmetic) |
+| E9 | HUMAN | HUMAN |
+
+Findings:
+1. NeoForge: block instruments (keyboard on its stand, koto) don't pose the arms; item instruments do, and Fabric
+   poses both. EMI has no pose code: GI's `ClientEvents.poseForBlockInstrument` needs the client's
+   `InstrumentEntityData` block position (sent to GI).
+2. `/emirecord` errors taking an `Identifier` argument (`record_invalid`, `invalid_namespace`, `illegal_name`)
+   fail to encode ("This value needs to be parsed as component"); the player sees "Can't deliver chat message".
+3. Fabric API 0.141 sorts modded creative tabs by namespace, so EMI's tab precedes GI's on Fabric (cosmetic).
+4. `item/trombone(_played).json` lack a `particle` texture (1.21.11 warns).
+5. Driver: `EmiDriver.MC` is captured at mod construction, which NeoForge 21.11 runs before `Minecraft` exists
+   (mod load fails); `fixture-w.sh` uses pre-1.21.11 game rule names; `creativetab list` shows no Fabric page.
+
+PORT_TESTING section 3 rows applied to 1.21.11:
+- Networking (`ProtocolPayload` registers both handlers, packets unchanged at 2.0): E3, E6 on both loaders, NeoForge
+  protocol refusal.
+- Item data / save compatibility (`LegacyItemDataInjector` replaces `verifyComponentsAfterLoad`, the looper's
+  `RecordDataVersion`, `ValueInput`/`ValueOutput`, registry game rules): E5 and the game rule on real 1.21.1 world
+  copies on both loaders.
+- Data-pack changes (plain-id/tag recipe ingredients, `bass_base_blocks`/`basedrum_base_blocks`, pack format 94):
+  E7.1 without Create (Create not out for 1.21.11); recipes also by `RecipeTests`.
+- `ResourceLocation` → `Identifier`: sounds per namespace (E2), packets (E3, E6).
+- GUI rendering (1.21.6 rewrite, in GI): every EMI screen opens (E2), record button (E3), Controls (E8).
+- Entity render states (GI's `AvatarRenderer` arm poses): E2.12 on both loaders.
+- Item models (1.21.4 definitions, `genshinstrument:instrument_open`): E1.5.
+- Keybinds (`KeyMapping.Category`, `KeyEvent`): E2.7, E3.3, E8.1.
+- Creative tab API (GI's loader-event `addToTab`): E1.3/E1.4.
+- Also: the 1.21.5 removal split (`preRemoveSideEffects`/`affectNeighborsAfterRemoval`): record and keyboard drops,
+  double-block removal by break, `/setblock`, `destroy` and explosion; sealed `InteractionResult`: every `useon` row.
+- Not applied: sound engine (unchanged; sound locations checked in E2), a new loader.
+
 ### Findings from the agentic run
 
 Run 2026-12-05 (automated, no human) with `tools/test-driver` on Fabric and Forge 47.2.30 (dev runs), keyboard
