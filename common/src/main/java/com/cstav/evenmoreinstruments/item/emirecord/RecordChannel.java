@@ -53,6 +53,7 @@ public record RecordChannel(boolean writable, Optional<ResourceLocation> instrum
      */
     private static final Codec<Boolean> BYTE_BOOL = Codec.BYTE.xmap((b) -> b != 0, (b) -> (byte) (b ? 1 : 0));
 
+    @SuppressWarnings("DataFlowIssue")
     public static final Codec<RecordChannel> CODEC = RecordCodecBuilder.create((instance) -> instance.group(
         // Always written, as EMI always did
         BYTE_BOOL.lenientOptionalFieldOf(WRITABLE_TAG)
@@ -60,7 +61,7 @@ public record RecordChannel(boolean writable, Optional<ResourceLocation> instrum
             .forGetter(RecordChannel::writable),
         ResourceLocation.CODEC.lenientOptionalFieldOf(INSTRUMENT_ID_TAG).forGetter(RecordChannel::instrumentId),
         Codec.INT.lenientOptionalFieldOf(REPEAT_TICK_TAG).forGetter(RecordChannel::repeatTick),
-        lenientList(RecordedNote.CODEC).lenientOptionalFieldOf(NOTES_TAG, List.of()).forGetter(RecordChannel::notes)
+        lenientNotes().lenientOptionalFieldOf(NOTES_TAG, List.of()).forGetter(RecordChannel::notes)
     ).apply(instance, RecordChannel::new));
 
     public static final StreamCodec<FriendlyByteBuf, RecordChannel> STREAM_CODEC = StreamCodec.composite(
@@ -72,17 +73,17 @@ public record RecordChannel(boolean writable, Optional<ResourceLocation> instrum
     );
 
     /**
-     * A list that skips the elements it can't read, logging them, and writes all of them
+     * A list of notes that skips the notes it can't read, logging them, and writes all of them
      */
-    private static <A> Codec<List<A>> lenientList(final Codec<A> elementCodec) {
-        final Codec<List<A>> strict = elementCodec.listOf();
+    private static Codec<List<RecordedNote>> lenientNotes() {
+        final Codec<List<RecordedNote>> strict = RecordedNote.CODEC.listOf();
 
         return new Codec<>() {
             @Override
-            public <T> DataResult<Pair<List<A>, T>> decode(final DynamicOps<T> ops, final T input) {
+            public <T> DataResult<Pair<List<RecordedNote>, T>> decode(final DynamicOps<T> ops, final T input) {
                 return ops.getList(input).map((elements) -> {
-                    final List<A> result = new ArrayList<>();
-                    elements.accept((element) -> elementCodec.parse(ops, element)
+                    final List<RecordedNote> result = new ArrayList<>();
+                    elements.accept((element) -> RecordedNote.CODEC.parse(ops, element)
                         .resultOrPartial((error) -> LOGGER.warn("Skipped a record note EMI can't read: {}", error))
                         .ifPresent(result::add)
                     );
@@ -91,7 +92,7 @@ public record RecordChannel(boolean writable, Optional<ResourceLocation> instrum
             }
 
             @Override
-            public <T> DataResult<T> encode(final List<A> input, final DynamicOps<T> ops, final T prefix) {
+            public <T> DataResult<T> encode(final List<RecordedNote> input, final DynamicOps<T> ops, final T prefix) {
                 return strict.encode(input, ops, prefix);
             }
         };
