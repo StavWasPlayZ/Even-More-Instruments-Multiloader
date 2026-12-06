@@ -1,4 +1,4 @@
-# In-game tests - 1.21.1 multiloader
+# In-game tests - 1.21.11 multiloader
 
 ## Automated system tests (Fabric GameTest)
 
@@ -13,18 +13,20 @@ Instruments' `NoteSoundPacketUtil`, so the real note events reach the looper.
 Run headless (no window):
 
 ```
-JAVA_HOME=$HOME/.jdks/openjdk-23.0.2 ./gradlew :fabric:runGametest
+JAVA_HOME=$HOME/.jdks/temurin-21 ./gradlew :fabric:runGametest
 ```
 
-Exit code 0 and `All 70 required tests passed :)` in the log; JUnit report at
+Exit code 0 and `All 72 required tests passed :)` in the log; JUnit report at
 `fabric/build/gametest/report.xml`. The world is created in `fabric/build/gametest/`.
-Tests changing shared state (game rules, `/emirecord`) run in their own batches.
+Tests changing shared state (game rules, `/emirecord`) run in their own batches: since 1.21.5 tests are
+batched by test environment (`fabric/src/gametest/resources/data/evenmoreinstruments_gametest/test_environment`),
+and the game rule environments set `evenmoreinstruments:looper_max_notes` themselves.
 The log must show no `Parsing error` lines: the Create recipes and their advancement load only with Create
 (`fabric:load_conditions` here, `neoforge:conditions` on NeoForge).
 
 | Class | Covers |
 |---|---|
-| `LooperRecordingTests` | Recording end to end: writable record, pairing a guitar on the looper, record packet, notes, stop (notes, `InstrumentId`, `Writable`, `RepeatTick`, burned record, playing, player flag cleared, guitar left with no data; removing the looper tag keeps the item's other custom data); a looper locked by one player ignores another's notes and refuses their record press; `evenmoreinstruments_looperMaxNotes` caps notes, and -1 uncaps them; a record ejected mid-recording loses its partial notes, and the emptied looper drops its channel and recording state (also after a reload, healing loopers saved that way); leaving or stopping after pressing record but before the first note; the instrument leaving the hand stops the recording; respawning releases the looper; a looper reloaded mid-recording keeps its notes |
+| `LooperRecordingTests` | Recording end to end: writable record, pairing a guitar on the looper, record packet, notes, stop (notes, `InstrumentId`, `Writable`, `RepeatTick`, burned record, playing, player flag cleared, guitar left with no data; removing the looper tag keeps the item's other custom data); a looper locked by one player ignores another's notes and refuses their record press; `evenmoreinstruments:looper_max_notes` caps notes, and -1 uncaps them; a record ejected mid-recording loses its partial notes, and the emptied looper drops its channel and recording state (also after a reload, healing loopers saved that way); leaving or stopping after pressing record but before the first note; the instrument leaving the hand stops the recording; respawning releases the looper; a looper reloaded mid-recording keeps its notes |
 | `BurnedRecordTests` | The 5 built-in records load; every note's sound type and index exist in Genshin Instruments' registrars; each burned record item resolves and plays in a looper |
 | `LooperAdapterTests` | Use without a player (dispenser) passes; pairing either koto half tags both halves and syncs both, also to another player tracking the chunk (block entity update); stopping a recording on the koto unpairs both halves, leaves no mod data and syncs both; syncing loopers needs footage in both, and the synced `RepeatTick` is saved (chunk marked for saving); a lone koto half paired to a looper that is gone loses its tag |
 | `LooperRedstoneTests` | A pulse toggles playing, a held signal doesn't toggle again, and doesn't play a looper whose record was ejected; comparator reads 15 while playing; wire connects only on the play side |
@@ -32,7 +34,7 @@ The log must show no `Parsing error` lines: the Create recipes and their advance
 | `InstrumentTests` | Koto placement (both halves, facing, part; needs a floor and a free side); breaking either half removes both and drops one koto; keyboard stand gets a keyboard (taken only from a survival player's hand) and only opens with it, keeps it when turned and drops it when broken; the violin needs its bow |
 | `NbtRoundTripTests` | Looper (record, ticks, channel), instrument looper tag and player recording flag survive save and load; an instrument's update tag carries its looper tag to a client copy, and its removal too; block entities' and players' EMI data is copied on save and on load, not shared with the saved tag; a legacy looper migrates into an unwritable channel and burns into an inserted writable record |
 | `RecordCommandTests` | `/emirecord burn` sets `BurnedMedia`, also on a record in the off hand, and its errors (no record, stack of 2, already burned, unknown id); `save` rejects EMI's namespace and dots, and stores a copy of the record's channel; `remove` refuses `../` paths; every error message encodes with the component codec, as system chat sends it to a remote player |
-| `LegacyDataTests` | Data saved on 1.20.1, as 1.20.5's data fixer hands it over: a record's `Channel` and `BurnedMedia` move from `custom_data` into components (other custom data kept, empty `custom_data` dropped, the burned record stops stacking); a looper adapter's selection moves with its `{X, Y, Z}` positions; an instrument's legacy looper tag is read and removed; a looper saved with a 1.20.1 item record (byte `Count`, `tag`) loads it through the data fixer with its channel; an instrument block's `{X, Y, Z}` looper position is read |
+| `LegacyDataTests` | Data saved on 1.20.1, as 1.20.5's data fixer hands it over: a record's `Channel` and `BurnedMedia` move from `custom_data` into components (other custom data kept, empty `custom_data` dropped, the burned record stops stacking); a looper adapter's selection moves with its `{X, Y, Z}` positions; an instrument's legacy looper tag is read and removed; a looper saved with a 1.20.1 item record (byte `Count`, `tag`) loads it through the data fixer with its channel; a looper saved on 1.21.1 (no `RecordDataVersion`) has its record fixed from 1.21.1 (a JSON-string name) and resaves it with the current data version; an instrument block's `{X, Y, Z}` looper position is read |
 | `RecordItemTests` | Record insertion advancements; record cloning recipe (one of each, burned record given back, nothing else in the grid); writable record stack sizes; inspecting a writable record (glint, name, stack size) adds no component |
 | `RecipeTests` | Every EMI recipe loads from `data/evenmoreinstruments/recipe/` by id, and each crafting recipe makes one of its item (the expected id-to-item table is written out in the test); the record cloning recipe is a `RecordCloningRecipe`; the Create recipes don't load without Create; EMI loads no recipe the table doesn't list; every ingredient of every loaded EMI recipe matches at least one item (a tag that exists only as a block tag matches none) |
 
