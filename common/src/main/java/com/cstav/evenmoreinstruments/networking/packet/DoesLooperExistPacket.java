@@ -69,7 +69,7 @@ public class DoesLooperExistPacket implements IModPacket {
         if (looperBE.getBlockPos().closerToCenterThan(player.position(), MAX_RECORD_DIST))
             return false;
 
-        LooperUtil.remLooperTag(instrumentItem);
+        LooperUtil.remLooperLink(instrumentItem);
         return true;
     }
 
@@ -86,12 +86,8 @@ public class DoesLooperExistPacket implements IModPacket {
         if (instrumentBlockEntity == null)
             return false;
 
-        if (LooperUtil.getFromBlockInstrument(level, instrumentBlockEntity) != null)
-            return false;
-
-        // Manually update the tag removal for the client
-        LooperUtil.syncModTag(player, instrumentBlockEntity);
-        return true;
+        // Unpairs it if the looper is gone, which tells the clients
+        return LooperUtil.getFromBlockInstrument(level, instrumentBlockEntity) == null;
     }
 
 }

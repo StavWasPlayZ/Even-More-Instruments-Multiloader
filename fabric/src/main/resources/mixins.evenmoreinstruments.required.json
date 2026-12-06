@@ -3,11 +3,10 @@
     "package": "com.cstav.evenmoreinstruments.mixins.required",
     "compatibilityLevel": "JAVA_25",
     "mixins": [
-        "BlockEntityNBTInjector",
-        "EntityNBTInjector",
         "ItemInjector",
         "LegacyGameRuleInjector",
-        "LegacyItemDataInjector"
+        "LegacyItemDataInjector",
+        "LegacyLooperLinkInjector"
     ],
     "minVersion": "0.8",
     "injectors": {

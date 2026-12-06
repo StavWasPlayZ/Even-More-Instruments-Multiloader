@@ -1,54 +1,52 @@
 package com.cstav.evenmoreinstruments.fabric.platform;
 
-import com.cstav.evenmoreinstruments.mixins.util.IEntityModData;
-import com.cstav.evenmoreinstruments.mixins.util.InjectedBlockEntity;
+import com.cstav.evenmoreinstruments.fabric.attachment.ModAttachments;
 import com.cstav.evenmoreinstruments.platform.services.IModDataHelper;
+import com.cstav.evenmoreinstruments.util.LooperLink;
+import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.level.storage.ValueInput;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.Collection;
+import java.util.Optional;
 
 /**
- * Backed by {@code EntityNBTInjector} and {@code BlockEntityNBTInjector}. As in the Fabric donor,
- * a block entity's persistent data and its EMI tag are the same compound.
+ * Backed by Fabric's data attachments, see {@link ModAttachments}
  */
 public class FabricModDataHelper implements IModDataHelper {
 
     @Override
-    public CompoundTag getModTag(final Entity entity) {
-        return ((IEntityModData) entity).evenmoreinstruments$getPersistentData();
+    public Optional<LooperLink> getLooperLink(final BlockEntity blockEntity) {
+        return Optional.ofNullable(blockEntity.getAttached(ModAttachments.LOOPER_LINK));
     }
 
     @Override
-    public CompoundTag getPersistentData(final BlockEntity blockEntity) {
-        return ((InjectedBlockEntity) blockEntity).evenmoreinstruments$getModTag();
+    public void setLooperLink(final BlockEntity blockEntity, final @Nullable LooperLink link) {
+        blockEntity.setAttached(ModAttachments.LOOPER_LINK, link);
     }
 
     @Override
-    public CompoundTag getModTag(final BlockEntity blockEntity) {
-        return ((InjectedBlockEntity) blockEntity).evenmoreinstruments$getModTag();
+    public Optional<BlockPos> getRecordingLooper(final Entity entity) {
+        return Optional.ofNullable(entity.getAttached(ModAttachments.RECORDING_LOOPER));
     }
 
     @Override
-    public CompoundTag readModTag(final BlockEntity blockEntity) {
-        return getModTag(blockEntity);
-    }
-
-    /**
-     * The EMI tag is the persistent data itself, which is only saved when it holds something
-     */
-    @Override
-    public void removeModTagIfEmpty(final BlockEntity blockEntity) {}
-
-    @Override
-    public void setModTag(final BlockEntity blockEntity, final CompoundTag tag) {
-        ((InjectedBlockEntity) blockEntity).evenmoreinstruments$setModTag(tag);
+    public void setRecordingLooper(final Entity entity, final @Nullable BlockPos looperPos) {
+        entity.setAttached(ModAttachments.RECORDING_LOOPER, looperPos);
     }
 
     /**
-     * Fabric has saved under the same key since the Fabric donor
+     * Fabric saved EMI's data under a root key only EMI's mixin wrote, which is not saved again
      */
     @Override
-    public void loadLegacyData(final BlockEntity blockEntity, final ValueInput input) {}
+    public void dropLegacyData(final BlockEntity blockEntity, final CompoundTag tag, final Collection<String> keys) {}
+
+    /**
+     * Fabric saved the player's data under a root key only EMI's mixin wrote, which is not saved again
+     */
+    @Override
+    public void dropLegacyData(final Entity entity) {}
 
 }
