@@ -413,6 +413,22 @@ error`), save compatibility (game rules from 1.21.1 and 1.21.11 worlds, E5), red
 new loader versions (launch, tabs, dedicated server on both loaders). Also run for GI: block instrument poses and
 block removal while playing, both loaders.
 
+### Typed data results (26.3)
+
+Run 2026-12-06 (automated, no human) with `tools/test-driver` on the `typed-channel/26.3` build, Fabric only, GI
+5.2 from Maven local, client on workspace 8 with game audio on the `gi_test` null sink. Old world: a copy of the
+Fabric `EMI Old` world made with the `port/1.21.1` build (see the 1.21.1 typed data results), so a 1.21.1 port
+world (root `evenmoreinstruments` key, no `RecordDataVersion`) upgraded straight to 26.3. The 26.3 port's own
+layout (`RecordDataVersion` in the old locations) is covered by `LegacyDataTests`' fixtures only.
+
+| Check | Fabric |
+|---|---|
+| Old world loads and plays the same | PASS - vanilla asks to back up and upgrade the world first ("I Know What I'm Doing!"); then L at its root with `RecordDataVersion`, 4 guitar notes, `RepeatTick` 40, plays; the stand saves `LooperPos` only and the client's copy has the link |
+| Link a keyboard and record | PASS - the migrated link records 3 notes into L2; the stand unpairs |
+| Playback, relog | PASS - both loopers keep their notes after `disconnect` and reload |
+| Break and replace | PASS - breaking a looper drops its record |
+| Two clients on a dev server | not run (done on 1.21.1) |
+
 ### Findings from the agentic run
 
 Run 2026-12-05 (automated, no human) with `tools/test-driver` on Fabric and Forge 47.2.30 (dev runs), keyboard
