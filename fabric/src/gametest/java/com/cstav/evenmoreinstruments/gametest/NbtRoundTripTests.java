@@ -60,7 +60,7 @@ public class NbtRoundTripTests {
             check(ItemStack.matches(loaded.getItem(0), lbe.getItem(0)), "record not restored: " + loaded.getItem(0));
             check(loaded.getTicks() == ticks, "ticks not restored: " + loaded.getTicks() + " != " + ticks);
             check(loaded.getChannel().isPresent()
-                && loaded.getChannel().map(LooperChannel::tag).equals(lbe.getChannel().map(LooperChannel::tag)), "channel not restored");
+                && loaded.getChannel().map(LooperChannel::snapshot).equals(lbe.getChannel().map(LooperChannel::snapshot)), "channel not restored");
             check(loaded.hasFootage(), "restored looper has no footage");
             helper.succeed();
         });

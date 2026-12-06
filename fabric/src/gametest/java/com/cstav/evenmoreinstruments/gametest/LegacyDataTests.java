@@ -9,11 +9,15 @@ import com.cstav.evenmoreinstruments.block.blockentity.ModInstrumentBlockEntity;
 import com.cstav.evenmoreinstruments.item.ModItems;
 import com.cstav.evenmoreinstruments.item.component.LegacyItemData;
 import com.cstav.evenmoreinstruments.item.component.ModDataComponents;
+import com.cstav.evenmoreinstruments.block.util.WritableNoteType;
 import com.cstav.evenmoreinstruments.item.emirecord.EMIRecordItem;
+import com.cstav.evenmoreinstruments.item.emirecord.RecordChannel;
+import com.cstav.evenmoreinstruments.item.emirecord.RecordedNote;
 import com.cstav.evenmoreinstruments.platform.services.IModDataHelper;
 import com.cstav.evenmoreinstruments.util.looper.BlockLooperLinks;
 import com.cstav.evenmoreinstruments.util.looper.ItemLooperLinks;
 import com.cstav.evenmoreinstruments.util.migration.LegacyBlockEntityData;
+import com.cstav.genshinstrument.networking.packet.instrument.util.HeldSoundPhase;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
@@ -32,6 +36,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
+import java.util.List;
 import java.util.Optional;
 
 import static com.cstav.evenmoreinstruments.gametest.EMIGameTestUtil.*;
@@ -91,8 +96,8 @@ public class LegacyDataTests {
 
         final ItemStack record = fixedLegacyStack(helper, ModItems.RECORD_WRITABLE.get(), nbt);
 
-        final CustomData channel = record.get(ModDataComponents.CHANNEL.get());
-        check(channel != null && channel.copyTag().getIntOr(EMIRecordItem.REPEAT_TICK_TAG, 0) == REPEAT_TICK,
+        final RecordChannel channel = record.get(ModDataComponents.CHANNEL.get());
+        check(channel != null && channel.repeatTick().equals(Optional.of(REPEAT_TICK)),
             "channel not moved into its component: " + record.getComponentsPatch());
 
         final CustomData customData = record.get(DataComponents.CUSTOM_DATA);
@@ -204,9 +209,8 @@ public class LegacyDataTests {
     public void portRecordItemIsRead(final GameTestHelper helper) {
         final ItemStack record = stack(helper, PORT_RECORD);
 
-        final CustomData channel = record.get(ModDataComponents.CHANNEL.get());
-        check(channel != null && channel.copyTag().getIntOr(EMIRecordItem.REPEAT_TICK_TAG, 0) == REPEAT_TICK
-            && channel.copyTag().getListOrEmpty(EMIRecordItem.NOTES_TAG).size() == 2, "1.21.1 record not read: " + record);
+        check(PORT_NOTES.equals(notesOf(record)), "1.21.1 record's notes not read: " + record);
+        check(record.get(ModDataComponents.CHANNEL.get()).repeatTick().equals(Optional.of(REPEAT_TICK)), "1.21.1 record's RepeatTick not read");
         helper.succeed();
     }
 
@@ -372,6 +376,19 @@ public class LegacyDataTests {
             ]
         }}}""";
     /**
+     * The notes of {@link #PORT_RECORD} and {@link #LEGACY_RECORD}, typed
+     */
+    private static final List<RecordedNote> PORT_NOTES = List.of(
+        new RecordedNote(2, .5f, 0, Optional.of(WritableNoteType.REGULAR), 0, EMIMain.loc("keyboard"), Optional.empty()),
+        new RecordedNote(-1, 1, 3, Optional.of(WritableNoteType.HELD), 0, EMIMain.loc("keyboard"), Optional.of(HeldSoundPhase.ATTACK))
+    );
+
+    private static List<RecordedNote> notesOf(final ItemStack record) {
+        final RecordChannel channel = record.get(ModDataComponents.CHANNEL.get());
+        return (channel == null) ? List.of() : channel.notes();
+    }
+
+    /**
      * The same record in 1.20.1's item format
      */
     private static final String LEGACY_RECORD = """
@@ -403,7 +420,7 @@ public class LegacyDataTests {
         check(loaded.getItem(0).is(ModItems.RECORD_WRITABLE.get()), "old record not read: " + loaded.getItem(0));
         check(loaded.getTicks() == 7, "old ticks not read: " + loaded.getTicks());
         check(!loaded.isWritable() && loaded.getRepeatTick() == REPEAT_TICK, "old record's channel not loaded");
-        check(loaded.getChannel().orElseThrow().noteCount() == 2, "old record's notes not loaded");
+        check(PORT_NOTES.equals(loaded.getChannel().orElseThrow().snapshot().notes()), "old record's notes not loaded");
 
         final CompoundTag resaved = loaded.saveWithFullMetadata(helper.getLevel().registryAccess());
         check(resaved.getIntOr(LooperBlockEntity.TICKS_TAG, 0) == 7 && resaved.getCompound(LooperBlockEntity.RECORD_TAG).isPresent(),

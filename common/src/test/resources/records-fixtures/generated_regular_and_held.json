@@ -1,0 +1,41 @@
+{
+  "Writable": 0,
+  "RepeatTick": 61,
+  "Notes": [
+    {
+      "Volume": 1.0,
+      "SoundType": "evenmoreinstruments:keyboard",
+      "Pitch": 0,
+      "Timestamp": 0,
+      "NoteType": "REGULAR",
+      "SoundIndex": 4
+    },
+    {
+      "Volume": 0.53,
+      "SoundType": "evenmoreinstruments:keyboard",
+      "Pitch": -3,
+      "Timestamp": 12,
+      "NoteType": "REGULAR",
+      "SoundIndex": 0
+    },
+    {
+      "Volume": 0.7,
+      "SoundType": "evenmoreinstruments:violin_full",
+      "Pitch": 2,
+      "Timestamp": 20,
+      "NoteType": "HELD",
+      "SoundIndex": 7,
+      "HeldPhase": "ATTACK"
+    },
+    {
+      "Volume": 0.7,
+      "SoundType": "evenmoreinstruments:violin_full",
+      "Pitch": 2,
+      "Timestamp": 60,
+      "NoteType": "HELD",
+      "SoundIndex": 7,
+      "HeldPhase": "RELEASE"
+    }
+  ],
+  "InstrumentId": "evenmoreinstruments:violin"
+}
