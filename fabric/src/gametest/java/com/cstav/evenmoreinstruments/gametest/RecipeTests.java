@@ -69,6 +69,10 @@ public class RecipeTests {
         noteBlockInstrument("iron_xylophone", NoteBlockInstrument.IRON_XYLOPHONE);
         noteBlockInstrument("pling", NoteBlockInstrument.PLING);
         noteBlockInstrument("snare", NoteBlockInstrument.SNARE);
+        noteBlockInstrument("trumpet", NoteBlockInstrument.TRUMPET);
+        noteBlockInstrument("trumpet_exposed", NoteBlockInstrument.TRUMPET_EXPOSED);
+        noteBlockInstrument("trumpet_oxidized", NoteBlockInstrument.TRUMPET_OXIDIZED);
+        noteBlockInstrument("trumpet_weathered", NoteBlockInstrument.TRUMPET_WEATHERED);
         noteBlockInstrument("xylophone", NoteBlockInstrument.XYLOPHONE);
     }
 
