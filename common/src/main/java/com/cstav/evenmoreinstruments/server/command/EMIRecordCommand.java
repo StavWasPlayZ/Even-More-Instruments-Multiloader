@@ -33,6 +33,8 @@ public class EMIRecordCommand {
             builder
         );
 
+    // The errors below pass record ids as strings: chat can only send translation arguments that are components or
+    // primitives, and fails to encode a ResourceLocation.
     private static final DynamicCommandExceptionType ERROR_NO_ITEM = new DynamicCommandExceptionType((player) ->
         Component.translatable("commands.evenmoreinstruments.emirecord.failed.no_record", player)
     );
@@ -46,16 +48,16 @@ public class EMIRecordCommand {
         Component.translatable("commands.evenmoreinstruments.emirecord.failed.record_empty", player)
     );
     private static final DynamicCommandExceptionType ERROR_RECORD_INVALID = new DynamicCommandExceptionType((id) ->
-        Component.translatable("commands.evenmoreinstruments.emirecord.failed.record_invalid", id)
+        Component.translatable("commands.evenmoreinstruments.emirecord.failed.record_invalid", id.toString())
     );
     private static final DynamicCommandExceptionType ERROR_TOO_MANY = new DynamicCommandExceptionType((player) ->
         Component.translatable("commands.evenmoreinstruments.emirecord.failed.too_many", player)
     );
     private static final DynamicCommandExceptionType ERROR_INVALID_NAMESPACE = new DynamicCommandExceptionType((id) ->
-        Component.translatable("commands.evenmoreinstruments.emirecord.failed.invalid_namespace", EMIMain.MODID, id)
+        Component.translatable("commands.evenmoreinstruments.emirecord.failed.invalid_namespace", EMIMain.MODID, id.toString())
     );
     private static final DynamicCommandExceptionType ERROR_ILLEGAL_NAME = new DynamicCommandExceptionType((name) ->
-        Component.translatable("commands.evenmoreinstruments.emirecord.failed.illegal_name", name)
+        Component.translatable("commands.evenmoreinstruments.emirecord.failed.illegal_name", name.toString())
     );
 
 
