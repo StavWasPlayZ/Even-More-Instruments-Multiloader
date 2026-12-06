@@ -54,6 +54,9 @@ import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
@@ -83,6 +86,9 @@ public final class EmiDriver {
         try {
             if (!new File(fifo).exists() && new ProcessBuilder("mkfifo", fifo).inheritIO().start().waitFor() != 0) {
                 throw new IOException("mkfifo " + fifo + " failed");
+            }
+            if (!Files.readAttributes(Path.of(fifo), BasicFileAttributes.class).isOther()) {
+                throw new IOException(fifo + " is not a FIFO: delete it and restart the client");
             }
             final PrintWriter out = new PrintWriter(new OutputStreamWriter(new FileOutputStream(outPath, true), StandardCharsets.UTF_8), true);
             bindGiDriver(out);
