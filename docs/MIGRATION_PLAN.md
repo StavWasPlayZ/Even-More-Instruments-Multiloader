@@ -405,6 +405,11 @@ members as public; check access against Loom's `minecraft-common.jar` instead. N
 - Client: screens open through `Minecraft.gui.setScreen`; key mappings are SDL scancodes
   (`InputConstants.Type.KEYBOARD`, `KEY_RALT`, `KEY_GRAVE`), which keep the same default keys.
 - `PROTOCOL_VERSION` stays 2.0: EMI's packets didn't change, and 1.21.11 and 26.3 can't connect anyway.
+- 26.x's four trumpet note block instruments (`TRUMPET` and its exposed, weathered and oxidized forms, played on
+  copper blocks) get note block instrument items like the other tunable instruments, since `ModItems` registers
+  one per value: decided to complete that design rather than skip them. Each has the shared item model and a
+  recipe of string, note block and an item tag `trumpet*_base_blocks` holding that stage's copper block and its
+  waxed form (vanilla gives both the same instrument).
 - Not checked: Create's recipes and their load conditions on 26.3 (no Create for 26.3); without Create they
   don't load and no `Parsing error` is logged.
 

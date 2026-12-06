@@ -373,9 +373,9 @@ audio on the `gi_test` null sink; servers with `nogui`. Legacy data: copies of t
 
 | Check | Fabric | NeoForge |
 |---|---|---|
-| E1.1 launch, clean log | PASS* - no `Parsing error`, dev noise only (Fabric logs no missing item model, see Finding 1) | FAIL - `Missing item model` for the 4 trumpet note block instruments (Finding 1); update checks fail (`updates.json`) |
+| E1.1 launch, clean log | PASS* - no `Parsing error`, dev noise only (Fabric logs no missing item model, see Finding 1) | FAIL - `Missing item model` for the 4 trumpet note block instruments (Finding 1); update checks fail (`updates.json`). Re-run after `f93388a`: no `Missing item model` |
 | E1.3/E1.4 creative tabs | PASS - as 1.21.11, now 20 note block instruments (26.x adds `trumpet`, `trumpet_exposed`, `trumpet_oxidized`, `trumpet_weathered`); Music Production still before Instruments | PASS - Instruments then Music Production; EMI items identical to Fabric (diffed) |
-| E1.5 item models | FAIL - same assets as NeoForge (Finding 1) | FAIL - trumpet note block instruments render as the missing model (Finding 1) |
+| E1.5 item models | FAIL - same assets as NeoForge (Finding 1). Re-run after `f93388a`: PASS - the 4 trumpets render in the hotbar | FAIL - trumpet note block instruments render as the missing model (Finding 1). Re-run after `f93388a`: PASS - as Fabric |
 | E2.1/E2.4 every instrument opens and plays | PASS - 6 item instruments and 20 note block instruments, key and mouse presses | PASS - identical to Fabric (diffed) |
 | E2.7 Cycle Instrument Sound (SDL Right Alt, `key`) | PASS - `violin_full` while held; guitar transposes | PASS |
 | E2.12 block instrument pose | PASS* - front camera turned about 45°: arms forward on the koto and the keyboard stand; for a human | PASS* - same |
@@ -395,9 +395,14 @@ audio on the `gi_test` null sink; servers with `nogui`. Legacy data: copies of t
 | E9 | HUMAN | HUMAN |
 
 Findings:
-1. **Not fixed.** 26.x adds four trumpet `NoteBlockInstrument`s; `ModItems` registers a note block instrument per
+1. **Fixed** (`f93388a`). 26.x adds four trumpet `NoteBlockInstrument`s; `ModItems` registers a note block instrument per
    value, so `trumpet`, `trumpet_exposed`, `trumpet_oxidized` and `trumpet_weathered_note_block_instrument` exist
    with no item model (missing-model cube) and no recipe. They open and play `minecraft:block.note_block.trumpet*`.
+   They now have models and recipes (string, note block, copper block of that stage or its waxed form). Re-run
+   2026-12-06 on NeoForge and Fabric, fresh world: no `Missing item model` and no `Parsing error` in the log; the 4
+   items render the note block instrument model in the hotbar; a crafter made `trumpet` (copper block) and
+   `trumpet_weathered` (waxed weathered copper) on NeoForge, `trumpet_oxidized` on Fabric. `RecipeTests` lists
+   the 4 recipes (73 tests, unchanged).
 
 Dedicated server notes: a new 26.3 server dir has `white-list=true`, and in offline mode a console `op` before the
 player's first join stores a random UUID (vanilla); op players once they are online.
