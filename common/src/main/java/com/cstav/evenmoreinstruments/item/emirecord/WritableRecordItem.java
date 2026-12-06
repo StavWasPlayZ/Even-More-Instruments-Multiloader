@@ -3,11 +3,8 @@ package com.cstav.evenmoreinstruments.item.emirecord;
 import com.cstav.evenmoreinstruments.block.blockentity.LooperBlockEntity;
 import com.cstav.evenmoreinstruments.item.component.ModDataComponents;
 import com.cstav.evenmoreinstruments.item.partial.IDynamicStackSize;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.component.CustomData;
 import org.jetbrains.annotations.NotNull;
 
 public class WritableRecordItem extends EMIRecordItem implements IDynamicStackSize {
@@ -16,9 +13,9 @@ public class WritableRecordItem extends EMIRecordItem implements IDynamicStackSi
     }
 
     public boolean isBurned(final ItemStack stack) {
-        final CustomData channel = stack.get(ModDataComponents.CHANNEL.get());
+        final RecordChannel channel = stack.get(ModDataComponents.CHANNEL.get());
 
-        return ((channel != null) && !channel.copyTag().getBoolean(WRITABLE_TAG))
+        return ((channel != null) && !channel.writable())
                 // May also be media burned
                 || stack.has(ModDataComponents.BURNED_MEDIA.get());
     }
@@ -33,17 +30,15 @@ public class WritableRecordItem extends EMIRecordItem implements IDynamicStackSi
         if (stack.has(ModDataComponents.BURNED_MEDIA.get()))
             return;
 
-        final CustomData channelData = stack.get(ModDataComponents.CHANNEL.get());
-        final CompoundTag channel = (channelData == null) ? new CompoundTag() : channelData.copyTag();
+        final RecordChannel channel = stack.get(ModDataComponents.CHANNEL.get());
 
-        if (!channel.getBoolean(WRITABLE_TAG) && !channel.contains(NOTES_TAG, Tag.TAG_LIST)) {
+        if ((channel == null) || (!channel.writable() && !channel.hasFootage())) {
             // Record is empty; check if is legacy looper
-            final CompoundTag newChannel = lbe.takeLegacyChannel().orElseGet(() -> {
+            final RecordChannel newChannel = lbe.takeLegacyChannel().orElseGet(() ->
                 // 100% empty
-                channel.putBoolean(WRITABLE_TAG, true);
-                return channel;
-            });
-            stack.set(ModDataComponents.CHANNEL.get(), CustomData.of(newChannel));
+                (channel == null) ? RecordChannel.EMPTY_WRITABLE : channel.withWritable(true)
+            );
+            stack.set(ModDataComponents.CHANNEL.get(), newChannel);
         }
     }
 

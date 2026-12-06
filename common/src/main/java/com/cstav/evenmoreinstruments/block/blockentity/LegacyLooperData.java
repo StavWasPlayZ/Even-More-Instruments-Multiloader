@@ -1,6 +1,7 @@
 package com.cstav.evenmoreinstruments.block.blockentity;
 
 import com.cstav.evenmoreinstruments.EMIMain;
+import com.cstav.evenmoreinstruments.item.emirecord.RecordChannel;
 import com.cstav.evenmoreinstruments.util.migration.LegacyBlockEntityData;
 import com.cstav.evenmoreinstruments.util.migration.LegacyLooperMigration;
 import com.mojang.serialization.Dynamic;
@@ -50,7 +51,7 @@ final class LegacyLooperData {
      * A looper's saved state, from whichever format it was saved in
      * @param footage The looper's {@link LegacyFootage}, if it has any
      */
-    record Read(int ticks, boolean recording, ItemStack record, @Nullable CompoundTag footage) {}
+    record Read(int ticks, boolean recording, ItemStack record, @Nullable RecordChannel footage) {}
 
     /**
      * Reads the looper's state, then drops the data EMI kept for it before 6.2
@@ -58,9 +59,9 @@ final class LegacyLooperData {
     static Read read(final BlockEntity looper, final CompoundTag tag, final HolderLookup.Provider registries) {
         final CompoundTag legacyData = LegacyBlockEntityData.readLooperData(tag);
         // Migrating renames the old looper's keys in legacyData, so it goes first
-        final CompoundTag footage = LegacyLooperMigration.migrate(legacyData)
+        final RecordChannel footage = LegacyLooperMigration.migrate(legacyData)
             .or(() -> tag.contains(LegacyFootage.TAG, Tag.TAG_COMPOUND)
-                ? Optional.of(tag.getCompound(LegacyFootage.TAG).copy())
+                ? RecordChannel.CODEC.parse(NbtOps.INSTANCE, tag.getCompound(LegacyFootage.TAG)).result()
                 : Optional.empty()
             )
             .orElse(null);
