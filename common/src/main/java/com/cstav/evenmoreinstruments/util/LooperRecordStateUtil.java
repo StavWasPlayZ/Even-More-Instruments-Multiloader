@@ -109,6 +109,7 @@ public class LooperRecordStateUtil {
     /**
      * @return Whether the player records to a looper that the instrument of {@code link} isn't paired to
      */
+    @SuppressWarnings("OptionalUsedAsFieldOrParameterType")
     private static boolean recordsToOtherLooper(final ServerPlayer player, final Optional<LooperLink> link) {
         final BlockPos looperPos = LooperRecordEntityData.getLooperPos(player);
         return (looperPos != null) && link.filter((l) -> l.isAt(looperPos)).isEmpty();

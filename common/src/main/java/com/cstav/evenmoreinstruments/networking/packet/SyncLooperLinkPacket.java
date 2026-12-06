@@ -16,6 +16,7 @@ import java.util.Optional;
  *
  * @see LooperUtil#syncLooperLink
  */
+@SuppressWarnings("OptionalUsedAsFieldOrParameterType")
 public class SyncLooperLinkPacket implements IModPacket {
     private final BlockPos pos;
     private final Optional<BlockPos> looperPos;

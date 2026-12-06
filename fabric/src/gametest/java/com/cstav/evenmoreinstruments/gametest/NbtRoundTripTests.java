@@ -166,7 +166,6 @@ public class NbtRoundTripTests {
 
         final BlockPos looperPos = helper.absolutePos(LOOPER);
         final BlockEntity be = helper.getBlockEntity(instrument, BlockEntity.class);
-        //noinspection DataFlowIssue
         LooperUtil.createLooperLink(be, looperPos);
 
         final CompoundTag saved = be.saveWithFullMetadata(helper.getLevel().registryAccess());
@@ -208,7 +207,6 @@ public class NbtRoundTripTests {
 
         final BlockPos looperPos = helper.absolutePos(LOOPER);
         final BlockEntity be = helper.getBlockEntity(instrument, BlockEntity.class);
-        //noinspection DataFlowIssue
         LooperUtil.createLooperLink(be, looperPos);
 
         final CompoundTag saved = be.saveWithFullMetadata(helper.getLevel().registryAccess());
