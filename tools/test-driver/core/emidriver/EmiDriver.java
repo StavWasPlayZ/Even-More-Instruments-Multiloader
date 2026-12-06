@@ -73,10 +73,11 @@ import java.util.function.Consumer;
  * ({@code gidriver.Driver}, compiled into this jar from the GI repo), which shares the output file.
  */
 public final class EmiDriver {
-    private static final Minecraft MC = Minecraft.getInstance();
+    /** Null until Minecraft exists: NeoForge 21.11 constructs mods before it. Set by the waiter thread in start(). */
+    private static volatile Minecraft MC = Minecraft.getInstance();
 
     private static Method giHandle, giLog, giSample;
-    private static Field giSampling;
+    private static Field giSampling, giMc;
 
     /** Set by the NeoForge entrypoint: NeoForge keeps EMI's tags inside "NeoForgeData", Fabric at the top of the NBT */
     static boolean neoforge;
@@ -101,6 +102,25 @@ public final class EmiDriver {
         }
         log("emidriver started fifo=" + fifo);
 
+        // GI's driver waits for Minecraft in its own start(), which EMI doesn't call: set both drivers' MC here
+        final Thread waiter = new Thread(() -> {
+            while (MC == null) {
+                try { Thread.sleep(200); } catch (InterruptedException ignored) {}
+                MC = Minecraft.getInstance();
+            }
+            try {
+                giMc.set(null, MC);
+            } catch (IllegalAccessException e) {
+                throw new IllegalStateException("emidriver: cannot set GI's driver's Minecraft", e);
+            }
+            startThreads(fifo);
+        }, "emidriver-waiter");
+        waiter.setDaemon(true);
+        waiter.start();
+    }
+
+    /** Runs once Minecraft exists */
+    private static void startThreads(final String fifo) {
         // Unfocused test windows must not pause the integrated server (the looper ticks on it).
         // In memory only: options.txt keeps these unless something else saves the options.
         MC.execute(() -> {
@@ -157,8 +177,10 @@ public final class EmiDriver {
         giLog = gi.getDeclaredMethod("log", String.class);
         giSample = gi.getDeclaredMethod("sample");
         giSampling = gi.getDeclaredField("sampling");
+        giMc = gi.getDeclaredField("MC");
         for (var m : List.of(giHandle, giLog, giSample)) m.setAccessible(true);
         giSampling.setAccessible(true);
+        giMc.setAccessible(true);
     }
 
     private static boolean giSampling() {
@@ -480,7 +502,7 @@ public final class EmiDriver {
             for (CreativeModeTab t : tabs) {
                 Object page = "-";
                 try {
-                    page = t.getClass().getMethod("getPage").invoke(t); // Fabric API's FabricItemGroup
+                    page = t.getClass().getMethod("fabric_getPage").invoke(t); // Fabric API's FabricCreativeModeTabImpl (0.141+)
                 } catch (NoSuchMethodException ignored) {}
                 log("  tab" + i++ + " " + BuiltInRegistries.CREATIVE_MODE_TAB.getKey(t) + " '" + t.getDisplayName().getString() + "' page=" + page
                     + " row=" + t.row() + " column=" + t.column() + " type=" + t.getType() + " icon=" + t.getIconItem().getItem());

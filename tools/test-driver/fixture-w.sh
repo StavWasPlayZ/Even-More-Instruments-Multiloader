@@ -13,7 +13,7 @@ for i in $(seq 1 60); do
     [ "$i" = 60 ] && { echo "world did not load" >&2; exit 1; }
 done
 "$T/send.sh" "$R" \
-    "cmd gamerule doDaylightCycle false" "cmd gamerule doMobSpawning false" "cmd gamerule doWeatherCycle false" \
+    "cmd gamerule advance_time false" "cmd gamerule spawn_mobs false" "cmd gamerule advance_weather false" \
     "cmd kill @e[type=!player]" "cmd fill -8 -60 -8 8 -55 8 air" "cmd clear @s" \
     "cmd tp @s 0.5 -60 4.5 180 0" "cmd setblock 0 -60 0 evenmoreinstruments:looper[facing=south]" > /dev/null
 # Right after a world's first load the server can take a few seconds to run them
