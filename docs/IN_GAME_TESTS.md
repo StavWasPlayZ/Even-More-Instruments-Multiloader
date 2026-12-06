@@ -363,6 +363,51 @@ Which `PORT_TESTING.md` section 3 rows the 1.21.11 -> 26.3 port touches, and the
 - Not applied: entity render states, item models and the sound engine (no EMI change; GI re-tested them), networking
   (packets unchanged, `PROTOCOL_VERSION` 2.0).
 
+### 26.3 results
+
+Run 2026-12-06 (automated, no human) with `tools/test-driver` on Fabric (loader 0.20.1, API 0.169.0+26.3) and
+NeoForge 26.3.0.119, GI 26.3 5.2 from Maven local, Architectury 22.1.7, Java 25. Clients on workspace 9 with game
+audio on the `gi_test` null sink; servers with `nogui`. Legacy data: copies of the 1.21.11 `EMI 12111` world
+(`evenmoreinstruments:looper_max_notes` 77) and of the 1.21.1 `EMI Test 1211` world with
+`evenmoreinstruments_looperMaxNotes` set to 42.
+
+| Check | Fabric | NeoForge |
+|---|---|---|
+| E1.1 launch, clean log | PASS* - no `Parsing error`, dev noise only (Fabric logs no missing item model, see Finding 1) | FAIL - `Missing item model` for the 4 trumpet note block instruments (Finding 1); update checks fail (`updates.json`) |
+| E1.3/E1.4 creative tabs | PASS - as 1.21.11, now 20 note block instruments (26.x adds `trumpet`, `trumpet_exposed`, `trumpet_oxidized`, `trumpet_weathered`); Music Production still before Instruments | PASS - Instruments then Music Production; EMI items identical to Fabric (diffed) |
+| E1.5 item models | FAIL - same assets as NeoForge (Finding 1) | FAIL - trumpet note block instruments render as the missing model (Finding 1) |
+| E2.1/E2.4 every instrument opens and plays | PASS - 6 item instruments and 20 note block instruments, key and mouse presses | PASS - identical to Fabric (diffed) |
+| E2.7 Cycle Instrument Sound (SDL Right Alt, `key`) | PASS - `violin_full` while held; guitar transposes | PASS |
+| E2.12 block instrument pose | PASS* - front camera turned about 45°: arms forward on the koto and the keyboard stand; for a human | PASS* - same |
+| Block removal while playing | PASS - koto half removed with `/setblock`: both halves gone, screen closed, GI `InstrumentOpen:0b`; stand broken while playing: screen closed, keyboard drops | PASS - same |
+| E3.1-E3.3 record by button and key (SDL grave) | PASS | PASS |
+| E4.3 redstone (`shouldRedstoneWireConnectTo`) | PASS - wire only on the play side; lever-on toggles `playing` | PASS - same |
+| E4.5 stack sizes (`ItemInstance` mixin on Fabric) | PASS - writable 16 + 4; burned writable and built-in records 1; instruments 1 | PASS - same |
+| Loot tables | PASS - destroy drops looper + record, one koto, one keyboard, stand + keyboard; with `tnt_explosion_drop_decay` loopers drop as rarely as vanilla jukeboxes (`survives_explosion` applies) | PASS - same |
+| Recipes (in a crafter) | PASS - guitar; record cloning gives the copy and the burned record back | PASS - same |
+| Advancements | PASS - Composer, Interesting Record, Holan'i, True Weeb; guitar recipe unlocked by acacia planks | PASS - same |
+| E5.1 save and reload | PASS - also the game rule (33) kept in `data/minecraft/game_rules.dat` | PASS - tags under `NeoForgeData` |
+| Game rule from older worlds | PASS - 1.21.11 world keeps 77; 1.21.1 world's `evenmoreinstruments_looperMaxNotes` 42 loads as `evenmoreinstruments:looper_max_notes` 42; their records play | PASS - same (1.21.1 rule from the Fabric world copy) |
+| E6.1-E6.3, E6.6 dedicated server, two clients | PASS - Bob hears and sees Alice's looper, parrot dances; permissions as before | PASS - same |
+| E6.7 protocol refusal | n/a | - (needs a patched client; `PROTOCOL_VERSION` unchanged) |
+| E7 Create | BLOCKED (no Create for 26.3); no `Parsing error` | BLOCKED (same); no `Parsing error`, no `create/` recipes |
+| E8.1 keys in Controls | PASS* - category and both keys | PASS* - Right Alt marked yellow (cosmetic) |
+| E9 | HUMAN | HUMAN |
+
+Findings:
+1. **Not fixed.** 26.x adds four trumpet `NoteBlockInstrument`s; `ModItems` registers a note block instrument per
+   value, so `trumpet`, `trumpet_exposed`, `trumpet_oxidized` and `trumpet_weathered_note_block_instrument` exist
+   with no item model (missing-model cube) and no recipe. They open and play `minecraft:block.note_block.trumpet*`.
+
+Dedicated server notes: a new 26.3 server dir has `white-list=true`, and in offline mode a console `op` before the
+player's first join stores a random UUID (vanilla); op players once they are online.
+
+PORT_TESTING section 3 rows applied to 26.3 (see "26.3 port notes"): GUI rendering (E2, E3, E8), keybinds (E2.7,
+E3.3, E8.1), data formats (loot tables with explosions, recipes and cloning in a crafter, advancements, no `Parsing
+error`), save compatibility (game rules from 1.21.1 and 1.21.11 worlds, E5), redstone (E4.3), stack size (E4.5),
+new loader versions (launch, tabs, dedicated server on both loaders). Also run for GI: block instrument poses and
+block removal while playing, both loaders.
+
 ### Findings from the agentic run
 
 Run 2026-12-05 (automated, no human) with `tools/test-driver` on Fabric and Forge 47.2.30 (dev runs), keyboard
