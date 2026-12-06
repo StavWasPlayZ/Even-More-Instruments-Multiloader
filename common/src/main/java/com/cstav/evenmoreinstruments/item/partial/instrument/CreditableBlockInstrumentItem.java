@@ -4,11 +4,12 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.level.block.Block;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.List;
+import java.util.function.Consumer;
 
 public class CreditableBlockInstrumentItem extends BlockItem implements CreditableInstrument {
     private final String credit;
@@ -24,8 +25,10 @@ public class CreditableBlockInstrumentItem extends BlockItem implements Creditab
     }
 
     @Override
-    public void appendHoverText(@NotNull ItemStack pStack, @NotNull TooltipContext pContext, @NotNull List<Component> pTooltipComponents, @NotNull TooltipFlag pIsAdvanced) {
-        creditHoverText(pTooltipComponents);
-        super.appendHoverText(pStack, pContext, pTooltipComponents, pIsAdvanced);
+    @SuppressWarnings("deprecation")
+    public void appendHoverText(@NotNull ItemStack pStack, @NotNull TooltipContext pContext, @NotNull TooltipDisplay pTooltipDisplay,
+                                @NotNull Consumer<Component> pTooltipAdder, @NotNull TooltipFlag pIsAdvanced) {
+        creditHoverText(pTooltipAdder);
+        super.appendHoverText(pStack, pContext, pTooltipDisplay, pTooltipAdder, pIsAdvanced);
     }
 }

@@ -4,6 +4,7 @@ import com.cstav.evenmoreinstruments.block.LooperBlock;
 import com.cstav.evenmoreinstruments.block.blockentity.LooperBlockEntity;
 import com.cstav.evenmoreinstruments.item.component.LegacyItemData;
 import com.cstav.evenmoreinstruments.item.component.ModDataComponents;
+import com.cstav.evenmoreinstruments.item.partial.ILegacyDataItem;
 import com.cstav.evenmoreinstruments.util.ClientBridge;
 import com.cstav.evenmoreinstruments.util.LooperUtil;
 import com.cstav.genshinstrument.block.partial.AbstractInstrumentBlock;
@@ -17,16 +18,17 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import org.jetbrains.annotations.NotNull;
 
-import java.util.List;
+import java.util.function.Consumer;
 
 @SuppressWarnings("resource")
-public class LooperAdapterItem extends Item {
+public class LooperAdapterItem extends Item implements ILegacyDataItem {
     public LooperAdapterItem(Properties pProperties) {
         super(pProperties);
     }
@@ -35,15 +37,15 @@ public class LooperAdapterItem extends Item {
      * Moves the selection of adapters saved before 1.20.5 into their components
      */
     @Override
-    public void verifyComponentsAfterLoad(@NotNull ItemStack stack) {
+    public void migrateLegacyData(final ItemStack stack) {
         LegacyItemData.migrateLooperAdapter(stack);
     }
 
 
     @Override
     public @NotNull InteractionResult useOn(UseOnContext pContext) {
-        if (pContext.getLevel().isClientSide)
-            return InteractionResult.CONSUME_PARTIAL;
+        if (pContext.getLevel().isClientSide())
+            return InteractionResult.CONSUME;
 
         // Null when used by a non-player, e.g. a dispenser
         final Player player = pContext.getPlayer();
@@ -64,7 +66,7 @@ public class LooperAdapterItem extends Item {
             return InteractionResult.FAIL;
         }
 
-        return pairSucceed ? InteractionResult.SUCCESS : InteractionResult.CONSUME_PARTIAL;
+        return pairSucceed ? InteractionResult.SUCCESS : InteractionResult.CONSUME;
     }
 
     private static boolean handleInstrumentBlock(BlockPos blockPos, ItemStack adapter, Player player) {
@@ -183,31 +185,33 @@ public class LooperAdapterItem extends Item {
 
 
     @Override
-    public void appendHoverText(@NotNull ItemStack stack, @NotNull TooltipContext context, @NotNull List<Component> tooltipComponents, @NotNull TooltipFlag isAdvanced) {
+    @SuppressWarnings("deprecation")
+    public void appendHoverText(@NotNull ItemStack stack, @NotNull TooltipContext context, @NotNull TooltipDisplay tooltipDisplay,
+                                @NotNull Consumer<Component> tooltipAdder, @NotNull TooltipFlag isAdvanced) {
         // Tooltips are only built on the client
         if (!ClientBridge.get().hasShiftDown()) {
-            tooltipComponents.add(
+            tooltipAdder.accept(
                 Component.translatable("item.shift.hint.show")
                     .withStyle(ChatFormatting.YELLOW)
             );
             return;
         } else {
-            tooltipComponents.add(
+            tooltipAdder.accept(
                 Component.translatable("item.shift.hint.hide")
                     .withStyle(ChatFormatting.YELLOW)
             );
         }
 
-        tooltipComponents.add(
+        tooltipAdder.accept(
             Component.translatable("item.evenmoreinstruments.looper_adapter.instrument.description")
                 .withStyle(ChatFormatting.GRAY)
         );
-        tooltipComponents.add(
+        tooltipAdder.accept(
             Component.translatable("item.evenmoreinstruments.looper_adapter.looper.description")
                 .withStyle(ChatFormatting.GRAY)
         );
 
-        super.appendHoverText(stack, context, tooltipComponents, isAdvanced);
+        super.appendHoverText(stack, context, tooltipDisplay, tooltipAdder, isAdvanced);
     }
 
 }

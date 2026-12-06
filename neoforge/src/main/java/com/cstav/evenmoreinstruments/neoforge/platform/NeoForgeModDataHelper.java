@@ -4,9 +4,9 @@ import com.cstav.evenmoreinstruments.EMIMain;
 import com.cstav.evenmoreinstruments.platform.services.IModDataHelper;
 import com.cstav.evenmoreinstruments.util.CommonUtil;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.Tag;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.storage.ValueInput;
 
 /**
  * Backed by NeoForge's own persistent data, saved under {@code NeoForgeData}. Player recording state
@@ -43,14 +43,14 @@ public class NeoForgeModDataHelper implements IModDataHelper {
      */
     @Override
     public CompoundTag readModTag(final BlockEntity blockEntity) {
-        return blockEntity.getPersistentData().getCompound(EMIMain.MODID);
+        return blockEntity.getPersistentData().getCompoundOrEmpty(EMIMain.MODID);
     }
 
     @Override
     public void removeModTagIfEmpty(final BlockEntity blockEntity) {
         final CompoundTag persistentData = blockEntity.getPersistentData();
 
-        if (persistentData.getCompound(EMIMain.MODID).isEmpty()) {
+        if (persistentData.getCompoundOrEmpty(EMIMain.MODID).isEmpty()) {
             persistentData.remove(EMIMain.MODID);
         }
     }
@@ -65,23 +65,21 @@ public class NeoForgeModDataHelper implements IModDataHelper {
      * so the next save completes the move.
      */
     @Override
-    public void loadLegacyData(final BlockEntity blockEntity, final CompoundTag tag) {
+    public void loadLegacyData(final BlockEntity blockEntity, final ValueInput input) {
         final CompoundTag persistentData = blockEntity.getPersistentData();
 
-        if (tag.contains(LEGACY_FORGE_DATA_TAG, Tag.TAG_COMPOUND)) {
-            final CompoundTag forgeData = tag.getCompound(LEGACY_FORGE_DATA_TAG);
-
-            for (final String key : forgeData.getAllKeys()) {
+        input.read(LEGACY_FORGE_DATA_TAG, CompoundTag.CODEC).ifPresent((forgeData) ->
+            forgeData.forEach((key, value) -> {
                 if (!persistentData.contains(key)) {
-                    //noinspection DataFlowIssue
-                    persistentData.put(key, forgeData.get(key).copy());
+                    persistentData.put(key, value.copy());
                 }
-            }
-        }
+            })
+        );
 
-        final CompoundTag attachments = tag.getCompound(ATTACHMENTS_TAG);
-        if (attachments.contains(LEGACY_MOD_TAG_ATTACHMENT, Tag.TAG_COMPOUND) && !persistentData.contains(EMIMain.MODID)) {
-            persistentData.put(EMIMain.MODID, attachments.getCompound(LEGACY_MOD_TAG_ATTACHMENT).copy());
+        if (!persistentData.contains(EMIMain.MODID)) {
+            input.childOrEmpty(ATTACHMENTS_TAG).read(LEGACY_MOD_TAG_ATTACHMENT, CompoundTag.CODEC).ifPresent((modTag) ->
+                persistentData.put(EMIMain.MODID, modTag.copy())
+            );
         }
     }
 

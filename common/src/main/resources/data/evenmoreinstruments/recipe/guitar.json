@@ -2,12 +2,8 @@
     "type": "minecraft:crafting_shaped",
 
     "key": {
-        "#": {
-            "item": "minecraft:acacia_planks"
-        },
-        "X": {
-            "item": "minecraft:string"
-        }
+        "#": "minecraft:acacia_planks",
+        "X": "minecraft:string"
     },
 
     "pattern": [

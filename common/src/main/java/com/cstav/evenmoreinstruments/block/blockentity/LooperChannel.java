@@ -11,8 +11,7 @@ import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.Tag;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
 import org.jetbrains.annotations.Nullable;
@@ -69,7 +68,7 @@ public final class LooperChannel {
             ));
         }
 
-        final ResourceLocation burnedMedia = record.get(ModDataComponents.BURNED_MEDIA.get());
+        final Identifier burnedMedia = record.get(ModDataComponents.BURNED_MEDIA.get());
         if (burnedMedia != null)
             return RecordRepository.getRecord(burnedMedia).map(LooperChannel::new);
 
@@ -85,14 +84,14 @@ public final class LooperChannel {
 
 
     public boolean hasFootage() {
-        return tag.contains(NOTES_TAG, Tag.TAG_LIST) && !notes().isEmpty();
+        return !notes().isEmpty();
     }
     public int noteCount() {
         return notes().size();
     }
 
     public boolean isWritable() {
-        return tag.getBoolean(WRITABLE_TAG);
+        return tag.getBooleanOr(WRITABLE_TAG, false);
     }
     public void setWritable(final boolean writable) {
         tag.putBoolean(WRITABLE_TAG, writable);
@@ -103,19 +102,19 @@ public final class LooperChannel {
      * @return The tick at which this channel ends a cycle, if it was set
      */
     public OptionalInt repeatTick() {
-        return tag.contains(REPEAT_TICK_TAG)
-            ? OptionalInt.of(tag.getInt(REPEAT_TICK_TAG))
-            : OptionalInt.empty();
+        return tag.getInt(REPEAT_TICK_TAG)
+            .map(OptionalInt::of)
+            .orElseGet(OptionalInt::empty);
     }
     public void setRepeatTick(final int tick) {
         tag.putInt(REPEAT_TICK_TAG, tick);
         onChange.run();
     }
 
-    public ResourceLocation instrumentId() {
-        return ResourceLocation.parse(tag.getString(INSTRUMENT_ID_TAG));
+    public Identifier instrumentId() {
+        return Identifier.parse(tag.getStringOr(INSTRUMENT_ID_TAG, ""));
     }
-    public void setInstrumentId(final ResourceLocation instrumentId) {
+    public void setInstrumentId(final Identifier instrumentId) {
         tag.putString(INSTRUMENT_ID_TAG, instrumentId.toString());
         onChange.run();
     }
@@ -129,10 +128,9 @@ public final class LooperChannel {
     public List<CompoundTag> notesAt(final int tick) {
         if (notesByTick == null) {
             notesByTick = new Int2ObjectOpenHashMap<>();
-            for (final Tag note : notes()) {
-                final CompoundTag noteTag = (CompoundTag) note;
-                notesByTick.computeIfAbsent(noteTag.getInt(TIMESTAMP_TAG), (t) -> new ArrayList<>()).add(noteTag);
-            }
+            notes().compoundStream().forEach((noteTag) ->
+                notesByTick.computeIfAbsent(noteTag.getIntOr(TIMESTAMP_TAG, 0), (t) -> new ArrayList<>()).add(noteTag)
+            );
         }
 
         return notesByTick.getOrDefault(tick, List.of());
@@ -164,7 +162,7 @@ public final class LooperChannel {
     }
 
     private ListTag notes() {
-        return tag.getList(NOTES_TAG, Tag.TAG_COMPOUND);
+        return tag.getListOrEmpty(NOTES_TAG);
     }
     private void appendNote(final CompoundTag noteTag) {
         CommonUtil.getOrCreateListTag(tag, NOTES_TAG).add(noteTag);

@@ -98,15 +98,7 @@ public class RecordCloningRecipe extends CustomRecipe {
 
 
     @Override
-    public @NotNull RecipeSerializer<?> getSerializer() {
+    public @NotNull RecipeSerializer<RecordCloningRecipe> getSerializer() {
         return ModRecipeSerializers.RECORD_CLONING.get();
-    }
-
-    /**
-     * Used to determine if this recipe can fit in a grid of the given width/height
-     */
-    @Override
-    public boolean canCraftInDimensions(int pWidth, int pHeight) {
-        return pWidth >= 3 && pHeight >= 3;
     }
 }

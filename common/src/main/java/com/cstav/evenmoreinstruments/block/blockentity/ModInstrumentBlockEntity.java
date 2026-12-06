@@ -7,11 +7,11 @@ import com.cstav.genshinstrument.block.partial.InstrumentBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.Tag;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -30,7 +30,7 @@ public class ModInstrumentBlockEntity extends InstrumentBlockEntity {
      */
     public void syncToClients() {
         final Level level = getLevel();
-        if ((level == null) || level.isClientSide)
+        if ((level == null) || level.isClientSide())
             return;
 
         level.sendBlockUpdated(getBlockPos(), getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
@@ -58,13 +58,13 @@ public class ModInstrumentBlockEntity extends InstrumentBlockEntity {
      * NeoForge saves it under {@code NeoForgeData}, so there this key only comes from update tags.
      */
     @Override
-    protected void loadAdditional(final @NotNull CompoundTag tag, final @NotNull HolderLookup.Provider pRegistries) {
-        super.loadAdditional(tag, pRegistries);
-        Services.modData().loadLegacyData(this, tag);
+    protected void loadAdditional(final @NotNull ValueInput input) {
+        super.loadAdditional(input);
+        Services.modData().loadLegacyData(this, input);
 
-        if (tag.contains(EMIMain.MODID, Tag.TAG_COMPOUND)) {
-            Services.modData().setModTag(this, tag.getCompound(EMIMain.MODID).copy());
-        }
+        input.read(EMIMain.MODID, CompoundTag.CODEC).ifPresent((modTag) ->
+            Services.modData().setModTag(this, modTag.copy())
+        );
     }
 
 }

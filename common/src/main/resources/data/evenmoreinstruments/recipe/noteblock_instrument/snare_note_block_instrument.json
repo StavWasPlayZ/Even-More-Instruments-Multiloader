@@ -7,16 +7,12 @@
     ],
 
     "key": {
-        "#": {
-            "item": "minecraft:string"
-        },
-        "N": {
-            "item": "minecraft:note_block"
-        },
+        "#": "minecraft:string",
+        "N": "minecraft:note_block",
         "A": [
-            {"item": "gravel"},
-            {"item": "sand"},
-            {"item": "white_concrete_powder"}
+            "gravel",
+            "sand",
+            "white_concrete_powder"
         ]
     },
 

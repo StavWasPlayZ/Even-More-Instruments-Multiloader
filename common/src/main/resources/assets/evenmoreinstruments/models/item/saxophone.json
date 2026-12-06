@@ -5,15 +5,6 @@
 		"particle": "evenmoreinstruments:item/saxophone"
 	},
 
-	"overrides": [
-		{
-			"predicate": {
-				"genshinstrument:instrument_open": 1
-			},
-			"model": "evenmoreinstruments:item/saxophone_played"
-		}
-	],
-
 	"elements": [
 		{
 			"from": [13.83934, 9.5, 7.0125],

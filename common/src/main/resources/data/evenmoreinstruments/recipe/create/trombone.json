@@ -17,15 +17,9 @@
         "abc"
     ],
     "key": {
-        "a": {
-            "item": "create:brass_nugget"
-        },
-        "b": {
-            "item": "create:brass_ingot"
-        },
-        "c": {
-            "item": "create:brass_block"
-        }
+        "a": "create:brass_nugget",
+        "b": "create:brass_ingot",
+        "c": "create:brass_block"
     },
 
     "group": "evenmoreinstruments:trombone",

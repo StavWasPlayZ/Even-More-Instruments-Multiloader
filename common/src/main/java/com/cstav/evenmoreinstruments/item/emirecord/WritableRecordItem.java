@@ -5,7 +5,7 @@ import com.cstav.evenmoreinstruments.item.component.ModDataComponents;
 import com.cstav.evenmoreinstruments.item.partial.IDynamicStackSize;
 import com.cstav.evenmoreinstruments.util.LooperUtil;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.Tag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
@@ -19,7 +19,7 @@ public class WritableRecordItem extends EMIRecordItem implements IDynamicStackSi
     public boolean isBurned(final ItemStack stack) {
         final CustomData channel = stack.get(ModDataComponents.CHANNEL.get());
 
-        return ((channel != null) && !channel.copyTag().getBoolean(WRITABLE_TAG))
+        return ((channel != null) && !channel.copyTag().getBooleanOr(WRITABLE_TAG, false))
                 // May also be media burned
                 || stack.has(ModDataComponents.BURNED_MEDIA.get());
     }
@@ -37,7 +37,7 @@ public class WritableRecordItem extends EMIRecordItem implements IDynamicStackSi
         final CustomData channelData = stack.get(ModDataComponents.CHANNEL.get());
         final CompoundTag channel = (channelData == null) ? new CompoundTag() : channelData.copyTag();
 
-        if (!channel.getBoolean(WRITABLE_TAG) && !channel.contains(NOTES_TAG, Tag.TAG_LIST)) {
+        if (!channel.getBooleanOr(WRITABLE_TAG, false) && !(channel.get(NOTES_TAG) instanceof ListTag)) {
             // Record is empty; check if is legacy looper
             final CompoundTag newChannel = LooperUtil.migrateLegacyLooper(lbe).orElseGet(() -> {
                 // 100% empty

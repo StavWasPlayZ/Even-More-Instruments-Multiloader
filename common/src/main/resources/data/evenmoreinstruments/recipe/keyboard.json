@@ -6,15 +6,9 @@
         "AAA"
     ],
     "key": {
-        "A": {
-            "item": "minecraft:black_concrete"
-        },
-        "B": {
-            "item": "minecraft:white_concrete"
-        },
-        "S": {
-            "item": "minecraft:redstone_block"
-        }
+        "A": "minecraft:black_concrete",
+        "B": "minecraft:white_concrete",
+        "S": "minecraft:redstone_block"
     },
     "result": {
         "id": "evenmoreinstruments:keyboard",

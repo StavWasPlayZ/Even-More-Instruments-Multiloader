@@ -5,6 +5,7 @@ import com.cstav.genshinstrument.block.partial.AbstractInstrumentBlock;
 import com.cstav.genshinstrument.block.partial.InstrumentBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
@@ -13,16 +14,14 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
-import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition.Builder;
-import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import org.jetbrains.annotations.NotNull;
 
 public abstract class DoubleInstrumentBlock extends AbstractInstrumentBlock implements IDoubleBlock {
 
-    public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
+    public static final EnumProperty<Direction> FACING = HorizontalDirectionalBlock.FACING;
     public static final EnumProperty<BlockPart> PART = EnumProperty.create("part", BlockPart.class);
 
 
@@ -35,12 +34,6 @@ public abstract class DoubleInstrumentBlock extends AbstractInstrumentBlock impl
     }
 
     @Override
-    @SuppressWarnings("deprecation")
-    public @NotNull RenderShape getRenderShape(@NotNull BlockState pState) {
-        return RenderShape.MODEL;
-    }
-
-    @Override
     public InstrumentBlockEntity newBlockEntity(@NotNull BlockPos arg0, @NotNull BlockState arg1) {
         return new ModInstrumentBlockEntity(arg0, arg1);
     }
@@ -50,7 +43,7 @@ public abstract class DoubleInstrumentBlock extends AbstractInstrumentBlock impl
     @Override
     public void setPlacedBy(@NotNull Level pLevel, @NotNull BlockPos pPos, @NotNull BlockState pState, LivingEntity pPlacer, @NotNull ItemStack pStack) {
         super.setPlacedBy(pLevel, pPos, pState, pPlacer, pStack);
-        if (pLevel.isClientSide)
+        if (pLevel.isClientSide())
             return;
 
         final BlockPos sidePos = pPos.relative(pState.getValue(FACING).getCounterClockWise());
@@ -58,18 +51,17 @@ public abstract class DoubleInstrumentBlock extends AbstractInstrumentBlock impl
         pLevel.setBlock(sidePos,
             pState.setValue(PART, BlockPart.RIGHT)
             , 3);
-        pLevel.blockUpdated(pPos, Blocks.AIR);
-        pLevel.blockUpdated(sidePos, Blocks.AIR);
+        pLevel.updateNeighborsAt(pPos, Blocks.AIR);
+        pLevel.updateNeighborsAt(sidePos, Blocks.AIR);
         pState.updateNeighbourShapes(pLevel, pPos, 3);
     }
 
+    /**
+     * Removes the other half. Runs on the server once this half was replaced by another block.
+     */
     @Override
-    @SuppressWarnings("deprecation")
-    public void onRemove(@NotNull BlockState pState, @NotNull Level pLevel, @NotNull BlockPos pPos, @NotNull BlockState pNewState, boolean pMovedByPiston) {
-        super.onRemove(pState, pLevel, pPos, pNewState, pMovedByPiston);
-        if (pLevel.isClientSide)
-            return;
-
+    protected void affectNeighborsAfterRemoval(@NotNull BlockState pState, @NotNull ServerLevel pLevel, @NotNull BlockPos pPos, boolean pMovedByPiston) {
+        super.affectNeighborsAfterRemoval(pState, pLevel, pPos, pMovedByPiston);
 
         final BlockPos sideBlock = getOtherBlock(pState, pPos, pLevel);
         if (sideBlock == null)
@@ -78,7 +70,7 @@ public abstract class DoubleInstrumentBlock extends AbstractInstrumentBlock impl
         pLevel.setBlock(sideBlock,
             Blocks.AIR.defaultBlockState()
             , 1|2|4);
-        pLevel.blockUpdated(pPos, Blocks.AIR);
+        pLevel.updateNeighborsAt(pPos, Blocks.AIR);
         pState.updateNeighbourShapes(pLevel, pPos, 1|2|4);
     }
 

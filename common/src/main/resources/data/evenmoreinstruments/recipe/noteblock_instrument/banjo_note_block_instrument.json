@@ -7,15 +7,9 @@
     ],
 
     "key": {
-        "#": {
-            "item": "minecraft:string"
-        },
-        "N": {
-            "item": "minecraft:note_block"
-        },
-        "A": {
-            "item": "hay_block"
-        }
+        "#": "minecraft:string",
+        "N": "minecraft:note_block",
+        "A": "hay_block"
     },
 
     "group": "evenmoreinstruments:noteblock_instruments",

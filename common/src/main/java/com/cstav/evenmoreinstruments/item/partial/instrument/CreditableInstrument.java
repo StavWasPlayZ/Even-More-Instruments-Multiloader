@@ -4,7 +4,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * An instrument item that derives sounds from a 3rd-party.
@@ -19,8 +19,8 @@ public interface CreditableInstrument {
         return getCredit() != null;
     }
 
-    default void creditHoverText(final List<Component> pTooltipComponents) {
+    default void creditHoverText(final Consumer<Component> tooltipAdder) {
         if (hasCredit())
-            pTooltipComponents.add(getCreditAsComponent());
+            tooltipAdder.accept(getCreditAsComponent());
     }
 }

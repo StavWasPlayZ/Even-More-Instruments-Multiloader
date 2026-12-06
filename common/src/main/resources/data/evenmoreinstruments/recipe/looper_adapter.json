@@ -6,15 +6,9 @@
         " S "
     ],
     "key": {
-        "I": {
-            "item": "minecraft:iron_ingot"
-        },
-        "T": {
-            "item": "minecraft:redstone_torch"
-        },
-        "S": {
-            "item": "minecraft:stick"
-        }
+        "I": "minecraft:iron_ingot",
+        "T": "minecraft:redstone_torch",
+        "S": "minecraft:stick"
     },
     "result": {
         "id": "evenmoreinstruments:looper_adapter",

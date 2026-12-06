@@ -3,7 +3,7 @@ package com.cstav.evenmoreinstruments.sound;
 import com.cstav.evenmoreinstruments.EMIMain;
 import com.cstav.genshinstrument.sound.NoteSound;
 import com.cstav.genshinstrument.sound.registrar.NoteSoundRegistrar;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.block.state.properties.NoteBlockInstrument;
 
 import java.util.HashMap;
@@ -43,7 +43,7 @@ public class ModSounds {
         final NoteSoundRegistrar registrar = nsr(loc("note_block_instrument"));
 
         for (NoteBlockInstrument noteSound : NoteBlockInstrument.values()) {
-            registrar.chain(noteSound.getSoundEvent().value().getLocation())
+            registrar.chain(noteSound.getSoundEvent().value().location())
                 .alreadyRegistered()
                 .add();
             NOTEBLOCK_SOUNDS.put(noteSound, registrar.peek());
@@ -53,10 +53,10 @@ public class ModSounds {
     }
 
 
-    private static ResourceLocation loc(final String id) {
+    private static Identifier loc(final String id) {
         return EMIMain.loc(id);
     }
-    private static NoteSoundRegistrar nsr(final ResourceLocation location) {
+    private static NoteSoundRegistrar nsr(final Identifier location) {
         return new NoteSoundRegistrar(location);
     }
 

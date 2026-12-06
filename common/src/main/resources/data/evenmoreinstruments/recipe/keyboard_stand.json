@@ -6,12 +6,8 @@
         "A A"
     ],
     "key": {
-        "A": {
-            "item": "minecraft:black_concrete"
-        },
-        "S": {
-            "item": "minecraft:iron_ingot"
-        }
+        "A": "minecraft:black_concrete",
+        "S": "minecraft:iron_ingot"
     },
     "result": {
         "id": "evenmoreinstruments:keyboard_stand",

@@ -6,7 +6,6 @@ import com.cstav.evenmoreinstruments.util.ClientBridge;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.world.level.block.state.properties.NoteBlockInstrument;
 
 /**
@@ -28,7 +27,7 @@ public class ClientBridgeImpl extends ClientBridge {
 
     @Override
     public boolean hasShiftDown() {
-        return Screen.hasShiftDown();
+        return Minecraft.getInstance().hasShiftDown();
     }
 
 }

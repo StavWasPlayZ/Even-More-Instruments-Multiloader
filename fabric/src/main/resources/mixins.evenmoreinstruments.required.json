@@ -6,6 +6,8 @@
         "BlockEntityNBTInjector",
         "EntityNBTInjector",
         "ItemInjector",
+        "LegacyGameRuleInjector",
+        "LegacyItemDataInjector",
         "RedstoneWireConnectorInjector"
     ],
     "minVersion": "0.8",

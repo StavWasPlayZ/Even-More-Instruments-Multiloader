@@ -1,5 +1,5 @@
 {
-    "evenmoreinstruments.keymaps": "Even More Instruments! Keymaps",
+    "key.category.evenmoreinstruments.keymaps": "Even More Instruments! Keymaps",
     "evenmoreinstruments.keymaps.instrument_type_modifier": "Cycle Instrument Sound",
     "evenmoreinstruments.keymaps.record": "Record",
 
@@ -71,8 +71,8 @@
     "button.evenmoreinstruments.record": "Record",
     "button.evenmoreinstruments.stop": "Stop",
 
-    "gamerule.evenmoreinstruments_looperMaxNotes": "Looper Max Notes",
-    "gamerule.evenmoreinstruments_looperMaxNotes.description": "Defines the maximum amount of notes a looper can have. Any value below 0 will make the looper uncappable.",
+    "gamerule.evenmoreinstruments.looper_max_notes": "Looper Max Notes",
+    "gamerule.evenmoreinstruments.looper_max_notes.description": "Defines the maximum amount of notes a looper can have. Any value below 0 will make the looper uncappable.",
 
 
     "commands.evenmoreinstruments.emirecord.failed.record_already_burned": "Held record of %s is already burned",

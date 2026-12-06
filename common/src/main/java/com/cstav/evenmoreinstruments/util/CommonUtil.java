@@ -3,7 +3,6 @@ package com.cstav.evenmoreinstruments.util;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.NbtUtils;
 import net.minecraft.nbt.Tag;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
@@ -25,8 +24,9 @@ public class CommonUtil {
 
     @SuppressWarnings("unchecked")
     public static <T extends Tag> T getOrCreateTag(CompoundTag parent, String key, int type, Supplier<T> orElse) {
-        if (parent.contains(key, type))
-            return (T) parent.get(key);
+        final Tag existing = parent.get(key);
+        if ((existing != null) && (existing.getId() == type))
+            return (T) existing;
 
         final T tag = orElse.get();
         parent.put(key, tag);
@@ -38,12 +38,16 @@ public class CommonUtil {
      * @return The position under {@code key} if there is one.
      */
     public static Optional<BlockPos> readBlockPos(final CompoundTag parent, final String key) {
-        if (parent.contains(key, Tag.TAG_COMPOUND)) {
-            final CompoundTag legacy = parent.getCompound(key);
-            return Optional.of(new BlockPos(legacy.getInt("X"), legacy.getInt("Y"), legacy.getInt("Z")));
-        }
+        if (parent.get(key) instanceof CompoundTag legacy)
+            return Optional.of(new BlockPos(legacy.getIntOr("X", 0), legacy.getIntOr("Y", 0), legacy.getIntOr("Z", 0)));
 
-        return NbtUtils.readBlockPos(parent, key);
+        return parent.read(key, BlockPos.CODEC);
+    }
+    /**
+     * Writes a block position in the int array format of 1.20.5+
+     */
+    public static void writeBlockPos(final CompoundTag parent, final String key, final BlockPos pos) {
+        parent.store(key, BlockPos.CODEC, pos);
     }
 
     public static InteractionHand getOffhand(final InteractionHand hand) {
@@ -54,18 +58,17 @@ public class CommonUtil {
     public static CompoundTag deepConvertCompound(final CompoundTag compound, final Map<String, String> oldToNewMapper) {
         final CompoundTag result = new CompoundTag();
 
-        compound.getAllKeys().forEach((key) -> {
+        compound.forEach((key, value) -> {
             final String newKey = oldToNewMapper.get(key);
             if (newKey == null)
                 return; // idk why this is even a case..
 
-            if (compound.contains(key, Tag.TAG_COMPOUND)) {
-                result.put(newKey, deepConvertCompound(compound.getCompound(key), oldToNewMapper));
-            } else if (compound.contains(key, Tag.TAG_LIST)) {
-                result.put(newKey, deepConvertList((ListTag) compound.get(key), oldToNewMapper));
+            if (value instanceof CompoundTag ct) {
+                result.put(newKey, deepConvertCompound(ct, oldToNewMapper));
+            } else if (value instanceof ListTag lt) {
+                result.put(newKey, deepConvertList(lt, oldToNewMapper));
             } else {
-                //noinspection DataFlowIssue
-                result.put(newKey, compound.get(key).copy());
+                result.put(newKey, value.copy());
             }
         });
 

@@ -1,0 +1,14 @@
+{
+    "model": {
+        "type": "minecraft:condition",
+        "property": "genshinstrument:instrument_open",
+        "on_true": {
+            "type": "minecraft:model",
+            "model": "evenmoreinstruments:item/saxophone_played"
+        },
+        "on_false": {
+            "type": "minecraft:model",
+            "model": "evenmoreinstruments:item/saxophone"
+        }
+    }
+}

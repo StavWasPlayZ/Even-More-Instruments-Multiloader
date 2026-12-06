@@ -2,12 +2,13 @@ package com.cstav.evenmoreinstruments.item.component;
 
 import com.cstav.evenmoreinstruments.EMIMain;
 import com.cstav.evenmoreinstruments.item.emirecord.EMIRecordItem;
+import com.cstav.evenmoreinstruments.item.partial.ILegacyDataItem;
 import com.cstav.evenmoreinstruments.util.CommonUtil;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.Tag;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.nbt.StringTag;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
 
@@ -37,17 +38,27 @@ public final class LegacyItemData {
 
 
     /**
+     * Moves the legacy data of a stack of an {@link ILegacyDataItem} into its components.
+     * Called as every stack is decoded.
+     */
+    public static void migrateOnLoad(final ItemStack stack) {
+        if (stack.getItem() instanceof ILegacyDataItem legacyDataItem) {
+            legacyDataItem.migrateLegacyData(stack);
+        }
+    }
+
+    /**
      * Moves a record's legacy data into its components
      */
     public static void migrateRecord(final ItemStack stack) {
         migrate(stack, (data) -> {
             final boolean changed = data.contains(CHANNEL_TAG) || data.contains(BURNED_MEDIA_TAG);
 
-            if (data.contains(CHANNEL_TAG, Tag.TAG_COMPOUND)) {
-                setIfAbsent(stack, ModDataComponents.CHANNEL.get(), CustomData.of(data.getCompound(CHANNEL_TAG)));
+            if (data.get(CHANNEL_TAG) instanceof CompoundTag channel) {
+                setIfAbsent(stack, ModDataComponents.CHANNEL.get(), CustomData.of(channel));
             }
-            if (data.contains(BURNED_MEDIA_TAG, Tag.TAG_STRING)) {
-                final ResourceLocation media = ResourceLocation.tryParse(data.getString(BURNED_MEDIA_TAG));
+            if (data.get(BURNED_MEDIA_TAG) instanceof StringTag(String burnedMedia)) {
+                final Identifier media = Identifier.tryParse(burnedMedia);
                 if (media != null) {
                     setIfAbsent(stack, ModDataComponents.BURNED_MEDIA.get(), media);
                 }
@@ -80,7 +91,7 @@ public final class LegacyItemData {
             if (!modTag.contains(LOOPER_ADAPTER_TAG))
                 return false;
 
-            final CompoundTag adapterTag = modTag.getCompound(LOOPER_ADAPTER_TAG);
+            final CompoundTag adapterTag = modTag.getCompoundOrEmpty(LOOPER_ADAPTER_TAG);
             CommonUtil.readBlockPos(adapterTag, ADAPTER_LOOPER_POS_TAG).ifPresent((pos) ->
                 setIfAbsent(stack, ModDataComponents.LOOPER_POS.get(), pos)
             );
@@ -102,10 +113,7 @@ public final class LegacyItemData {
         if (customData == null)
             return Optional.empty();
 
-        final CompoundTag modTag = customData.copyTag().getCompound(EMIMain.MODID);
-        return modTag.contains(LOOPER_TAG, Tag.TAG_COMPOUND)
-            ? Optional.of(modTag.getCompound(LOOPER_TAG))
-            : Optional.empty();
+        return customData.copyTag().getCompoundOrEmpty(EMIMain.MODID).getCompound(LOOPER_TAG);
     }
 
 
@@ -134,10 +142,9 @@ public final class LegacyItemData {
     }
     private static void migrateModTag(final ItemStack stack, final IMigration migration) {
         migrate(stack, (data) -> {
-            if (!data.contains(EMIMain.MODID, Tag.TAG_COMPOUND))
+            if (!(data.get(EMIMain.MODID) instanceof CompoundTag modTag))
                 return false;
 
-            final CompoundTag modTag = data.getCompound(EMIMain.MODID);
             if (!migration.migrate(modTag))
                 return false;
 

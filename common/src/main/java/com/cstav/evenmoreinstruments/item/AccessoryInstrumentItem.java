@@ -10,7 +10,7 @@ import com.cstav.genshinstrument.networking.packet.instrument.util.InstrumentPac
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
@@ -24,10 +24,6 @@ import org.jetbrains.annotations.NotNull;
 public class AccessoryInstrumentItem extends CreditableInstrumentItem {
     private final InstrumentAccessoryItem accessorySupplier;
 
-    public AccessoryInstrumentItem(OpenInstrumentPacketSender onOpenRequest, InstrumentAccessoryItem accessorySupplier, String credit) {
-        super(onOpenRequest, credit);
-        this.accessorySupplier = accessorySupplier;
-    }
     public AccessoryInstrumentItem(OpenInstrumentPacketSender onOpenRequest, Properties properties, InstrumentAccessoryItem accessorySupplier,
                                    String credit) {
         super(onOpenRequest, properties, credit);
@@ -39,11 +35,9 @@ public class AccessoryInstrumentItem extends CreditableInstrumentItem {
     }
 
     @Override
-    public @NotNull InteractionResultHolder<ItemStack> use(@NotNull Level pLevel, Player pPlayer, @NotNull InteractionHand pUsedHand) {
-        final ItemStack handItem = pPlayer.getItemInHand(pUsedHand);
-
+    public @NotNull InteractionResult use(@NotNull Level pLevel, Player pPlayer, @NotNull InteractionHand pUsedHand) {
         if (!pPlayer.getItemInHand(CommonUtil.getOffhand(pUsedHand)).is(getAccessoryItem())) {
-            if (!pLevel.isClientSide) {
+            if (!pLevel.isClientSide()) {
                 pPlayer.displayClientMessage(
                     Component.translatable(
                         "item.evenmoreinstruments.instrument.accessory.not_present",
@@ -53,7 +47,7 @@ public class AccessoryInstrumentItem extends CreditableInstrumentItem {
                 );
             }
 
-            return InteractionResultHolder.fail(handItem);
+            return InteractionResult.FAIL;
         }
 
         return super.use(pLevel, pPlayer, pUsedHand);
@@ -64,7 +58,7 @@ public class AccessoryInstrumentItem extends CreditableInstrumentItem {
         if (!accessory.isDamageableItem())
             return;
         // Shouldn't be the case, but always best to check:
-        if (args.level().isClientSide)
+        if (args.level().isClientSide())
             return;
 
         //TODO entities in general (fix following)
@@ -98,7 +92,7 @@ public class AccessoryInstrumentItem extends CreditableInstrumentItem {
 
     @SuppressWarnings({"resource", "OptionalGetWithoutIsPresent"})
     public static void onInstrumentPlayedEvent(final InstrumentPlayedEventArgs<?> args) {
-        if (args.level().isClientSide)
+        if (args.level().isClientSide())
             return;
 
         //TODO make for entities in general.

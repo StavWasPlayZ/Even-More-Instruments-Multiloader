@@ -31,6 +31,8 @@ neoForge {
         }
         server {
             server()
+            // A program argument, not --args: Gradle's --args would land before the main class
+            programArguments.add 'nogui'
         }
     }
 
@@ -52,7 +54,7 @@ tasks.named('compileJava', JavaCompile) {
 dependencies {
     compileOnly project(":common")
     implementation "dev.architectury:architectury-neoforge:${architectury_version}"
-    implementation "com.cstav:genshinstrument-neoforge-1.21.1:${genshinstrument_version}"
+    implementation "com.cstav:genshinstrument-neoforge-1.21.11:${genshinstrument_version}"
 
     // common keeps its @Environment annotations, and this module recompiles common's
     // sources under source inclusion - so the annotation has to resolve here too.

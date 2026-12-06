@@ -35,7 +35,7 @@ dependencies {
     compileOnly "net.fabricmc:fabric-loader:${fabric_loader_version}"
 
     // GI's published common jar carries its client classes too, which EMI's client code extends
-    compileOnly "com.cstav:genshinstrument-common-1.21.1:${genshinstrument_version}"
+    compileOnly "com.cstav:genshinstrument-common-1.21.11:${genshinstrument_version}"
 }
 
 // Client-only code. Nothing enforces the split here - this project compiles against a
@@ -55,7 +55,7 @@ sourceSets {
 
 dependencies {
     // GI is compile-only above; tested code implements its API (packets, sound phases)
-    testRuntimeOnly "com.cstav:genshinstrument-common-1.21.1:${genshinstrument_version}"
+    testRuntimeOnly "com.cstav:genshinstrument-common-1.21.11:${genshinstrument_version}"
 
     testImplementation platform('org.junit:junit-bom:5.11.4')
     testImplementation 'org.junit.jupiter:junit-jupiter'

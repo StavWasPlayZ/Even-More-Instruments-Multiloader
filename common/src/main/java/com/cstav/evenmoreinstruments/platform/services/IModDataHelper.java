@@ -3,6 +3,7 @@ package com.cstav.evenmoreinstruments.platform.services;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.storage.ValueInput;
 
 /**
  * Persistent NBT that EMI attaches to vanilla entities and block entities.
@@ -41,8 +42,8 @@ public interface IModDataHelper {
     /**
      * Moves data an EMI block entity saved in an older layout into its current place.
      * Called as the block entity loads, after its own data.
-     * @param tag The tag the block entity loads from
+     * @param input The data the block entity loads from
      */
-    void loadLegacyData(BlockEntity blockEntity, CompoundTag tag);
+    void loadLegacyData(BlockEntity blockEntity, ValueInput input);
 
 }

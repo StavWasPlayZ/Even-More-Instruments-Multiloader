@@ -16,8 +16,8 @@ public class EMINeoForge {
 
         EMIMain.init();
 
-        if (FMLEnvironment.dist == Dist.CLIENT) {
-            NeoForgeClientInit.init(container);
+        if (FMLEnvironment.getDist() == Dist.CLIENT) {
+            NeoForgeClientInit.init(modBus, container);
         }
     }
 

@@ -7,16 +7,9 @@
     ],
 
     "key": {
-        "#": {
-            "item": "minecraft:string"
-        },
-        "N": {
-            "item": "minecraft:note_block"
-        },
-        "A": [
-            {"tag": "logs"},
-            {"tag": "planks"}
-        ]
+        "#": "minecraft:string",
+        "N": "minecraft:note_block",
+        "A": "#evenmoreinstruments:bass_base_blocks"
     },
 
     "group": "evenmoreinstruments:noteblock_instruments",

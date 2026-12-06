@@ -2,15 +2,9 @@
     "type": "minecraft:crafting_shaped",
 
     "key": {
-        "L": {
-            "item": "minecraft:spruce_log"
-        },
-        "W": {
-            "item": "minecraft:stripped_spruce_wood"
-        },
-        "S": {
-            "item": "minecraft:string"
-        }
+        "L": "minecraft:spruce_log",
+        "W": "minecraft:stripped_spruce_wood",
+        "S": "minecraft:string"
     },
 
     "pattern": [

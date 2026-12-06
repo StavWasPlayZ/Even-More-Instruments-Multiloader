@@ -14,8 +14,6 @@ import com.cstav.genshinstrument.event.InstrumentPlayedEvent.InstrumentPlayedEve
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtUtils;
-import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
@@ -117,7 +115,7 @@ public final class LooperUtil {
         }
     }
     private static void constructLooperTag(final CompoundTag looperTag, final BlockPos looperPos) {
-        looperTag.put(POS_TAG, NbtUtils.writeBlockPos(looperPos));
+        CommonUtil.writeBlockPos(looperTag, POS_TAG, looperPos);
     }
 
     /**
@@ -136,8 +134,8 @@ public final class LooperUtil {
         return looperTag(Services.modData().readModTag(instrument));
     }
     public static CompoundTag looperTag(final CompoundTag parentTag) {
-        return parentTag.contains(LOOPER_TAG, CompoundTag.TAG_COMPOUND)
-            ? parentTag.getCompound(LOOPER_TAG)
+        return (parentTag.get(LOOPER_TAG) instanceof CompoundTag looperTag)
+            ? looperTag
             : new CompoundTag();
     }
 
@@ -273,24 +271,24 @@ public final class LooperUtil {
     public static Optional<CompoundTag> migrateLegacyLooper(final LooperBlockEntity lbe) {
         final CompoundTag lbed = lbe.getLooperData();
 
-        if (!lbed.contains("channel", Tag.TAG_COMPOUND))
+        if (!(lbed.get("channel") instanceof CompoundTag))
             return Optional.empty();
 
         final CompoundTag looperData = CommonUtil.deepConvertCompound(lbed, LOOPER_LEGACY_MAPPER);
-        final CompoundTag channel = looperData.getCompound(EMIRecordItem.CHANNEL_TAG);
+        final CompoundTag channel = looperData.getCompoundOrEmpty(EMIRecordItem.CHANNEL_TAG);
         // Writable is a new tag. This record will be burned:
         channel.putBoolean(EMIRecordItem.WRITABLE_TAG, false);
         // RepeatTick moved from looper to channel
         CommonUtil.moveTags(looperData, channel, EMIRecordItem.REPEAT_TICK_TAG);
 
         // Remove all old looper tags
-        lbed.getAllKeys()
+        lbed.keySet()
             .stream().toList() // Convert to list as to not mess with the internal map
             .forEach(lbed::remove);
 
         // Add everything back except for the channel; which belongs to a record
         //noinspection DataFlowIssue
-        looperData.getAllKeys().stream()
+        looperData.keySet().stream()
             .filter((key) -> !key.equals(EMIRecordItem.CHANNEL_TAG))
             .forEach((key) -> lbed.put(key, looperData.get(key)));
 

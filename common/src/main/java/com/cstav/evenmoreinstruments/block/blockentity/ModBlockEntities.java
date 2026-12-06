@@ -8,9 +8,9 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 
+import java.util.Set;
 import java.util.function.Supplier;
 
-@SuppressWarnings("DataFlowIssue") // build(null): vanilla registers block entity types without a data fixer
 public class ModBlockEntities {
 
     private static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITIES =
@@ -22,19 +22,17 @@ public class ModBlockEntities {
 
 
     public static final RegistrySupplier<BlockEntityType<LooperBlockEntity>> LOOPER = register("looper", () ->
-        BlockEntityType.Builder.of(
+        new BlockEntityType<>(
             LooperBlockEntity::new,
-            ModBlocks.LOOPER.get()
-        ).build(null)
+            Set.of(ModBlocks.LOOPER.get())
+        )
     );
 
     public static final RegistrySupplier<BlockEntityType<ModInstrumentBlockEntity>> INSTRUMENT_BE = register("instrument_be", () ->
-        BlockEntityType.Builder.of(
+        new BlockEntityType<>(
             ModInstrumentBlockEntity::new,
-            ModBlocks.KEYBOARD.get(),
-            ModBlocks.KEYBOARD_STAND.get(),
-            ModBlocks.KOTO.get()
-        ).build(null)
+            Set.of(ModBlocks.KEYBOARD.get(), ModBlocks.KEYBOARD_STAND.get(), ModBlocks.KOTO.get())
+        )
     );
 
     private static <T extends BlockEntity> RegistrySupplier<BlockEntityType<T>> register(final String name,

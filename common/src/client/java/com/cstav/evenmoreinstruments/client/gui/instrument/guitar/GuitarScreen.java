@@ -6,11 +6,11 @@ import com.cstav.genshinstrument.client.gui.screen.instrument.partial.NoteFactor
 import com.cstav.genshinstrument.client.gui.screen.instrument.partial.grid.GridInstrumentScreen;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 @Environment(EnvType.CLIENT)
 public class GuitarScreen extends GridInstrumentScreen {
-    public static final ResourceLocation INSTRUMENT_ID = EMIMain.loc("guitar");
+    public static final Identifier INSTRUMENT_ID = EMIMain.loc("guitar");
 
     public GuitarScreen() {
         super(INSTRUMENT_ID);

@@ -12,10 +12,10 @@ public class NoteBlockInstrumentItem extends InstrumentItem {
     public static final String NOTEBLOCK_INSTRUMENT_SUFFIX = "_note_block_instrument";
 
     public final NoteBlockInstrument instrument;
-    public NoteBlockInstrumentItem(NoteBlockInstrument instrument) {
+    public NoteBlockInstrumentItem(NoteBlockInstrument instrument, Properties properties) {
         super((player) -> EMIPacketHandler.sendToClient(
             new OpenNoteBlockInstrumentPacket(instrument), player
-        ));
+        ), properties);
 
         this.instrument = instrument;
     }
