@@ -6,12 +6,17 @@ import com.cstav.evenmoreinstruments.item.component.ModDataComponents;
 import com.cstav.evenmoreinstruments.item.emirecord.EMIRecordItem;
 import com.cstav.evenmoreinstruments.item.emirecord.RecordRepository;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import com.mojang.serialization.DataResult;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.network.chat.Component;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.Tag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ComponentSerialization;
+import net.minecraft.network.chat.ComponentUtils;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
@@ -47,7 +52,9 @@ public class RecordCommandTests implements FabricGameTest {
     }
 
     /**
-     * Checks {@code command} fails with the {@code /emirecord} error {@code error}
+     * Checks {@code command} fails with the {@code /emirecord} error {@code error}, and that the error message
+     * can be sent to a remote player: system chat encodes it with {@link ComponentSerialization#CODEC}, which
+     * refuses translation arguments that are neither components nor primitives.
      */
     private static void checkFails(final ServerPlayer player, final String command, final String error) {
         try {
@@ -59,6 +66,13 @@ public class RecordCommandTests implements FabricGameTest {
                 : e.getMessage();
 
             check((ERROR_PREFIX + error).equals(key), "/" + command + " failed with " + key + " instead of " + error);
+
+            final DataResult<Tag> encoded = ComponentSerialization.CODEC.encodeStart(
+                player.registryAccess().createSerializationContext(NbtOps.INSTANCE),
+                ComponentUtils.fromMessage(e.getRawMessage())
+            );
+            check(encoded.isSuccess(), "/" + command + "'s error can't be sent: "
+                + encoded.error().map(DataResult.Error::message).orElse(""));
             return;
         }
         throw new GameTestAssertException("/" + command + " did not fail");
