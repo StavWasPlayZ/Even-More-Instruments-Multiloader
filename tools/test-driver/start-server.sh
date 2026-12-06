@@ -18,7 +18,7 @@ capture() {
     esac
     mkdir -p "$T/build"
     echo "capturing the $L server command from Gradle's runServer..." >&2
-    (cd "$W" && JAVA_HOME=$HOME/.jdks/temurin-21 JAVA_TOOL_OPTIONS=-Djava.awt.headless=true \
+    (cd "$W" && JAVA_HOME=$HOME/.jdks/temurin-25 JAVA_TOOL_OPTIONS=-Djava.awt.headless=true \
         exec ./gradlew ":$L:runServer" --console=plain < /dev/null > "$T/build/$L-server-capture.log" 2>&1) &
     local G=$!
     for _ in $(seq 1 3000); do
