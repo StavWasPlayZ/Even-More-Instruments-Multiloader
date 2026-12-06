@@ -341,6 +341,22 @@ PORT_TESTING section 3 rows applied to 1.21.11:
   double-block removal by break, `/setblock`, `destroy` and explosion; sealed `InteractionResult`: every `useon` row.
 - Not applied: sound engine (unchanged; sound locations checked in E2), a new loader.
 
+### Typed data results (1.21.11)
+
+Run 2026-12-06 (automated, no human) with `tools/test-driver` on the `typed-channel/1.21.11` build, Fabric only, GI
+5.2 from Maven local, client on workspace 8 with game audio on the `gi_test` null sink. Old world: a copy of the
+Fabric `EMI Old` world made with the `port/1.21.1` build (see the 1.21.1 typed data results), so a 1.21.1 port
+world (root `evenmoreinstruments` key, no `RecordDataVersion`) upgraded straight to 1.21.11. The 1.21.11 port's own
+layout (`RecordDataVersion` in the old locations) is covered by `LegacyDataTests`' fixtures only.
+
+| Check | Fabric |
+|---|---|
+| Old world loads and plays the same | PASS - L at its root with `RecordDataVersion`, 4 guitar notes, `RepeatTick` 40, plays; the stand saves `LooperPos` only and the client's copy has the link |
+| Link a keyboard and record | PASS - the migrated link records 3 notes into L2; the stand unpairs |
+| Playback, relog | PASS - both loopers keep their notes after `disconnect` and reload |
+| Break and replace | PASS - breaking a looper drops its record |
+| Two clients on a dev server | not run (done on 1.21.1) |
+
 ### Findings from the agentic run
 
 Run 2026-12-05 (automated, no human) with `tools/test-driver` on Fabric and Forge 47.2.30 (dev runs), keyboard
