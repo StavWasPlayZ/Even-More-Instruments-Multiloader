@@ -3,15 +3,17 @@ package com.cstav.evenmoreinstruments.gametest;
 import com.cstav.evenmoreinstruments.EMIMain;
 import com.cstav.evenmoreinstruments.item.ModItems;
 import com.cstav.evenmoreinstruments.item.crafting.RecordCloningRecipe;
-import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
-import net.minecraft.gametest.framework.GameTest;
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraft.world.item.crafting.PlacementInfo;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeManager;
+import net.minecraft.world.item.crafting.display.SlotDisplayContext;
 import net.minecraft.world.level.block.state.properties.NoteBlockInstrument;
 
 import java.util.LinkedHashMap;
@@ -30,7 +32,7 @@ import static com.cstav.evenmoreinstruments.gametest.EMIGameTestUtil.check;
  * format) or a new one that isn't listed fails the test.
  */
 @SuppressWarnings("unused")
-public class RecipeTests implements FabricGameTest {
+public class RecipeTests {
 
     /**
      * The crafting recipes, by recipe path, and the item each one makes.
@@ -91,17 +93,19 @@ public class RecipeTests implements FabricGameTest {
     }
 
     private static Optional<RecipeHolder<?>> recipe(final GameTestHelper helper, final String path) {
-        return recipes(helper).byKey(EMIMain.loc(path));
+        return recipes(helper).byKey(ResourceKey.create(Registries.RECIPE, EMIMain.loc(path)));
     }
 
 
-    @GameTest(template = EMPTY_STRUCTURE)
+    @GameTest
     public void craftingRecipesMakeTheirItems(final GameTestHelper helper) {
         for (final Map.Entry<String, Supplier<Item>> entry : CRAFTED.entrySet()) {
             final Optional<RecipeHolder<?>> recipe = recipe(helper, entry.getKey());
             check(recipe.isPresent(), "recipe " + entry.getKey() + " did not load");
 
-            final ItemStack result = recipe.get().value().getResultItem(helper.getLevel().registryAccess());
+            // Recipes no longer expose their result; read it the way the recipe book shows it
+            final ItemStack result = recipe.get().value().display().getFirst().result()
+                .resolveForFirstStack(SlotDisplayContext.fromLevel(helper.getLevel()));
             final Item expected = entry.getValue().get();
             check(result.is(expected) && (result.getCount() == 1),
                 "recipe " + entry.getKey() + " makes " + result + ", not one " + expected);
@@ -111,26 +115,24 @@ public class RecipeTests implements FabricGameTest {
 
     /**
      * Every ingredient of every loaded EMI recipe matches at least one item. An ingredient naming a tag that
-     * exists only as a block tag (or not at all) loads fine but matches nothing, so the recipe can't be crafted.
-     * Blank slots of shaped recipes are {@link Ingredient#EMPTY} and are skipped.
+     * exists only as a block tag (or not at all) matches nothing, so the recipe can't be crafted: since 1.21.2
+     * such a recipe is {@link PlacementInfo#NOT_PLACEABLE}. Special recipes (record cloning) have no fixed
+     * ingredients and are skipped.
      */
-    @GameTest(template = EMPTY_STRUCTURE)
+    @GameTest
     public void recipeIngredientsMatchItems(final GameTestHelper helper) {
         for (final RecipeHolder<?> recipe : recipes(helper).getRecipes()) {
-            if (!recipe.id().getNamespace().equals(EMIMain.MODID))
+            final Identifier id = recipe.id().identifier();
+            if (!id.getNamespace().equals(EMIMain.MODID) || recipe.value().isSpecial())
                 continue;
 
-            int slot = 0;
-            for (final Ingredient ingredient : recipe.value().getIngredients()) {
-                check(ingredient.isEmpty() || (ingredient.getItems().length > 0),
-                    "ingredient " + slot + " of recipe " + recipe.id() + " matches no item");
-                slot++;
-            }
+            check(!recipe.value().placementInfo().isImpossibleToPlace(),
+                "recipe " + id + " has an ingredient that matches no item");
         }
         helper.succeed();
     }
 
-    @GameTest(template = EMPTY_STRUCTURE)
+    @GameTest
     public void recordCloningRecipeLoads(final GameTestHelper helper) {
         final Optional<RecipeHolder<?>> recipe = recipe(helper, RECORD_CLONING);
         check(recipe.isPresent(), "recipe " + RECORD_CLONING + " did not load");
@@ -139,7 +141,7 @@ public class RecipeTests implements FabricGameTest {
         helper.succeed();
     }
 
-    @GameTest(template = EMPTY_STRUCTURE)
+    @GameTest
     public void createRecipesNeedCreate(final GameTestHelper helper) {
         for (final String path : CREATE_ONLY) {
             check(recipe(helper, path).isEmpty(), "recipe " + path + " loaded without Create");
@@ -147,12 +149,12 @@ public class RecipeTests implements FabricGameTest {
         helper.succeed();
     }
 
-    @GameTest(template = EMPTY_STRUCTURE)
+    @GameTest
     public void noUnexpectedRecipes(final GameTestHelper helper) {
         final Set<String> loaded = recipes(helper).getRecipes().stream()
-            .map(RecipeHolder::id)
+            .map((holder) -> holder.id().identifier())
             .filter((id) -> id.getNamespace().equals(EMIMain.MODID))
-            .map(ResourceLocation::getPath)
+            .map(Identifier::getPath)
             .collect(Collectors.toCollection(TreeSet::new));
 
         final Set<String> expected = new TreeSet<>(CRAFTED.keySet());

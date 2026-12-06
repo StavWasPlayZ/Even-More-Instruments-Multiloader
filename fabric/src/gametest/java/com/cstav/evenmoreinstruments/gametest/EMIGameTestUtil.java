@@ -19,23 +19,31 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerCommonPacketListenerImpl;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.TagValueOutput;
+import net.minecraft.world.level.storage.TagValueInput;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.util.ProblemReporter;
+import net.minecraft.nbt.CompoundTag;
 
 import java.lang.reflect.Field;
+import org.jetbrains.annotations.NotNull;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 /**
  * Helpers shared by EMI's GameTests: mock players, their sent packets, and block interactions.
@@ -59,7 +67,7 @@ public final class EMIGameTestUtil {
 
     public static void moveTo(final GameTestHelper helper, final ServerPlayer player, final double x, final double z) {
         final Vec3 pos = helper.absoluteVec(new Vec3(x, 2, z));
-        player.teleportTo(helper.getLevel(), pos.x, pos.y, pos.z, 0, 0);
+        player.teleportTo(helper.getLevel(), pos.x, pos.y, pos.z, Set.of(), 0, 0, true);
     }
 
     public static void logout(final ServerPlayer player) {
@@ -68,7 +76,23 @@ public final class EMIGameTestUtil {
 
     public static void check(final boolean condition, final String message) {
         if (!condition) {
-            throw new GameTestAssertException(message);
+            throw new CheckFailedException(message);
+        }
+    }
+
+    /**
+     * A failed {@link #check}. A {@link GameTestAssertException}, so that {@link GameTestHelper#succeedWhen}
+     * retries it. Vanilla's needs the test's tick, which only a {@link GameTestHelper} knows, and the checks
+     * run without one, so the description leaves the tick out.
+     */
+    public static final class CheckFailedException extends GameTestAssertException {
+        public CheckFailedException(final String message) {
+            super(Component.literal(message), 0);
+        }
+
+        @Override
+        public @NotNull Component getDescription() {
+            return message;
         }
     }
 
@@ -114,14 +138,14 @@ public final class EMIGameTestUtil {
      * @return The channel EMI's packet handler sends {@code packetType} on:
      * {@code evenmoreinstruments:<packet class simple name, lowercased>}
      */
-    public static ResourceLocation channelOf(final Class<? extends IModPacket> packetType) {
+    public static Identifier channelOf(final Class<? extends IModPacket> packetType) {
         return EMIMain.loc(packetType.getSimpleName().toLowerCase(Locale.ENGLISH));
     }
 
     /**
      * @return The payloads in {@code packets} sent on {@code channel}, in order, each ready to be read
      */
-    public static List<FriendlyByteBuf> payloadsOn(final List<Packet<?>> packets, final ResourceLocation channel) {
+    public static List<FriendlyByteBuf> payloadsOn(final List<Packet<?>> packets, final Identifier channel) {
         final List<FriendlyByteBuf> payloads = new ArrayList<>();
         for (final Packet<?> packet : packets) {
             // Architectury sends payloads already encoded, in its own wrapper
@@ -163,13 +187,13 @@ public final class EMIGameTestUtil {
         final ItemStack stack = player.getItemInHand(InteractionHand.MAIN_HAND);
 
         // ServerPlayerGameMode#useItemOn's order, without its fallback to the item
-        final ItemInteractionResult itemResult = state.useItemOn(
+        final InteractionResult itemResult = state.useItemOn(
             stack, helper.getLevel(), player, InteractionHand.MAIN_HAND, hit
         );
-        if (itemResult == ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION)
+        if (itemResult instanceof InteractionResult.TryEmptyHandInteraction)
             return state.useWithoutItem(helper.getLevel(), player, hit);
 
-        return itemResult.result();
+        return itemResult;
     }
 
     /**
@@ -184,6 +208,29 @@ public final class EMIGameTestUtil {
     public static LooperBlockEntity placeLooper(final GameTestHelper helper, final BlockPos pos) {
         helper.setBlock(pos, ModBlocks.LOOPER.get());
         return looperAt(helper, pos);
+    }
+
+    /**
+     * @return {@code tag} as the input a block entity or entity loads from
+     */
+    public static ValueInput input(final CompoundTag tag, final HolderLookup.Provider registries) {
+        return TagValueInput.create(ProblemReporter.DISCARDING, registries, tag);
+    }
+
+    /**
+     * @return The data {@code entity} saves, as written to disk
+     */
+    public static CompoundTag save(final Entity entity) {
+        final TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, entity.registryAccess());
+        entity.saveWithoutId(output);
+        return output.buildResult();
+    }
+
+    /**
+     * Loads {@code entity} from {@code tag}, as read from disk
+     */
+    public static void load(final Entity entity, final CompoundTag tag) {
+        entity.load(input(tag, entity.registryAccess()));
     }
 
     /**
@@ -203,9 +250,7 @@ public final class EMIGameTestUtil {
     }
 
     public static LooperBlockEntity looperAt(final GameTestHelper helper, final BlockPos pos) {
-        if (helper.getBlockEntity(pos) instanceof LooperBlockEntity lbe)
-            return lbe;
-        throw new GameTestAssertException("No looper at " + pos);
+        return helper.getBlockEntity(pos, LooperBlockEntity.class);
     }
 
     //#endregion

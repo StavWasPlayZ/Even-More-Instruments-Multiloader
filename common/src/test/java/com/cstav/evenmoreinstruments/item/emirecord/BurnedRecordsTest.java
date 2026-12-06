@@ -8,8 +8,10 @@ import com.mojang.serialization.JsonOps;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.NumericTag;
+import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -45,39 +47,39 @@ class BurnedRecordsTest {
     void recordIsPlayable(final Path file) throws IOException {
         final CompoundTag channel = load(file);
 
-        assertDoesNotThrow(() -> ResourceLocation.parse(channel.getString(INSTRUMENT_ID_TAG)));
-        assertTrue(channel.contains(INSTRUMENT_ID_TAG, Tag.TAG_STRING));
-        assertFalse(channel.getBoolean(WRITABLE_TAG), "Burned records aren't writable");
+        assertDoesNotThrow(() -> Identifier.parse(channel.getStringOr(INSTRUMENT_ID_TAG, "")));
+        assertTrue(channel.get(INSTRUMENT_ID_TAG) instanceof StringTag);
+        assertFalse(channel.getBooleanOr(WRITABLE_TAG, false), "Burned records aren't writable");
 
-        final ListTag notes = channel.getList(NOTES_TAG, Tag.TAG_COMPOUND);
+        final ListTag notes = channel.getListOrEmpty(NOTES_TAG);
         assertFalse(notes.isEmpty());
 
         int lastTimestamp = 0;
         for (int i = 0; i < notes.size(); i++) {
-            final CompoundTag note = notes.getCompound(i);
+            final CompoundTag note = notes.getCompoundOrEmpty(i);
             assertNoteIsValid(note);
-            lastTimestamp = Math.max(lastTimestamp, note.getInt(TIMESTAMP_TAG));
+            lastTimestamp = Math.max(lastTimestamp, note.getIntOr(TIMESTAMP_TAG, 0));
         }
 
-        assertTrue(channel.getInt(REPEAT_TICK_TAG) > lastTimestamp, "The record repeats after its last note");
+        assertTrue(channel.getIntOr(REPEAT_TICK_TAG, 0) > lastTimestamp, "The record repeats after its last note");
     }
 
     private static void assertNoteIsValid(final CompoundTag note) {
-        assertTrue(note.contains(SOUND_TYPE_TAG, Tag.TAG_STRING));
-        assertDoesNotThrow(() -> ResourceLocation.parse(note.getString(SOUND_TYPE_TAG)));
+        assertTrue(note.get(SOUND_TYPE_TAG) instanceof StringTag);
+        assertDoesNotThrow(() -> Identifier.parse(note.getStringOr(SOUND_TYPE_TAG, "")));
 
         for (final String numeric : new String[] {SOUND_INDEX_TAG, PITCH_TAG, VOLUME_TAG, TIMESTAMP_TAG}) {
-            assertTrue(note.contains(numeric, Tag.TAG_ANY_NUMERIC), numeric + " is a number");
+            assertTrue(note.get(numeric) instanceof NumericTag, numeric + " is a number");
         }
-        assertTrue(note.getInt(SOUND_INDEX_TAG) >= 0);
-        assertTrue(note.getInt(TIMESTAMP_TAG) >= 0);
-        assertTrue(note.getFloat(VOLUME_TAG) > 0);
+        assertTrue(note.getIntOr(SOUND_INDEX_TAG, 0) >= 0);
+        assertTrue(note.getIntOr(TIMESTAMP_TAG, 0) >= 0);
+        assertTrue(note.getFloatOr(VOLUME_TAG, 0) > 0);
 
         if (note.contains(NOTE_TYPE)) {
-            assertDoesNotThrow(() -> WritableNoteType.valueOf(note.getString(NOTE_TYPE)));
+            assertDoesNotThrow(() -> WritableNoteType.valueOf(note.getStringOr(NOTE_TYPE, "")));
         }
         if (note.contains(HELD_PHASE)) {
-            assertDoesNotThrow(() -> HeldSoundPhase.valueOf(note.getString(HELD_PHASE)));
+            assertDoesNotThrow(() -> HeldSoundPhase.valueOf(note.getStringOr(HELD_PHASE, "")));
         }
     }
 
@@ -92,11 +94,11 @@ class BurnedRecordsTest {
 
         final CompoundTag converted = jsonRoundTrip(note);
 
-        assertEquals(42, converted.getInt(TIMESTAMP_TAG));
-        assertEquals(100_000, converted.getInt(REPEAT_TICK_TAG));
-        assertEquals(.7f, converted.getFloat(VOLUME_TAG));
-        assertTrue(converted.getBoolean(WRITABLE_TAG));
-        assertEquals(note.getString(SOUND_TYPE_TAG), converted.getString(SOUND_TYPE_TAG));
+        assertEquals(42, converted.getIntOr(TIMESTAMP_TAG, 0));
+        assertEquals(100_000, converted.getIntOr(REPEAT_TICK_TAG, 0));
+        assertEquals(.7f, converted.getFloatOr(VOLUME_TAG, 0));
+        assertTrue(converted.getBooleanOr(WRITABLE_TAG, false));
+        assertEquals(note.getStringOr(SOUND_TYPE_TAG, ""), converted.getStringOr(SOUND_TYPE_TAG, ""));
     }
 
     @Test
@@ -110,11 +112,11 @@ class BurnedRecordsTest {
 
         final CompoundTag converted = jsonRoundTrip(tag);
 
-        assertEquals(Tag.TAG_BYTE, converted.getTagType("byte"));
-        assertEquals(Tag.TAG_SHORT, converted.getTagType("short"));
-        assertEquals(Tag.TAG_INT, converted.getTagType("int"));
-        assertEquals(Tag.TAG_BYTE, converted.getTagType("whole"));
-        assertEquals(Tag.TAG_DOUBLE, converted.getTagType("fraction"));
+        assertEquals(Tag.TAG_BYTE, converted.get("byte").getId());
+        assertEquals(Tag.TAG_SHORT, converted.get("short").getId());
+        assertEquals(Tag.TAG_INT, converted.get("int").getId());
+        assertEquals(Tag.TAG_BYTE, converted.get("whole").getId());
+        assertEquals(Tag.TAG_DOUBLE, converted.get("fraction").getId());
     }
 
     private static CompoundTag jsonRoundTrip(final CompoundTag tag) {

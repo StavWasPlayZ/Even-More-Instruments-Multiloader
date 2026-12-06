@@ -1,0 +1,6 @@
+{
+    "type": "minecraft:game_rules",
+    "rules": {
+        "evenmoreinstruments:looper_max_notes": -1
+    }
+}
