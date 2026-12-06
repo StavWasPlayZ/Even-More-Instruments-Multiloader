@@ -1,35 +1,24 @@
 package com.cstav.evenmoreinstruments.block.blockentity;
 
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
+import com.cstav.evenmoreinstruments.block.util.WritableNoteType;
+import com.cstav.evenmoreinstruments.item.emirecord.RecordChannel;
+import com.cstav.evenmoreinstruments.item.emirecord.RecordedNote;
 import net.minecraft.resources.Identifier;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.OptionalInt;
 
-import static com.cstav.evenmoreinstruments.item.emirecord.EMIRecordItem.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class LooperChannelTest {
-
-    @Test
-    void everyVolumeSurvivesItsRoundTrip() {
-        for (int volume = 0; volume <= 100; volume++) {
-            assertEquals(volume, LooperChannel.fromStoredVolume(LooperChannel.toStoredVolume(volume)));
-        }
-    }
-
-    @Test
-    void storedVolumeKeepsItsFormat() {
-        assertEquals(.53f, LooperChannel.toStoredVolume(53));
-        assertEquals(53, LooperChannel.fromStoredVolume(.53f));
-    }
-
+    private static final Identifier LYRE = Identifier.fromNamespaceAndPath("genshinstrument", "windsong_lyre");
 
     @Test
     void notesAtGroupsByTimestampInRecordOrder() {
-        final CompoundTag first = note(5, 1), second = note(5, 2), other = note(7, 3);
+        final RecordedNote first = note(5, 1), second = note(5, 2), other = note(7, 3);
         final LooperChannel channel = channelWith(first, other, second);
 
         assertEquals(List.of(first, second), channel.notesAt(5));
@@ -49,54 +38,49 @@ class LooperChannelTest {
     }
 
     @Test
-    void writesGoToTheBackingTag() {
-        final CompoundTag tag = new CompoundTag();
-        final LooperChannel channel = new LooperChannel(tag);
+    void changesWaitForAFlush() {
+        final List<RecordChannel> written = new ArrayList<>();
+        final LooperChannel channel = new LooperChannel(RecordChannel.EMPTY_WRITABLE, written::add);
 
-        channel.setWritable(true);
+        channel.setInstrumentId(LYRE);
         channel.setRepeatTick(40);
+        channel.setWritable(false);
+        assertTrue(written.isEmpty(), "Changes are buffered until flushed");
 
-        assertTrue(tag.getBooleanOr(WRITABLE_TAG, false));
-        assertEquals(40, tag.getIntOr(REPEAT_TICK_TAG, 0));
-        assertSame(tag, channel.tag());
+        channel.flush();
+        assertEquals(List.of(new RecordChannel(false, Optional.of(LYRE), Optional.of(40), List.of())), written);
+
+        channel.flush();
+        assertEquals(1, written.size(), "A flush without changes writes nothing");
     }
 
     @Test
-    void repeatTickIsEmptyUntilSet() {
-        final LooperChannel channel = new LooperChannel(new CompoundTag());
+    void snapshotHoldsTheBufferedChanges() {
+        final LooperChannel channel = channelWith(note(0, 1));
+        channel.clearNotes();
+        channel.setRepeatTick(8);
+
+        assertEquals(new RecordChannel(true, Optional.empty(), Optional.of(8), List.of()), channel.snapshot());
+    }
+
+    @Test
+    void repeatTickAndInstrumentAreEmptyUntilSet() {
+        final LooperChannel channel = new LooperChannel(RecordChannel.EMPTY_WRITABLE);
         assertEquals(OptionalInt.empty(), channel.repeatTick());
+        assertEquals(Optional.empty(), channel.instrumentId());
 
         channel.setRepeatTick(0);
+        channel.setInstrumentId(LYRE);
         assertEquals(OptionalInt.of(0), channel.repeatTick());
-    }
-
-    @Test
-    void everyChangeIsReported() {
-        final int[] changes = {0};
-        final LooperChannel channel = new LooperChannel(new CompoundTag(), () -> changes[0]++);
-
-        channel.setWritable(true);
-        channel.setRepeatTick(40);
-        channel.setInstrumentId(Identifier.fromNamespaceAndPath("genshinstrument", "lyre"));
-        channel.clearNotes();
-
-        assertEquals(4, changes[0]);
+        assertEquals(Optional.of(LYRE), channel.instrumentId());
     }
 
 
-    private static LooperChannel channelWith(final CompoundTag... notes) {
-        final ListTag list = new ListTag();
-        list.addAll(List.of(notes));
-
-        final CompoundTag tag = new CompoundTag();
-        tag.put(NOTES_TAG, list);
-        return new LooperChannel(tag);
+    private static LooperChannel channelWith(final RecordedNote... notes) {
+        return new LooperChannel(new RecordChannel(true, Optional.empty(), Optional.empty(), List.of(notes)));
     }
 
-    private static CompoundTag note(final int timestamp, final int pitch) {
-        final CompoundTag note = new CompoundTag();
-        note.putInt(TIMESTAMP_TAG, timestamp);
-        note.putInt(PITCH_TAG, pitch);
-        return note;
+    private static RecordedNote note(final int timestamp, final int pitch) {
+        return new RecordedNote(pitch, 1, timestamp, Optional.of(WritableNoteType.REGULAR), 0, LYRE, Optional.empty());
     }
 }

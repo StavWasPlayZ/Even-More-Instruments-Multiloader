@@ -1,15 +1,20 @@
 package com.cstav.evenmoreinstruments.gametest;
 
 import com.cstav.evenmoreinstruments.EMIMain;
+import com.cstav.evenmoreinstruments.block.util.WritableNoteType;
 import com.cstav.evenmoreinstruments.item.ModItems;
 import com.cstav.evenmoreinstruments.item.component.ModDataComponents;
 import com.cstav.evenmoreinstruments.item.emirecord.EMIRecordItem;
+import com.cstav.evenmoreinstruments.item.emirecord.RecordChannel;
 import com.cstav.evenmoreinstruments.item.emirecord.RecordRepository;
+import com.cstav.evenmoreinstruments.item.emirecord.RecordedNote;
+import com.cstav.genshinstrument.networking.packet.instrument.util.HeldSoundPhase;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.serialization.DataResult;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
@@ -21,13 +26,13 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.permissions.LevelBasedPermissionSet;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.storage.LevelResource;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Optional;
 
 import static com.cstav.evenmoreinstruments.gametest.EMIGameTestUtil.*;
@@ -98,9 +103,8 @@ public class RecordCommandTests {
      * Gives the record a channel with only an instrument id. Not writable, so the record counts as burned.
      */
     private static void setInstrumentId(final ItemStack record, final String instrumentId) {
-        final CompoundTag channel = new CompoundTag();
-        channel.putString(EMIRecordItem.INSTRUMENT_ID_TAG, instrumentId);
-        record.set(ModDataComponents.CHANNEL.get(), CustomData.of(channel));
+        record.set(ModDataComponents.CHANNEL.get(),
+            new RecordChannel(false, Optional.of(Identifier.parse(instrumentId)), Optional.empty(), List.of()));
     }
 
     //#endregion
@@ -147,12 +151,71 @@ public class RecordCommandTests {
         run(player, "emirecord save gametest:detached");
         setInstrumentId(record, "gametest:after");
 
-        final Optional<CompoundTag> saved = RecordRepository.getRecord(Identifier.fromNamespaceAndPath("gametest", "detached"));
+        final Optional<RecordChannel> saved = RecordRepository.getRecord(Identifier.fromNamespaceAndPath("gametest", "detached"));
         run(player, "emirecord remove gametest:detached");
 
         check(saved.isPresent(), "saved record not found");
-        check("gametest:before".equals(saved.get().getStringOr(EMIRecordItem.INSTRUMENT_ID_TAG, "")),
+        check(saved.get().instrumentId().equals(Optional.of(Identifier.parse("gametest:before"))),
             "changing the record's item changed the saved record");
+
+        logout(player);
+        helper.succeed();
+    }
+
+    /**
+     * A file {@code /emirecord save} wrote before the channel was typed: {@code Writable} a number,
+     * recorded notes with {@code NoteType}, a held one with {@code HeldPhase}
+     */
+    private static final String OLD_GENERATED_RECORD = """
+        {"Writable": 0, "RepeatTick": 61, "InstrumentId": "evenmoreinstruments:violin", "Notes": [
+            {"Volume": 0.53, "SoundType": "evenmoreinstruments:keyboard", "Pitch": -3, "Timestamp": 12, "NoteType": "REGULAR", "SoundIndex": 0},
+            {"Volume": 0.7, "SoundType": "evenmoreinstruments:violin_full", "Pitch": 2, "Timestamp": 20, "NoteType": "HELD", "SoundIndex": 7, "HeldPhase": "ATTACK"}
+        ]}""";
+
+    private static Path generatedRecordFile(final GameTestHelper helper, final String name) {
+        return helper.getLevel().getServer().getWorldPath(LevelResource.GENERATED_DIR)
+            .resolve("gametest").resolve(EMIMain.MODID).resolve("records").resolve(name + ".json");
+    }
+
+    @GameTest(environment = ENVIRONMENT)
+    public void oldGeneratedRecordFileLoads(final GameTestHelper helper) throws IOException {
+        final Path file = generatedRecordFile(helper, "old_generated");
+        Files.createDirectories(file.getParent());
+        Files.writeString(file, OLD_GENERATED_RECORD);
+
+        final Optional<RecordChannel> loaded = RecordRepository.getRecord(Identifier.fromNamespaceAndPath("gametest", "old_generated"));
+        RecordRepository.removeRecord(Identifier.fromNamespaceAndPath("gametest", "old_generated"));
+
+        check(loaded.isPresent(), "old generated record not loaded");
+        final RecordChannel channel = loaded.get();
+        check(!channel.writable() && channel.repeatTick().equals(Optional.of(61))
+            && channel.instrumentId().equals(Optional.of(EMIMain.loc("violin"))), "old generated record's fields not read: " + channel);
+        check(channel.notes().equals(List.of(
+            new RecordedNote(-3, .53f, 12, Optional.of(WritableNoteType.REGULAR), 0, EMIMain.loc("keyboard"), Optional.empty()),
+            new RecordedNote(2, .7f, 20, Optional.of(WritableNoteType.HELD), 7, EMIMain.loc("violin_full"), Optional.of(HeldSoundPhase.ATTACK))
+        )), "old generated record's notes not read: " + channel.notes());
+        helper.succeed();
+    }
+
+    @GameTest(environment = ENVIRONMENT)
+    public void saveWritesTheRecordFileFormat(final GameTestHelper helper) throws CommandSyntaxException, IOException {
+        final ServerPlayer player = player(helper, 1, 1);
+        final ItemStack record = new ItemStack(ModItems.RECORD_WRITABLE.get());
+        record.set(ModDataComponents.CHANNEL.get(), new RecordChannel(false, Optional.of(EMIMain.loc("violin")), Optional.of(61), List.of(
+            new RecordedNote(-3, .53f, 12, Optional.of(WritableNoteType.REGULAR), 0, EMIMain.loc("keyboard"), Optional.empty()),
+            new RecordedNote(2, .7f, 20, Optional.of(WritableNoteType.HELD), 7, EMIMain.loc("violin_full"), Optional.of(HeldSoundPhase.ATTACK))
+        )));
+        hold(player, record);
+
+        run(player, "emirecord save gametest:file_format");
+        final JsonObject saved = JsonParser.parseString(Files.readString(generatedRecordFile(helper, "file_format"))).getAsJsonObject();
+        run(player, "emirecord remove gametest:file_format");
+
+        check(saved.equals(JsonParser.parseString(OLD_GENERATED_RECORD)), "record file format changed: " + saved);
+        // JsonElement#equals takes 0 and false, 1 and 1.0 alike
+        check(saved.getAsJsonPrimitive(EMIRecordItem.WRITABLE_TAG).isNumber()
+            && saved.get(EMIRecordItem.WRITABLE_TAG).getAsString().equals("0"), "Writable not saved as 0");
+        check(saved.getAsJsonPrimitive(EMIRecordItem.REPEAT_TICK_TAG).getAsString().equals("61"), "RepeatTick not saved as an int");
 
         logout(player);
         helper.succeed();
