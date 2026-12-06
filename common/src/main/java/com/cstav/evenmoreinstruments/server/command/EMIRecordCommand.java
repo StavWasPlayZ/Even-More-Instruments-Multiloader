@@ -3,6 +3,7 @@ package com.cstav.evenmoreinstruments.server.command;
 import com.cstav.evenmoreinstruments.EMIMain;
 import com.cstav.evenmoreinstruments.item.ModItems;
 import com.cstav.evenmoreinstruments.item.component.ModDataComponents;
+import com.cstav.evenmoreinstruments.item.emirecord.RecordChannel;
 import com.cstav.evenmoreinstruments.item.emirecord.RecordRepository;
 import com.cstav.evenmoreinstruments.item.emirecord.WritableRecordItem;
 import com.cstav.evenmoreinstruments.util.CommonUtil;
@@ -16,12 +17,10 @@ import net.minecraft.commands.Commands;
 import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.commands.arguments.IdentifierArgument;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.component.CustomData;
 
 import java.io.IOException;
 import java.util.Optional;
@@ -115,19 +114,17 @@ public class EMIRecordCommand {
         }
 
 
-        final CustomData channelData = record.get().get(ModDataComponents.CHANNEL.get());
-        if (channelData == null) {
+        final RecordChannel channel = record.get().get(ModDataComponents.CHANNEL.get());
+        if (channel == null) {
             if (record.get().has(ModDataComponents.BURNED_MEDIA.get())) {
                 throw ERROR_RECORD_BURNED.create(target.getDisplayName());
             }
 
             throw ERROR_RECORD_EMPTY.create(target.getDisplayName());
         }
-        final CompoundTag channelTag = channelData.copyTag();
-
 
         try {
-            RecordRepository.saveRecord(saveLoc, channelTag);
+            RecordRepository.saveRecord(saveLoc, channel);
         } catch (IOException e) {
             EMIMain.LOGGER.error("Error encountered while saving record data", e);
             throw new RuntimeException(e);
@@ -153,7 +150,7 @@ public class EMIRecordCommand {
 
 
         final Identifier recordName = stack.getArgument("record", Identifier.class);
-        final Optional<CompoundTag> recordChannel = RecordRepository.getRecord(recordName);
+        final Optional<RecordChannel> recordChannel = RecordRepository.getRecord(recordName);
 
         if (recordChannel.isEmpty()) {
             throw ERROR_RECORD_INVALID.create(recordName);

@@ -1,6 +1,7 @@
 package com.cstav.evenmoreinstruments.block.blockentity;
 
 import com.cstav.evenmoreinstruments.EMIMain;
+import com.cstav.evenmoreinstruments.item.emirecord.RecordChannel;
 import com.cstav.evenmoreinstruments.util.migration.LegacyBlockEntityData;
 import com.cstav.evenmoreinstruments.util.migration.LegacyLooperMigration;
 import com.mojang.logging.LogUtils;
@@ -59,7 +60,7 @@ public final class LegacyLooperData {
      * A looper's saved state, from whichever format it was saved in
      * @param footage The looper's {@link LegacyFootage}, if it has any
      */
-    record Read(int ticks, boolean recording, ItemStack record, @Nullable CompoundTag footage) {}
+    record Read(int ticks, boolean recording, ItemStack record, @Nullable RecordChannel footage) {}
 
     /**
      * Reads the looper's state, then drops the data EMI kept for it before 6.2
@@ -68,8 +69,8 @@ public final class LegacyLooperData {
         final CompoundTag legacyRoot = LegacyBlockEntityData.readLegacyRoot(input);
         final CompoundTag legacyData = LegacyBlockEntityData.readLooperData(legacyRoot);
         // Migrating renames the old looper's keys in legacyData, so it goes first
-        final CompoundTag footage = LegacyLooperMigration.migrate(legacyData)
-            .or(() -> input.read(LegacyFootage.TAG, CompoundTag.CODEC).map(CompoundTag::copy))
+        final RecordChannel footage = LegacyLooperMigration.migrate(legacyData)
+            .or(() -> input.read(LegacyFootage.TAG, RecordChannel.CODEC))
             .orElse(null);
 
         final Read read = new Read(

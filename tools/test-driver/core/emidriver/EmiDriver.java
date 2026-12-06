@@ -596,7 +596,7 @@ public final class EmiDriver {
         log("  recordIn=" + lbe.isRecordIn() + " record=" + (lbe.isRecordIn() ? lbe.getItem(0).getItem() : "-") + " footage=" + lbe.hasFootage()
             + " writable=" + lbe.isWritable() + " recording=" + lbe.isRecording() + " locked=" + lbe.isLocked()
             + " ticks=" + lbe.getTicks() + " repeatTick=" + lbe.getChannel().map(c -> c.repeatTick().orElse(-1)).orElse(null));
-        lbe.getChannel().ifPresent(c -> log("  channel instrument=" + c.instrumentId() + " notes=" + c.noteCount()));
+        lbe.getChannel().ifPresent(c -> log("  channel instrument=" + c.instrumentId().orElse(null) + " notes=" + c.noteCount()));
     }
 
     private static void describeBlockEntity(ServerLevel lvl, BlockPos p) {
