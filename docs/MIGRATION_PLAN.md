@@ -390,3 +390,30 @@ EMI's untyped NBT "mod tag" storage was replaced with typed, codec-backed data (
   with `LooperLink.MAP_CODEC` (21.11 takes a `MapCodec`).
 - **Tests:** `LooperLinkTest`, `LegacyBlockEntityDataTest` (unit); `LegacyDataTests` loads a fixture of every
   old block entity layout, and the 1.21.1 item shape; `NbtRoundTripTests` checks the saved shapes.
+
+### Typed record channel
+
+The record's `channel` component, burned record JSON files (data pack and the world's `generated/` folder),
+`/emirecord save`/`burn` and every migration share one `RecordChannel.CODEC` (`RecordedNote` per note) and a
+`StreamCodec` for the network.
+
+- **The format did not change**, NBT or JSON: the same keys, types and nesting, optional keys left out exactly
+  where they were. `Writable` stays a byte (JSON `0`/`1`, not `true`/`false`) and is always written; `InstrumentId`
+  and `RepeatTick` are left out until set; `Notes` is left out when empty, so an empty writable record is still
+  `{Writable: 1b}`. A note's `NoteType` stays absent on built-in records and notes from before held notes, and
+  `HeldPhase` is only on held notes. `BurnedRecordsTest` decodes and re-encodes every built-in record and two
+  old `generated/` files and compares the JSON strictly (number kinds included).
+- **Reading is lenient**, as records sit in inventories: a note it can't read is skipped with a warning, an
+  unknown `NoteType` reads as absent (regular), a missing `Writable` as not writable. A data pack record that
+  fails to parse is logged and skipped.
+- **Recording is no longer O(n²).** Before, every note copied the whole channel into a new `CustomData`.
+  `LooperChannel` is now a mutable buffer: a note is one list append (and its tick index entry); the immutable
+  `RecordChannel` is written to the record only on `flush()`, which the looper calls when recording stops
+  (`lock`), in `saveAdditional`, in `getTheItem`/`splitTheItem` (hoppers, drops, taking the record) and in
+  `popRecord`. Each flush is O(n) and happens only when something changed.
+- **Playback** skips a channel without an `InstrumentId` (only hand-made records lack one) instead of failing.
+- **API (plugin mods):** `ModDataComponents.CHANNEL` is `DataComponentType<RecordChannel>`; `RecordRepository`
+  stores and returns `RecordChannel`; `LooperChannel` lost `tag()` and gained `snapshot()`/`flush()`, its
+  `instrumentId()` is an `Optional`, and its volume helpers moved to `RecordedNote`; `LooperBlockEntity`'s
+  `playNoteSound`/`playHeldSound` take a `RecordedNote` and `metaFromNoteTag` became `metaFromNote`;
+  `LegacyLooperMigration.migrate` and `LooperBlockEntity.takeLegacyChannel` return `RecordChannel`.

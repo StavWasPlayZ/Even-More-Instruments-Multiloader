@@ -69,11 +69,13 @@ world in `fabric/build/gametest/` is reused between runs; tests that change shar
   may be any mod's items. Old `{X, Y, Z}` block positions are read through `CommonUtil.readBlockPos`.
 - **The looper** is most of EMI's logic:
   - `LooperBlockEntity` saves the inserted record (`Record`), `Ticks` and `Recording` at its root. The
-    channel (notes, `InstrumentId`, `Writable`, `RepeatTick`) lives on the record and is read and written
-    through `LooperChannel`, a live view over a copy of the record's `channel` component that writes every
-    change back to the record and indexes notes by tick: change notes only through it. The game's data fixers
-    never see that record, so it is saved with `RecordDataVersion`, and `readRecord` fixes it up from that
-    version (1.21.1's when missing, 1.20.1's for the old item format).
+    channel (`RecordChannel`: `RecordedNote`s, `InstrumentId`, `Writable`, `RepeatTick`) lives on the record
+    in its `channel` component. The looper reads and writes it through `LooperChannel`, a mutable buffer that
+    indexes notes by tick (change notes only through it) and writes the channel back to the record on
+    `flush()`: when recording stops, on save and before the record leaves the looper. `RecordChannel.CODEC`
+    is the one format of the component, burned record JSON files, `/emirecord` and migration. The game's
+    data fixers never see the looper's record, so it is saved with `RecordDataVersion`, and `readRecord` fixes it
+    up from that version (1.21.1's when missing, 1.20.1's for the old item format).
   - A record is written by a player whose instrument is paired to the looper (`util/looper`: `ItemLooperLinks`,
     `BlockLooperLinks`, `LooperUtil`; a `LooperLink` in the instrument item's `looper_tag` component, an EMI
     block instrument's `LooperPos`, or another mod's block entity's attachment). Block links reach clients with the chunk (EMI's own) and through
