@@ -235,7 +235,6 @@ public class LegacyDataTests implements FabricGameTest {
 
         final BlockEntity be = helper.getBlockEntity(instrument);
         final HolderLookup.Provider registries = helper.getLevel().registryAccess();
-        //noinspection DataFlowIssue
         final CompoundTag saved = be.saveWithFullMetadata(registries).merge(parse(oldData));
 
         final BlockEntity loaded = BlockEntity.loadStatic(be.getBlockPos(), be.getBlockState(), saved, registries);

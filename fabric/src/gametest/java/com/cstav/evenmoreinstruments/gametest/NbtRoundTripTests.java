@@ -168,7 +168,6 @@ public class NbtRoundTripTests implements FabricGameTest {
 
         final BlockPos looperPos = helper.absolutePos(LOOPER);
         final BlockEntity be = helper.getBlockEntity(instrument);
-        //noinspection DataFlowIssue
         LooperUtil.createLooperLink(be, looperPos);
 
         final CompoundTag saved = be.saveWithFullMetadata(helper.getLevel().registryAccess());
@@ -210,7 +209,6 @@ public class NbtRoundTripTests implements FabricGameTest {
 
         final BlockPos looperPos = helper.absolutePos(LOOPER);
         final BlockEntity be = helper.getBlockEntity(instrument);
-        //noinspection DataFlowIssue
         LooperUtil.createLooperLink(be, looperPos);
 
         final CompoundTag saved = be.saveWithFullMetadata(helper.getLevel().registryAccess());

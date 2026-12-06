@@ -189,6 +189,7 @@ public final class LooperUtil {
      * @return The looper's block entity, or null if the instrument isn't paired or the looper is gone
      */
     @Nullable
+    @SuppressWarnings("OptionalUsedAsFieldOrParameterType")
     private static LooperBlockEntity getFromInstrument(Level level, Optional<LooperLink> link, Runnable onInvalid) {
         if (link.isEmpty())
             return null;

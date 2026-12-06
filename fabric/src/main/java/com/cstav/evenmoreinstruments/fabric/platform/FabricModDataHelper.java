@@ -15,6 +15,7 @@ import java.util.Optional;
 /**
  * Backed by Fabric's data attachments, see {@link ModAttachments}
  */
+@SuppressWarnings("UnstableApiUsage")
 public class FabricModDataHelper implements IModDataHelper {
 
     @Override

@@ -134,7 +134,6 @@ public class LooperAdapterTests implements FabricGameTest {
 
         final BlockPos looperPos = helper.absolutePos(LOOPER);
         for (final BlockPos half : List.of(KOTO_LEFT, KOTO_RIGHT)) {
-            //noinspection DataFlowIssue
             check(LooperUtil.getLooperLink(helper.getBlockEntity(half)).filter((link) -> link.isAt(looperPos)).isPresent(),
                 "koto half at " + half + " not paired to the looper");
         }
@@ -286,7 +285,6 @@ public class LooperAdapterTests implements FabricGameTest {
                 for (final BlockPos half : List.of(KOTO_LEFT, KOTO_RIGHT)) {
                     final BlockEntity koto = helper.getBlockEntity(half);
                     check(!LooperUtil.hasLooperLink(koto), "koto half at " + half + " still paired after recording");
-                    //noinspection DataFlowIssue
                     check(!koto.saveWithoutMetadata(helper.getLevel().registryAccess()).contains(ModInstrumentBlockEntity.LOOPER_POS_TAG),
                         "koto half at " + half + " still saves a looper link");
                 }
