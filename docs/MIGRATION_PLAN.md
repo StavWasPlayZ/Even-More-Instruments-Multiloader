@@ -347,3 +347,69 @@ structure by default, batches by test environment). `EMIGameTestUtil.check` thro
 subclass so `succeedWhen` keeps retrying. 71 tests (new: a 1.21.1 looper record is data-fixed and resaved with
 its version). `tools/test-driver` builds against 1.21.11 (key input through `KeyboardHandler`'s private
 `keyPress`, `MouseButtonEvent`s, registry game rules).
+
+## 26.3 port (branch `26.3`, from `1.21.11`)
+
+Ported unattended on 2026-12-06 against GI 26.3 5.2 from Maven Local (GI branch `26.3` @ `d0b09c3`), covering
+26.1, 26.2 and 26.3. No donor goes past 1.21.1 (`git ls-remote`: Forge and Fabric stop at `1.21.1`, NeoForge
+has only `master`), so the vanilla primers, GI's own 26.3 diff and the game's sources were the map.
+
+**Versions** (matching GI 26.3 where they overlap): Java 25 (built with `temurin-25`), NeoForge 26.3.0.119
+(range `[26.3.0.119,)`), NeoForm 26.3-1, FML 12.0.17, Fabric Loader 0.20.1, Fabric API 0.169.0+26.3,
+Architectury 22.1.7, Forge Config API Port 26.3.1, Mod Menu 21.0.2, Loom 1.18.4 (plugin
+`net.fabricmc.fabric-loom`), ModDevGradle 2.0.149, Gradle 9.7.1, no Parchment. Data pack format 94 to
+97-121 (`min_format`/`max_format`). Mixin configs at `JAVA_25`.
+
+**Build:** 26.x ships unobfuscated. Loom no longer remaps: `modImplementation`/`modLocalRuntime` became
+`implementation`/`localRuntime`, there is no refmap, the shipped jar is `jar` (not `remapJar`), and the access
+widener header is `accessWidener v2 official`. Parchment is gone (nothing to map). The AT/access widener lost
+the `BlockEntityType` constructor entries (public since 26.2); the `CreativeModeTabs` keys and
+`Screen#removeWidget` stay. Beware: the NeoForm sources jar MDG builds has EMI's AT applied, so it shows those
+members as public; check access against Loom's `minecraft-common.jar` instead. NeoForge's `mods.toml` replaces
+`logoFile` with `bannerFile`/`iconFile`/`iconBlur`.
+
+**Save compatibility (decisions)**
+- Game rules moved out of `level.dat` into their own saved data, `data/minecraft/game_rules.dat` (26.1).
+  Vanilla's `LevelDatToSavedDataFileFix` moves an old world's rules there, other mods' rules included, and
+  `LevelSettings.parse` no longer sees them. `LegacyGameRuleInjector` now hooks the return of
+  `SavedDataStorage#readTagFromDisk` and hands `SAVED_DATA_GAME_RULES` data to
+  `ModGameRules.migrateLegacyRules(DataFixTypes, CompoundTag)`, which renames 1.21.1's
+  `evenmoreinstruments_looperMaxNotes` (a string) to `evenmoreinstruments:looper_max_notes` (an int). 1.21.11
+  worlds already have the new id and the file fix carries it over. Checked by `LegacyDataTests`.
+- Block loot tables changed format: a pool's `conditions` list became a single `condition` (`type` instead of
+  `condition`), and `rolls` is a plain int. Old fields are ignored without a parsing error, so the four block
+  loot tables would have lost their explosion-survival condition: rewritten in the new format (as vanilla's
+  jukebox).
+- Item and block-entity data didn't change format; NeoForge still saves mod data under `NeoForgeData`, and the
+  1.21.11 looper record path (`RecordDataVersion`) is unchanged.
+
+**API changes (EMI public API; breaking, version 6.2 already marks the 1.21.11 breaks)**
+- `IRedstoneWireConnector` is gone, and with it Fabric's `RedstoneWireConnectorInjector`: vanilla 26.x has
+  `BlockBehaviour#shouldRedstoneWireConnectTo`, and NeoForge 26.3 dropped `canConnectRedstone`.
+  `LooperBlock` overrides the vanilla hook (connects only on the play side).
+- `RecordCloningRecipe` has no constructor taking a `CraftingBookCategory` (26.x `CustomRecipe` is always
+  misc); it exposes `INSTANCE`, `MAP_CODEC` and `STREAM_CODEC`, since `RecipeSerializer` is now a record of
+  codecs. Its recipe JSON lost `category`.
+- `RecordInjectedTrigger.TriggerInstance#player` is an `Optional<Holder<LootItemCondition>>` (26.x criteria
+  take loot conditions); the advancement packages moved (`advancements.triggers`, `advancements.predicates`).
+- The blocks lost their `CODEC` fields (26.x blocks have no `codec()`).
+- `ModGameRules.migrateLegacyRules` takes `(DataFixTypes, CompoundTag)` and changes the tag in place.
+
+**Other changes**
+- Fabric's stack-size mixin moved to `ItemInstance#getMaxStackSize`, the default method `ItemStack` inherits since
+  26.1; NeoForge still routes it through `IItemExtension#getMaxStackSize(ItemStack)`.
+- Overlay messages: `Player#sendOverlayMessage` replaces `displayClientMessage(..., true)`. `Level#random` is
+  protected (`getRandom()`). `FileUtil.createPathToResource` is gone: `/emirecord`'s path check uses
+  `decomposePath`/`isPathPartPortable`/`resolvePath`, as vanilla's structure templates do.
+- Architectury 22's `LootEvent.MODIFY_LOOT_TABLE` also passes the registries.
+- Client: screens open through `Minecraft.gui.setScreen`; key mappings are SDL scancodes
+  (`InputConstants.Type.KEYBOARD`, `KEY_RALT`, `KEY_GRAVE`), which keep the same default keys.
+- `PROTOCOL_VERSION` stays 2.0: EMI's packets didn't change, and 1.21.11 and 26.3 can't connect anyway.
+- Not checked: Create's recipes and their load conditions on 26.3 (no Create for 26.3); without Create they
+  don't load and no `Parsing error` is logged.
+
+**Tests:** `ItemStack#useOn` now returns a `Success` carrying the transformed held item, so tests compare
+`InteractionResult`s through `EMIGameTestUtil.succeeded` (a `Success` with `SUCCESS`'s swing source) instead of
+`==`. 73 tests (new: a 1.21.1 world's game rule, as the file fix moves it into `game_rules.dat`, is renamed when
+the saved data loads). `tools/test-driver` builds against 26.3 (SDL key codes and mouse buttons, `Minecraft.gui`
+screen and HUD, `LevelSettings` without game rules, Java 25).
