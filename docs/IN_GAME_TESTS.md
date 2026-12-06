@@ -429,6 +429,25 @@ layout (`RecordDataVersion` in the old locations) is covered by `LegacyDataTests
 | Break and replace | PASS - breaking a looper drops its record |
 | Two clients on a dev server | not run (done on 1.21.1) |
 
+NeoForge re-run (2026-12-06, automated): a NeoForge `EMI Old NF` world made with the `port/26.3` builds (EMI
+`2fbe28a`, GI `d0b09c3`, from `git archive` snapshots): looper L at `0 -60 0` with 4 guitar notes recorded through a
+paired guitar (`RepeatTick` 64), L2 at `3 -60 0` with an empty writable record, a keyboard stand at `3 -60 3` paired
+to L2 with the adapter (`NeoForgeData.evenmoreinstruments.looper`), a guitar paired to L2 in the hotbar
+(`looper_tag` as custom data), and a chest with a written record (2 guitar notes), `record_johnny` and an empty
+record. All loopers saved in `NeoForgeData` with `RecordDataVersion` 5023. Then opened with the typed build:
+
+| Check | NeoForge |
+|---|---|
+| Old world loads and plays the same | PASS - L at its root, 4 guitar notes, `RepeatTick` 64, plays notes 0, 2, 4, 7 in the recorded order; chest records unchanged |
+| Link survives | PASS - the stand saves `LooperPos:[I;3,-60,0]` only and the client has the link; recording 3 notes from it fills L2 and unpairs it; the hotbar guitar's `looper_tag` reads as `LooperLink` and shows the Record button |
+| Playback, relog | PASS - all loopers keep their notes and play after `disconnect` and reload |
+| `/setblock` and `/give` with the new shapes | PASS - a looper with `Record` plays, a stand with `LooperPos` links, `/give` with `looper_tag={pos:[I;...]}` gives a paired guitar |
+| Two clients on a dev server (the port world copied as the `nogui` NeoForge server's world) | PASS - both clients get the migrated stand link and hear L; Alice records through the stand, Bob hears L2 and sees the link removed; Alice pairs the stand to a `/setblock` looper and Bob's client gets the link (`SyncLooperLinkPacket`) |
+
+Finding: a migrated looper keeps `NeoForgeData: {RecordDataVersion: 5023}` after saving and reloading.
+`LooperBlockEntity.LEGACY_KEYS` doesn't list `RecordDataVersion`, so `dropLegacyData` leaves it behind (harmless: the
+root `Record` wins on load).
+
 ### Findings from the agentic run
 
 Run 2026-12-05 (automated, no human) with `tools/test-driver` on Fabric and Forge 47.2.30 (dev runs), keyboard
