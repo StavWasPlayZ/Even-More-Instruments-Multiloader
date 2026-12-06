@@ -9,6 +9,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeManager;
 import net.minecraft.world.level.block.state.properties.NoteBlockInstrument;
@@ -104,6 +105,27 @@ public class RecipeTests implements FabricGameTest {
             final Item expected = entry.getValue().get();
             check(result.is(expected) && (result.getCount() == 1),
                 "recipe " + entry.getKey() + " makes " + result + ", not one " + expected);
+        }
+        helper.succeed();
+    }
+
+    /**
+     * Every ingredient of every loaded EMI recipe matches at least one item. An ingredient naming a tag that
+     * exists only as a block tag (or not at all) loads fine but matches nothing, so the recipe can't be crafted.
+     * Blank slots of shaped recipes are {@link Ingredient#EMPTY} and are skipped.
+     */
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void recipeIngredientsMatchItems(final GameTestHelper helper) {
+        for (final RecipeHolder<?> recipe : recipes(helper).getRecipes()) {
+            if (!recipe.id().getNamespace().equals(EMIMain.MODID))
+                continue;
+
+            int slot = 0;
+            for (final Ingredient ingredient : recipe.value().getIngredients()) {
+                check(ingredient.isEmpty() || (ingredient.getItems().length > 0),
+                    "ingredient " + slot + " of recipe " + recipe.id() + " matches no item");
+                slot++;
+            }
         }
         helper.succeed();
     }
