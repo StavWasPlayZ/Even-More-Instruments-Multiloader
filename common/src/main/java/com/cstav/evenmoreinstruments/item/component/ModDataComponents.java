@@ -2,6 +2,7 @@ package com.cstav.evenmoreinstruments.item.component;
 
 import com.cstav.evenmoreinstruments.EMIMain;
 import com.cstav.evenmoreinstruments.item.emirecord.RecordRepository;
+import com.cstav.evenmoreinstruments.util.LooperLink;
 import dev.architectury.registry.registries.DeferredRegister;
 import dev.architectury.registry.registries.RegistrySupplier;
 import net.minecraft.core.BlockPos;
@@ -60,13 +61,14 @@ public final class ModDataComponents {
     );
 
     /**
-     * The looper an instrument item is paired to.
+     * The looper an instrument item is paired to. Any mod's instrument item may carry it.
      * Synced, as clients show the Record button only for paired instruments.
+     * <p>
+     * Keeps the id and saved shape ({@code {pos: [I; x, y, z]}}) of the untyped custom data it replaces.
      */
-    @SuppressWarnings("deprecation") // CustomData's stream codec is deprecated only to discourage syncing NBT
-    public static final RegistrySupplier<DataComponentType<CustomData>> LOOPER_TAG = register(
+    public static final RegistrySupplier<DataComponentType<LooperLink>> LOOPER_LINK = register(
         "looper_tag",
-        (builder) -> builder.persistent(CustomData.CODEC).networkSynchronized(CustomData.STREAM_CODEC)
+        (builder) -> builder.persistent(LooperLink.CODEC).networkSynchronized(LooperLink.STREAM_CODEC)
     );
 
 

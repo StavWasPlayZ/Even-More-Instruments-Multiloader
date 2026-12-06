@@ -1,24 +1,32 @@
 package com.cstav.evenmoreinstruments.block.blockentity;
 
 import com.cstav.evenmoreinstruments.EMIMain;
-import com.cstav.evenmoreinstruments.platform.Services;
+import com.cstav.evenmoreinstruments.util.LegacyBlockEntityData;
+import com.cstav.evenmoreinstruments.util.LooperLink;
+import com.cstav.evenmoreinstruments.util.LooperUtil;
 import com.cstav.genshinstrument.block.partial.InstrumentBlockEntity;
-
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.Tag;
+import net.minecraft.nbt.NbtUtils;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
-import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.List;
+import java.util.Optional;
 
 /**
- * Sends its EMI tag (the looper link) to clients with the chunk and on {@link #syncToClients()},
- * as the client reads it to show the Record button.
+ * EMI's block instruments. Holds the looper it is paired to, saved as {@code LooperPos}, and sends it
+ * to clients with the chunk, as the client reads it to show the Record button. Changes to it reach clients
+ * through {@link LooperUtil#syncLooperLink}.
  */
 public class ModInstrumentBlockEntity extends InstrumentBlockEntity {
+    public static final String LOOPER_POS_TAG = "LooperPos";
+
+    private @Nullable LooperLink looperLink;
 
     public ModInstrumentBlockEntity(BlockPos pPos, BlockState pBlockState) {
         super(ModBlockEntities.INSTRUMENT_BE.get(), pPos, pBlockState);
@@ -26,45 +34,60 @@ public class ModInstrumentBlockEntity extends InstrumentBlockEntity {
 
 
     /**
-     * Sends this block entity's EMI tag to every client tracking it
+     * @see LooperUtil#getLooperLink(BlockEntity)
      */
-    public void syncToClients() {
-        final Level level = getLevel();
-        if ((level == null) || level.isClientSide)
-            return;
+    public Optional<LooperLink> getLooperLink() {
+        return Optional.ofNullable(looperLink);
+    }
+    /**
+     * Doesn't mark this block entity changed or tell clients: pair through {@link LooperUtil} instead
+     */
+    public void setLooperLink(final @Nullable LooperLink looperLink) {
+        this.looperLink = looperLink;
+    }
 
-        level.sendBlockUpdated(getBlockPos(), getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
+
+    @Override
+    protected void saveAdditional(@NotNull CompoundTag tag, @NotNull HolderLookup.Provider registries) {
+        super.saveAdditional(tag, registries);
+
+        if (looperLink != null) {
+            tag.put(LOOPER_POS_TAG, NbtUtils.writeBlockPos(looperLink.pos()));
+        }
     }
 
     /**
-     * Holds only the EMI tag, under the key Fabric also saves it under. Always holds the key, even for an empty tag,
-     * so clearing the link reaches the client: an empty update tag is not sent at all.
+     * Also reads the looper link from where EMI saved it before 6.2, see {@link LegacyBlockEntityData}
      */
     @Override
-    public @NotNull CompoundTag getUpdateTag(@NotNull HolderLookup.Provider pRegistries) {
+    protected void loadAdditional(@NotNull CompoundTag tag, @NotNull HolderLookup.Provider registries) {
+        super.loadAdditional(tag, registries);
+
+        looperLink = NbtUtils.readBlockPos(tag, LOOPER_POS_TAG).map(LooperLink::new)
+            .or(() -> LegacyBlockEntityData.readLooperLink(tag))
+            .orElse(null);
+
+        LegacyBlockEntityData.dropLegacyData(this, tag, List.of(EMIMain.MODID));
+    }
+
+    /**
+     * Holds the looper link, if there is one. Unpairing reaches clients through {@link LooperUtil#syncLooperLink},
+     * as an empty update tag isn't sent.
+     */
+    @Override
+    public @NotNull CompoundTag getUpdateTag(@NotNull HolderLookup.Provider registries) {
         final CompoundTag tag = new CompoundTag();
-        tag.put(EMIMain.MODID, Services.modData().readModTag(this).copy());
+
+        if (looperLink != null) {
+            tag.put(LOOPER_POS_TAG, NbtUtils.writeBlockPos(looperLink.pos()));
+        }
+
         return tag;
     }
 
     @Override
     public ClientboundBlockEntityDataPacket getUpdatePacket() {
         return ClientboundBlockEntityDataPacket.create(this);
-    }
-
-    /**
-     * Also reads the EMI tag of {@link #getUpdateTag(HolderLookup.Provider)}.
-     * Fabric's mixin already reads that key, as it is where Fabric saves the tag;
-     * NeoForge saves it under {@code NeoForgeData}, so there this key only comes from update tags.
-     */
-    @Override
-    protected void loadAdditional(final @NotNull CompoundTag tag, final @NotNull HolderLookup.Provider pRegistries) {
-        super.loadAdditional(tag, pRegistries);
-        Services.modData().loadLegacyData(this, tag);
-
-        if (tag.contains(EMIMain.MODID, Tag.TAG_COMPOUND)) {
-            Services.modData().setModTag(this, tag.getCompound(EMIMain.MODID).copy());
-        }
     }
 
 }

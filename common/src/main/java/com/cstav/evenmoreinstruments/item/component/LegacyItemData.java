@@ -3,9 +3,11 @@ package com.cstav.evenmoreinstruments.item.component;
 import com.cstav.evenmoreinstruments.EMIMain;
 import com.cstav.evenmoreinstruments.item.emirecord.EMIRecordItem;
 import com.cstav.evenmoreinstruments.util.CommonUtil;
+import com.cstav.evenmoreinstruments.util.LooperLink;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
@@ -60,9 +62,9 @@ public final class LegacyItemData {
     }
 
     /**
-     * Drops an instrument's legacy looper tag
+     * Drops an instrument's legacy looper link
      */
-    public static void removeInstrumentLooperTag(final ItemStack stack) {
+    public static void removeInstrumentLooperLink(final ItemStack stack) {
         migrateModTag(stack, (modTag) -> {
             if (!modTag.contains(LOOPER_TAG))
                 return false;
@@ -94,18 +96,19 @@ public final class LegacyItemData {
     }
 
     /**
-     * @return An instrument's legacy looper tag, without moving it. Instruments may be any mod's
+     * @return An instrument's legacy looper link, without moving it. Instruments may be any mod's
      * items, so EMI can't move their data when they load.
      */
-    public static Optional<CompoundTag> readInstrumentLooperTag(final ItemStack stack) {
+    public static Optional<LooperLink> readInstrumentLooperLink(final ItemStack stack) {
         final CustomData customData = stack.get(DataComponents.CUSTOM_DATA);
         if (customData == null)
             return Optional.empty();
 
         final CompoundTag modTag = customData.copyTag().getCompound(EMIMain.MODID);
-        return modTag.contains(LOOPER_TAG, Tag.TAG_COMPOUND)
-            ? Optional.of(modTag.getCompound(LOOPER_TAG))
-            : Optional.empty();
+        if (!modTag.contains(LOOPER_TAG, Tag.TAG_COMPOUND))
+            return Optional.empty();
+
+        return LooperLink.CODEC.parse(NbtOps.INSTANCE, modTag.getCompound(LOOPER_TAG)).result();
     }
 
 

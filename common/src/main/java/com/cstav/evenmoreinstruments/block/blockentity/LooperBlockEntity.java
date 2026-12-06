@@ -1,5 +1,6 @@
 package com.cstav.evenmoreinstruments.block.blockentity;
 
+import com.cstav.evenmoreinstruments.EMIMain;
 import com.cstav.evenmoreinstruments.block.LooperBlock;
 import com.cstav.evenmoreinstruments.block.ModBlocks;
 import com.cstav.evenmoreinstruments.block.util.WritableNoteType;
@@ -7,9 +8,9 @@ import com.cstav.evenmoreinstruments.gamerule.ModGameRules;
 import com.cstav.evenmoreinstruments.item.ModItems;
 import com.cstav.evenmoreinstruments.item.component.ModDataComponents;
 import com.cstav.evenmoreinstruments.item.emirecord.EMIRecordItem;
-import com.cstav.evenmoreinstruments.platform.Services;
 import com.cstav.evenmoreinstruments.networking.EMIPacketHandler;
 import com.cstav.evenmoreinstruments.networking.packet.LooperPlayStatePacket;
+import com.cstav.evenmoreinstruments.util.LegacyBlockEntityData;
 import com.cstav.evenmoreinstruments.util.LooperRecordEntityData;
 import com.cstav.evenmoreinstruments.util.LooperUtil;
 import com.cstav.genshinstrument.networking.packet.instrument.NoteSoundMetadata;
@@ -49,6 +50,7 @@ import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 
 import java.util.HashSet;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -60,9 +62,22 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
     public static final String
         RECORD_TAG = "Record",
         RECORDING_TAG = "Recording",
-
-        TICKS_TAG = "Ticks"
+        TICKS_TAG = "Ticks",
+        /**
+         * The footage of a looper saved before records existed, waiting for a record to be burned into.
+         * See {@link LooperUtil#migrateLegacyLooper}
+         */
+        LEGACY_CHANNEL_TAG = "LegacyChannel"
     ;
+    /**
+     * The keys EMI saved the looper's data under before 6.2, in NeoForge's persistent data among others.
+     * See {@link LegacyBlockEntityData}
+     */
+    private static final List<String> LEGACY_KEYS = List.of(
+        RECORD_TAG, RECORDING_TAG, TICKS_TAG,
+        "channel", "recording", "ticks", "repeatTick",
+        EMIMain.MODID
+    );
 
     /**
      * The item format of loopers saved before 1.20.5, see {@link #readRecord}
@@ -85,6 +100,12 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
     private UUID lockedBy = null;
 
     private ItemStack recordIn = ItemStack.EMPTY;
+    private int ticks = 0;
+    private boolean recording = false;
+    /**
+     * @see #LEGACY_CHANNEL_TAG
+     */
+    private @Nullable CompoundTag legacyChannel;
 
     private @Nullable LooperChannel channel;
 
@@ -98,14 +119,6 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
     protected void stopAndClearHeldSounds() {
         notifyHeldNotesPhase(HeldSoundPhase.RELEASE);
         cachedHeldNotes.clear();
-    }
-
-
-    /**
-     * The looper's own state. Not named {@code getPersistentData}
-     */
-    public CompoundTag getLooperData() {
-        return Services.modData().getPersistentData(this);
     }
 
 
@@ -136,13 +149,17 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
 
     @Override
     protected void saveAdditional(@NotNull CompoundTag pTag, @NotNull HolderLookup.Provider pRegistries) {
-        // The channel writes straight to recordIn, so the record is copied into the looper's data
-        // when the looper is saved.
-        if (isRecordIn()) {
-            getLooperData().put(RECORD_TAG, recordIn.save(pRegistries));
-        }
-
         super.saveAdditional(pTag, pRegistries);
+
+        pTag.putInt(TICKS_TAG, ticks);
+        pTag.putBoolean(RECORDING_TAG, recording);
+
+        if (isRecordIn()) {
+            pTag.put(RECORD_TAG, recordIn.save(pRegistries));
+        }
+        if (legacyChannel != null) {
+            pTag.put(LEGACY_CHANNEL_TAG, legacyChannel.copy());
+        }
     }
 
     public boolean hasFootage() {
@@ -161,18 +178,51 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
         return !recordIn.isEmpty();
     }
 
+    /**
+     * Also reads the looper's data from where EMI saved it before 6.2, see {@link LegacyBlockEntityData}.
+     * A looper saved before records existed keeps its footage in {@link #LEGACY_CHANNEL_TAG}.
+     */
     @Override
     protected void loadAdditional(@NotNull CompoundTag pTag, @NotNull HolderLookup.Provider pRegistries) {
         super.loadAdditional(pTag, pRegistries);
-        Services.modData().loadLegacyData(this, pTag);
 
-        recordIn = readRecord(getLooperData().getCompound(RECORD_TAG), pRegistries);
+        final CompoundTag legacyData = LegacyBlockEntityData.readLooperData(pTag);
+        legacyChannel = LooperUtil.migrateLegacyLooper(legacyData)
+            .or(() -> pTag.contains(LEGACY_CHANNEL_TAG, Tag.TAG_COMPOUND)
+                ? Optional.of(pTag.getCompound(LEGACY_CHANNEL_TAG).copy())
+                : Optional.empty()
+            )
+            .orElse(null);
+
+        ticks = currentOrLegacy(pTag, legacyData, TICKS_TAG).getInt(TICKS_TAG);
+        recording = currentOrLegacy(pTag, legacyData, RECORDING_TAG).getBoolean(RECORDING_TAG);
+        recordIn = readRecord(currentOrLegacy(pTag, legacyData, RECORD_TAG).getCompound(RECORD_TAG), pRegistries);
         updateChannel();
+
+        LegacyBlockEntityData.dropLegacyData(this, pTag, LEGACY_KEYS);
 
         // Heals loopers saved recording after their record was taken out
         if (channel == null) {
             setRecording(false);
         }
+    }
+
+    /**
+     * @return {@code tag} if it holds {@code key}, {@code legacyData} otherwise
+     */
+    private static CompoundTag currentOrLegacy(final CompoundTag tag, final CompoundTag legacyData, final String key) {
+        return tag.contains(key) ? tag : legacyData;
+    }
+
+    /**
+     * Takes the footage of a looper saved before records existed, to be burned into a record
+     * @return The footage as a record channel, if this looper has any
+     */
+    public Optional<CompoundTag> takeLegacyChannel() {
+        final Optional<CompoundTag> channel = Optional.ofNullable(legacyChannel);
+        legacyChannel = null;
+        setChanged();
+        return channel;
     }
 
     /**
@@ -252,7 +302,6 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
             );
         }
 
-        getLooperData().remove(RECORD_TAG);
         reset();
 
         return prev;
@@ -286,20 +335,15 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
         this.looperInitiatorID = new InitiatorID(InitiatorID.Type.BLOCK,
             String.format("x%sy%sz%s", pPos.getX(), pPos.getY(), pPos.getZ())
         );
-
-        final CompoundTag data = getLooperData();
-
-        if (!data.contains(TICKS_TAG, CompoundTag.TAG_INT))
-            setTicks(0);
     }
 
 
     public void setRecording(final boolean recording) {
-        getLooperData().putBoolean(RECORDING_TAG, recording);
+        this.recording = recording;
     }
 
     public void setTicks(final int ticks) {
-        getLooperData().putInt(TICKS_TAG, ticks);
+        this.ticks = ticks;
     }
 
     /**
@@ -383,7 +427,7 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
         return lockedByAnyone() || locked;
     }
     public boolean isRecording() {
-        return getLooperData().getBoolean(RECORDING_TAG);
+        return recording;
     }
 
     public boolean isAllowedToRecord(final Player player) {
@@ -397,7 +441,7 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
     }
 
     public int getTicks() {
-        return getLooperData().getInt(TICKS_TAG);
+        return ticks;
     }
     /**
      * @return The tick at which the inserted record ends a cycle, or -1 if it was not set

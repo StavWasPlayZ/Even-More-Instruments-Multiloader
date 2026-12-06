@@ -1,48 +1,52 @@
 package com.cstav.evenmoreinstruments.platform.services;
 
+import com.cstav.evenmoreinstruments.block.blockentity.ModInstrumentBlockEntity;
+import com.cstav.evenmoreinstruments.util.LooperLink;
+import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.Collection;
+import java.util.Optional;
 
 /**
- * Persistent NBT that EMI attaches to vanilla entities and block entities.
- * NeoForge backs it with NeoForge's own persistent data; Fabric with NBT mixins.
- *
- * @apiNote NeoForge reads the older layouts through {@link #loadLegacyData}.
+ * EMI's typed data on block entities and entities it doesn't own, held in each loader's data attachments.
+ * EMI's own block entities keep their data in plain fields instead.
  */
 public interface IModDataHelper {
 
     /**
-     * @return The entity's EMI tag; modifications persist
+     * @return The looper a block instrument is paired to, from its {@code evenmoreinstruments:looper_link}
+     * attachment. Not for a {@link ModInstrumentBlockEntity}, which holds its own.
      */
-    CompoundTag getModTag(Entity entity);
+    Optional<LooperLink> getLooperLink(BlockEntity blockEntity);
+    /**
+     * Sets or, for {@code null}, removes the block entity's {@code evenmoreinstruments:looper_link} attachment.
+     * Doesn't mark the block entity changed.
+     */
+    void setLooperLink(BlockEntity blockEntity, @Nullable LooperLink link);
 
     /**
-     * @return The block entity's persistent data, holding e.g. the looper's own state
+     * @return The looper the entity records to, from its {@code evenmoreinstruments:recording_looper}
+     * attachment. Session state: never saved, and dropped when a player respawns.
      */
-    CompoundTag getPersistentData(BlockEntity blockEntity);
+    Optional<BlockPos> getRecordingLooper(Entity entity);
+    /**
+     * Sets or, for {@code null}, removes the entity's {@code evenmoreinstruments:recording_looper} attachment
+     */
+    void setRecordingLooper(Entity entity, @Nullable BlockPos looperPos);
 
     /**
-     * @return The block entity's EMI tag, holding e.g. an instrument's looper link
-     */
-    CompoundTag getModTag(BlockEntity blockEntity);
-    /**
-     * @return The block entity's EMI tag without creating it. If it has none, an empty compound
-     * whose modifications don't persist
-     */
-    CompoundTag readModTag(BlockEntity blockEntity);
-    /**
-     * Drops the block entity's EMI tag if nothing lives in it
-     */
-    void removeModTagIfEmpty(BlockEntity blockEntity);
-
-    void setModTag(BlockEntity blockEntity, CompoundTag tag);
-
-    /**
-     * Moves data an EMI block entity saved in an older layout into its current place.
-     * Called as the block entity loads, after its own data.
+     * Removes keys EMI saved before 6.2 from data the loader itself keeps saving: NeoForge's persistent data.
+     * Called as an EMI block entity loads, after reading them.
      * @param tag The tag the block entity loads from
      */
-    void loadLegacyData(BlockEntity blockEntity, CompoundTag tag);
+    void dropLegacyData(BlockEntity blockEntity, CompoundTag tag, Collection<String> keys);
+    /**
+     * Removes the player data EMI saved before 6.2 under NeoForge's persistent data. Called as a player joins.
+     */
+    void dropLegacyData(Entity entity);
 
 }

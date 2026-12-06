@@ -1,0 +1,36 @@
+package com.cstav.evenmoreinstruments.fabric.attachment;
+
+import com.cstav.evenmoreinstruments.EMIMain;
+import com.cstav.evenmoreinstruments.util.LooperLink;
+import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
+import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
+import net.minecraft.core.BlockPos;
+
+/**
+ * Fabric's backing for {@code IModDataHelper}.
+ * <p>
+ * Before 6.2, EMI kept this data in NBT its mixins added to every block entity and entity, under
+ * {@code evenmoreinstruments} and {@code evenmoreinstruments:instrument_caps}. Block entities move it over
+ * as they load; the player's recording state was session state and is dropped.
+ */
+public final class ModAttachments {
+    private ModAttachments() {}
+
+    /**
+     * The looper a block instrument of another mod is paired to
+     */
+    public static final AttachmentType<LooperLink> LOOPER_LINK =
+        AttachmentRegistry.createPersistent(EMIMain.loc("looper_link"), LooperLink.CODEC);
+
+    /**
+     * The looper a player records to. Not saved, and not copied when the player respawns.
+     */
+    public static final AttachmentType<BlockPos> RECORDING_LOOPER =
+        AttachmentRegistry.create(EMIMain.loc("recording_looper"));
+
+    /**
+     * Registers the attachment types, by loading this class
+     */
+    public static void register() {}
+
+}

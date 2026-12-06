@@ -1,88 +1,70 @@
 package com.cstav.evenmoreinstruments.neoforge.platform;
 
 import com.cstav.evenmoreinstruments.EMIMain;
+import com.cstav.evenmoreinstruments.neoforge.attachment.ModAttachments;
 import com.cstav.evenmoreinstruments.platform.services.IModDataHelper;
-import com.cstav.evenmoreinstruments.util.CommonUtil;
+import com.cstav.evenmoreinstruments.util.LegacyBlockEntityData;
+import com.cstav.evenmoreinstruments.util.LooperLink;
+import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.neoforged.neoforge.attachment.AttachmentType;
+import net.neoforged.neoforge.attachment.IAttachmentHolder;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.Collection;
+import java.util.Optional;
 
 /**
- * Backed by NeoForge's own persistent data, saved under {@code NeoForgeData}. Player recording state
- * lives there too; it is cleared on logout, so nothing of older layouts needs carrying over.
- * <p>
- * Block entities saved by older versions are read by {@link #loadLegacyData}: 1.20.1 Forge and the
- * 1.21.1 NeoForge donor saved the looper's data under {@code ForgeData}, and Forge an instrument's
- * looper link there too; the NeoForge donor kept that link in its {@code evenmoreinstruments:mod_tag}
- * attachment.
+ * Backed by NeoForge's data attachments, see {@link ModAttachments}
  */
 public class NeoForgeModDataHelper implements IModDataHelper {
-    private static final String
-        LEGACY_FORGE_DATA_TAG = "ForgeData",
-        ATTACHMENTS_TAG = "neoforge:attachments",
-        LEGACY_MOD_TAG_ATTACHMENT = EMIMain.MODID + ":mod_tag";
 
     @Override
-    public CompoundTag getModTag(final Entity entity) {
-        return CommonUtil.getOrCreateElementTag(entity.getPersistentData(), EMIMain.MODID);
+    public Optional<LooperLink> getLooperLink(final BlockEntity blockEntity) {
+        return blockEntity.getExistingData(ModAttachments.LOOPER_LINK);
     }
 
     @Override
-    public CompoundTag getPersistentData(final BlockEntity blockEntity) {
-        return blockEntity.getPersistentData();
+    public void setLooperLink(final BlockEntity blockEntity, final @Nullable LooperLink link) {
+        set(blockEntity, ModAttachments.LOOPER_LINK.get(), link);
     }
 
     @Override
-    public CompoundTag getModTag(final BlockEntity blockEntity) {
-        return CommonUtil.getOrCreateElementTag(blockEntity.getPersistentData(), EMIMain.MODID);
+    public Optional<BlockPos> getRecordingLooper(final Entity entity) {
+        return entity.getExistingData(ModAttachments.RECORDING_LOOPER);
+    }
+
+    @Override
+    public void setRecordingLooper(final Entity entity, final @Nullable BlockPos looperPos) {
+        set(entity, ModAttachments.RECORDING_LOOPER.get(), looperPos);
+    }
+
+    private static <T> void set(final IAttachmentHolder holder, final AttachmentType<T> type, final @Nullable T value) {
+        if (value == null) {
+            holder.removeData(type);
+        } else {
+            holder.setData(type, value);
+        }
     }
 
     /**
-     * May create NeoForge's (empty) persistent data, which NeoForge then saves as is
+     * Only touches the persistent data if the block entity loaded some, as asking for it creates it
      */
     @Override
-    public CompoundTag readModTag(final BlockEntity blockEntity) {
-        return blockEntity.getPersistentData().getCompound(EMIMain.MODID);
-    }
+    public void dropLegacyData(final BlockEntity blockEntity, final CompoundTag tag, final Collection<String> keys) {
+        if (!tag.contains(LegacyBlockEntityData.NEOFORGE_DATA_TAG, Tag.TAG_COMPOUND))
+            return;
 
-    @Override
-    public void removeModTagIfEmpty(final BlockEntity blockEntity) {
         final CompoundTag persistentData = blockEntity.getPersistentData();
-
-        if (persistentData.getCompound(EMIMain.MODID).isEmpty()) {
-            persistentData.remove(EMIMain.MODID);
-        }
+        keys.forEach(persistentData::remove);
     }
 
     @Override
-    public void setModTag(final BlockEntity blockEntity, final CompoundTag tag) {
-        blockEntity.getPersistentData().put(EMIMain.MODID, tag);
-    }
-
-    /**
-     * Copies what the block entity doesn't hold yet. The old keys aren't saved again,
-     * so the next save completes the move.
-     */
-    @Override
-    public void loadLegacyData(final BlockEntity blockEntity, final CompoundTag tag) {
-        final CompoundTag persistentData = blockEntity.getPersistentData();
-
-        if (tag.contains(LEGACY_FORGE_DATA_TAG, Tag.TAG_COMPOUND)) {
-            final CompoundTag forgeData = tag.getCompound(LEGACY_FORGE_DATA_TAG);
-
-            for (final String key : forgeData.getAllKeys()) {
-                if (!persistentData.contains(key)) {
-                    //noinspection DataFlowIssue
-                    persistentData.put(key, forgeData.get(key).copy());
-                }
-            }
-        }
-
-        final CompoundTag attachments = tag.getCompound(ATTACHMENTS_TAG);
-        if (attachments.contains(LEGACY_MOD_TAG_ATTACHMENT, Tag.TAG_COMPOUND) && !persistentData.contains(EMIMain.MODID)) {
-            persistentData.put(EMIMain.MODID, attachments.getCompound(LEGACY_MOD_TAG_ATTACHMENT).copy());
-        }
+    public void dropLegacyData(final Entity entity) {
+        entity.getPersistentData().remove(EMIMain.MODID);
     }
 
 }

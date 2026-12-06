@@ -264,7 +264,7 @@ public class LooperBlock extends Block implements EntityBlock, IRedstoneWireConn
             return InteractionResult.FAIL;
         }
 
-        return LooperUtil.performPair(lbe, () -> LooperUtil.createLooperTag(heldStack, pPos), pPlayer)
+        return LooperUtil.performPair(lbe, () -> LooperUtil.createLooperLink(heldStack, pPos), pPlayer)
             ? InteractionResult.SUCCESS
             : InteractionResult.FAIL;
     }
