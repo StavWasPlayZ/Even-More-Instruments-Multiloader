@@ -27,7 +27,9 @@ public record LooperLink(BlockPos pos) {
      * {@code {X, Y, Z}} position compound saved before 1.20.5.
      */
     public static final MapCodec<LooperLink> MAP_CODEC = RecordCodecBuilder.mapCodec((instance) -> instance.group(
-        CommonUtil.LENIENT_BLOCK_POS_CODEC.fieldOf(POS_KEY).forGetter(LooperLink::pos)
+        CommonUtil.LENIENT_BLOCK_POS_CODEC
+            .fieldOf(POS_KEY)
+            .forGetter(LooperLink::pos)
     ).apply(instance, LooperLink::new));
     public static final Codec<LooperLink> CODEC = MAP_CODEC.codec();
 
