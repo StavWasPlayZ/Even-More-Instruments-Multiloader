@@ -1,6 +1,5 @@
 package com.cstav.evenmoreinstruments.block.blockentity;
 
-import com.cstav.evenmoreinstruments.EMIMain;
 import com.cstav.evenmoreinstruments.block.LooperBlock;
 import com.cstav.evenmoreinstruments.block.ModBlocks;
 import com.cstav.evenmoreinstruments.block.util.WritableNoteType;
@@ -10,7 +9,6 @@ import com.cstav.evenmoreinstruments.item.component.ModDataComponents;
 import com.cstav.evenmoreinstruments.item.emirecord.EMIRecordItem;
 import com.cstav.evenmoreinstruments.networking.EMIPacketHandler;
 import com.cstav.evenmoreinstruments.networking.packet.LooperPlayStatePacket;
-import com.cstav.evenmoreinstruments.util.LegacyBlockEntityData;
 import com.cstav.evenmoreinstruments.util.LooperRecordEntityData;
 import com.cstav.evenmoreinstruments.util.LooperUtil;
 import com.cstav.genshinstrument.networking.packet.instrument.NoteSoundMetadata;
@@ -25,17 +23,11 @@ import com.cstav.genshinstrument.sound.registrar.NoteSoundRegistrar;
 import com.cstav.genshinstrument.util.BiValue;
 import com.mojang.logging.LogUtils;
 import dev.architectury.event.events.common.PlayerEvent;
-import com.mojang.serialization.Dynamic;
-import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtOps;
-import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.datafix.DataFixers;
-import net.minecraft.util.datafix.fixes.References;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
@@ -50,7 +42,6 @@ import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 
 import java.util.HashSet;
-import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -62,31 +53,8 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
     public static final String
         RECORD_TAG = "Record",
         RECORDING_TAG = "Recording",
-        TICKS_TAG = "Ticks",
-        /**
-         * The footage of a looper saved before records existed, waiting for a record to be burned into.
-         * See {@link LooperUtil#migrateLegacyLooper}
-         */
-        LEGACY_CHANNEL_TAG = "LegacyChannel"
+        TICKS_TAG = "Ticks"
     ;
-    /**
-     * The keys EMI saved the looper's data under before 6.2, in NeoForge's persistent data among others.
-     * See {@link LegacyBlockEntityData}
-     */
-    private static final List<String> LEGACY_KEYS = List.of(
-        RECORD_TAG, RECORDING_TAG, TICKS_TAG,
-        "channel", "recording", "ticks", "repeatTick",
-        EMIMain.MODID
-    );
-
-    /**
-     * The item format of loopers saved before 1.20.5, see {@link #readRecord}
-     */
-    private static final String LEGACY_COUNT_TAG = "Count";
-    /**
-     * Minecraft 1.20.1's data version, the oldest EMI's records are read from
-     */
-    private static final int LEGACY_DATA_VERSION = 3465;
 
     public static void register() {
         PlayerEvent.PLAYER_QUIT.register(LooperBlockEntity::onPlayerLeave);
@@ -102,10 +70,7 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
     private ItemStack recordIn = ItemStack.EMPTY;
     private int ticks = 0;
     private boolean recording = false;
-    /**
-     * @see #LEGACY_CHANNEL_TAG
-     */
-    private @Nullable CompoundTag legacyChannel;
+    private final LegacyFootage legacyFootage = new LegacyFootage();
 
     private @Nullable LooperChannel channel;
 
@@ -157,9 +122,7 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
         if (isRecordIn()) {
             pTag.put(RECORD_TAG, recordIn.save(pRegistries));
         }
-        if (legacyChannel != null) {
-            pTag.put(LEGACY_CHANNEL_TAG, legacyChannel.copy());
-        }
+        legacyFootage.save(pTag);
     }
 
     public boolean hasFootage() {
@@ -179,27 +142,18 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
     }
 
     /**
-     * Also reads the looper's data from where EMI saved it before 6.2, see {@link LegacyBlockEntityData}.
-     * A looper saved before records existed keeps its footage in {@link #LEGACY_CHANNEL_TAG}.
+     * Also reads the formats EMI saved loopers in before, see {@link LegacyLooperData}.
      */
     @Override
     protected void loadAdditional(@NotNull CompoundTag pTag, @NotNull HolderLookup.Provider pRegistries) {
         super.loadAdditional(pTag, pRegistries);
 
-        final CompoundTag legacyData = LegacyBlockEntityData.readLooperData(pTag);
-        legacyChannel = LooperUtil.migrateLegacyLooper(legacyData)
-            .or(() -> pTag.contains(LEGACY_CHANNEL_TAG, Tag.TAG_COMPOUND)
-                ? Optional.of(pTag.getCompound(LEGACY_CHANNEL_TAG).copy())
-                : Optional.empty()
-            )
-            .orElse(null);
-
-        ticks = currentOrLegacy(pTag, legacyData, TICKS_TAG).getInt(TICKS_TAG);
-        recording = currentOrLegacy(pTag, legacyData, RECORDING_TAG).getBoolean(RECORDING_TAG);
-        recordIn = readRecord(currentOrLegacy(pTag, legacyData, RECORD_TAG).getCompound(RECORD_TAG), pRegistries);
+        final LegacyLooperData.Read read = LegacyLooperData.read(this, pTag, pRegistries);
+        ticks = read.ticks();
+        recording = read.recording();
+        recordIn = read.record();
+        legacyFootage.set(read.footage());
         updateChannel();
-
-        LegacyBlockEntityData.dropLegacyData(this, pTag, LEGACY_KEYS);
 
         // Heals loopers saved recording after their record was taken out
         if (channel == null) {
@@ -208,48 +162,14 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
     }
 
     /**
-     * @return {@code tag} if it holds {@code key}, {@code legacyData} otherwise
-     */
-    private static CompoundTag currentOrLegacy(final CompoundTag tag, final CompoundTag legacyData, final String key) {
-        return tag.contains(key) ? tag : legacyData;
-    }
-
-    /**
      * Takes the footage of a looper saved before records existed, to be burned into a record
      * @return The footage as a record channel, if this looper has any
+     * @see LegacyFootage
      */
     public Optional<CompoundTag> takeLegacyChannel() {
-        final Optional<CompoundTag> channel = Optional.ofNullable(legacyChannel);
-        legacyChannel = null;
+        final Optional<CompoundTag> channel = legacyFootage.take();
         setChanged();
         return channel;
-    }
-
-    /**
-     * Reads the record the looper saved. Loopers saved before 1.20.5 hold it in the old item format,
-     * which the game's data fixers never see here, so it is fixed up from 1.20.1's data version.
-     * The record then moves its own pre-1.20.5 data into its components as it loads.
-     */
-    private static ItemStack readRecord(final CompoundTag recordTag, final HolderLookup.Provider registries) {
-        if (recordTag.isEmpty())
-            return ItemStack.EMPTY;
-
-        CompoundTag tag = recordTag;
-        // "Count" (byte) became "count" (int) in 1.20.5: rely on that.
-        if (tag.contains(LEGACY_COUNT_TAG, Tag.TAG_BYTE)) {
-            tag = updateLegacyTagFormat(tag);
-        }
-
-        return ItemStack.parseOptional(registries, tag);
-    }
-
-    private static CompoundTag updateLegacyTagFormat(CompoundTag tag) {
-        return (CompoundTag) DataFixers.getDataFixer().update(
-            References.ITEM_STACK,
-            new Dynamic<>(NbtOps.INSTANCE, tag),
-            LEGACY_DATA_VERSION,
-            SharedConstants.getCurrentVersion().getDataVersion().getVersion()
-        ).getValue();
     }
 
     //#region ContainerSingleItem implementation
