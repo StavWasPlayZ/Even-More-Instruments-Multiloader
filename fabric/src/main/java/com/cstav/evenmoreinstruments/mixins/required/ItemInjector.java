@@ -16,6 +16,7 @@ public interface ItemInjector {
 
     @Inject(method = "getMaxStackSize", at = @At("TAIL"), cancellable = true)
     private void getMaxStackSizeInjector(CallbackInfoReturnable<Integer> cir) {
+        //noinspection ConstantValue
         if (((Object)this instanceof ItemStack self) && (self.getItem() instanceof IDynamicStackSize dynItem)) {
             cir.setReturnValue(dynItem.getMaxStackSize(self));
         }

@@ -265,9 +265,11 @@ public class LegacyDataTests {
             NbtIo.writeCompressed(file, path);
 
             final HolderLookup.Provider registries = helper.getLevel().registryAccess();
-            read = new SavedDataStorage(dir, DataFixers.getDataFixer(), registries).readTagFromDisk(
-                path, DataFixTypes.SAVED_DATA_GAME_RULES, SharedConstants.getCurrentVersion().dataVersion().version()
-            );
+            try (SavedDataStorage storage = new SavedDataStorage(dir, DataFixers.getDataFixer(), registries)) {
+                read = storage.readTagFromDisk(
+                    path, DataFixTypes.SAVED_DATA_GAME_RULES, SharedConstants.getCurrentVersion().dataVersion().version()
+                );
+            }
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
