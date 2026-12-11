@@ -56,6 +56,7 @@ public class RecordItemTests {
     }
 
     private static boolean isDone(final ServerPlayer player, final String advancement) {
+        //noinspection resource
         final AdvancementHolder adv = player.level().getServer().getAdvancements()
             .get(EMIMain.loc("genshin_instruments/" + advancement));
         check(adv != null, "advancement " + advancement + " not loaded");

@@ -93,6 +93,7 @@ public class RecipeTests {
     }
 
     private static Optional<RecipeHolder<?>> recipe(final GameTestHelper helper, final String path) {
+        //noinspection NullableProblems
         return recipes(helper).byKey(ResourceKey.create(Registries.RECIPE, EMIMain.loc(path)));
     }
 

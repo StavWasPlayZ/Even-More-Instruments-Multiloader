@@ -49,6 +49,7 @@ public class RecordCommandTests {
     //#region Helpers
 
     private static void run(final ServerPlayer player, final String command) throws CommandSyntaxException {
+        //noinspection resource
         player.level().getServer().getCommands().getDispatcher().execute(
             command, player.createCommandSourceStack().withPermission(LevelBasedPermissionSet.GAMEMASTER).withSuppressedOutput()
         );
@@ -198,6 +199,7 @@ public class RecordCommandTests {
         final ServerPlayer player = player(helper, 1, 1);
 
         // Where gametest:../../sentinel points from gametest's records directory
+        //noinspection resource
         final Path sentinel = player.level().getServer().getWorldPath(LevelResource.GENERATED_DIR)
             .resolve("gametest").resolve("sentinel.json");
 

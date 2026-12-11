@@ -15,6 +15,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * Shared by both loaders.
  */
 @Mixin(ItemStack.class)
+@SuppressWarnings("UnusedMixin")
 public abstract class LegacyItemDataInjector {
 
     @Inject(method = "<init>(Lnet/minecraft/core/Holder;ILnet/minecraft/core/component/DataComponentPatch;)V", at = @At("TAIL"))

@@ -12,6 +12,7 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
  * Shared by both loaders.
  */
 @Mixin(LevelSettings.class)
+@SuppressWarnings("UnusedMixin")
 public abstract class LegacyGameRuleInjector {
 
     @ModifyVariable(method = "parse", at = @At("HEAD"), argsOnly = true)
