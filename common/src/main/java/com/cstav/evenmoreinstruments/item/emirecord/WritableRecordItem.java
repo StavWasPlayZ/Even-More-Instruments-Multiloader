@@ -3,7 +3,7 @@ package com.cstav.evenmoreinstruments.item.emirecord;
 import com.cstav.evenmoreinstruments.block.blockentity.LooperBlockEntity;
 import com.cstav.evenmoreinstruments.item.partial.IDynamicStackSize;
 import com.cstav.evenmoreinstruments.util.CommonUtil;
-import com.cstav.evenmoreinstruments.util.LooperUtil;
+import com.cstav.evenmoreinstruments.util.migration.LegacyLooperMigration;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
@@ -39,7 +39,7 @@ public class WritableRecordItem extends EMIRecordItem implements IDynamicStackSi
 
         if (!channel.getBoolean(WRITABLE_TAG) && !channel.contains(NOTES_TAG, Tag.TAG_LIST)) {
             // Record is empty; check if is legacy looper
-            LooperUtil.migrateLegacyLooper(lbe).ifPresentOrElse(
+            LegacyLooperMigration.migrate(lbe).ifPresentOrElse(
                 (recordData) -> stack.getOrCreateTag().put(CHANNEL_TAG, recordData),
                 // 100% empty
                 () -> channel.putBoolean(WRITABLE_TAG, true)

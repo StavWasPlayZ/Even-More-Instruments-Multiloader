@@ -11,6 +11,7 @@ import com.cstav.evenmoreinstruments.item.emirecord.EMIRecordItem;
 import com.cstav.evenmoreinstruments.sound.ModSounds;
 import com.cstav.evenmoreinstruments.util.LooperRecordEntityData;
 import com.cstav.evenmoreinstruments.util.LooperUtil;
+import com.cstav.evenmoreinstruments.util.migration.LegacyLooperMigration;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
@@ -99,7 +100,7 @@ public class NbtRoundTripTests implements FabricGameTest {
     public void legacyLooperMigratesWithAnUnwritableChannel(final GameTestHelper helper) {
         final LooperBlockEntity lbe = legacyLooper(helper);
 
-        final CompoundTag channel = LooperUtil.migrateLegacyLooper(lbe).orElseThrow();
+        final CompoundTag channel = LegacyLooperMigration.migrate(lbe).orElseThrow();
 
         check(channel.contains(EMIRecordItem.WRITABLE_TAG, Tag.TAG_BYTE) && !channel.getBoolean(EMIRecordItem.WRITABLE_TAG),
             "migrated channel not marked unwritable: " + channel);
@@ -122,7 +123,7 @@ public class NbtRoundTripTests implements FabricGameTest {
         check(lbe.hasFootage() && !lbe.isWritable(), "legacy footage not burned into the record");
         check(lbe.getRepeatTick() == LEGACY_REPEAT_TICK, "legacy RepeatTick lost");
         check(helper.getBlockState(LOOPER).getValue(LooperBlock.PLAYING), "looper not playing the migrated footage");
-        check(LooperUtil.migrateLegacyLooper(lbe).isEmpty(), "looper still legacy after the migration");
+        check(LegacyLooperMigration.migrate(lbe).isEmpty(), "looper still legacy after the migration");
         helper.succeed();
     }
 
