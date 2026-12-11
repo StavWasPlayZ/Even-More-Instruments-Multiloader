@@ -34,8 +34,10 @@ public class RecordInjectedTrigger extends SimpleCriterionTrigger<RecordInjected
 
         public static final Codec<TriggerInstance> CODEC = RecordCodecBuilder.create((instance) ->
             instance.group(
-                EntityPredicate.ADVANCEMENT_CODEC.optionalFieldOf("player").forGetter(TriggerInstance::player),
-                ItemPredicate.CODEC.optionalFieldOf("record").forGetter(TriggerInstance::record)
+                EntityPredicate.ADVANCEMENT_CODEC.optionalFieldOf("player")
+                    .forGetter(TriggerInstance::player),
+                ItemPredicate.CODEC.optionalFieldOf("record")
+                    .forGetter(TriggerInstance::record)
             ).apply(instance, TriggerInstance::new)
         );
 

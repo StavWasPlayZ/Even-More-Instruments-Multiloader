@@ -27,9 +27,9 @@ public final class ModGameRules {
     }
 
     /**
-     * {@code evenmoreinstruments:looper_max_notes}. Up to 1.21.10 game rules took no namespace,
-     * and this one was {@code evenmoreinstruments_looperMaxNotes}; {@link #migrateLegacyRules} carries its
-     * value over. Any negative value makes loopers uncappable, so the rule takes any integer.
+     * {@code evenmoreinstruments:looper_max_notes}; {@link #migrateLegacyRules} carries over its value
+     * from {@code evenmoreinstruments_looperMaxNotes}. Any negative value makes loopers uncappable,
+     * so the rule takes any integer.
      */
     public static final RegistrySupplier<GameRule<Integer>> RULE_LOOPER_MAX_NOTES =
         GAME_RULES.register("looper_max_notes", () -> new GameRule<>(

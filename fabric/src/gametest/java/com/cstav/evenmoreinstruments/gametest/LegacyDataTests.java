@@ -181,7 +181,7 @@ public class LegacyDataTests {
         final HolderLookup.Provider registries = helper.getLevel().registryAccess();
         final CompoundTag saved = lbe.saveWithFullMetadata(registries);
 
-        // The 1.21.1 item format: a name as a JSON string, which 1.21.5 made a text component
+        // The 1.21.1 item format: a name as a JSON string
         final CompoundTag components = new CompoundTag();
         components.putString("minecraft:custom_name", "\"Old name\"");
         components.put(BuiltInRegistries.DATA_COMPONENT_TYPE.getKey(ModDataComponents.CHANNEL.get()).toString(), recordedChannel());
