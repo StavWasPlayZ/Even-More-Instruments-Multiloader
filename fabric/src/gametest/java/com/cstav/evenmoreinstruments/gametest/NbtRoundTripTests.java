@@ -10,6 +10,7 @@ import com.cstav.evenmoreinstruments.block.blockentity.LooperChannel;
 import com.cstav.evenmoreinstruments.block.blockentity.ModInstrumentBlockEntity;
 import com.cstav.evenmoreinstruments.item.ModItems;
 import com.cstav.evenmoreinstruments.item.emirecord.EMIRecordItem;
+import com.cstav.evenmoreinstruments.platform.services.IModDataHelper;
 import com.cstav.evenmoreinstruments.sound.ModSounds;
 import com.cstav.evenmoreinstruments.util.LooperRecordEntityData;
 import com.cstav.evenmoreinstruments.util.looper.BlockLooperLinks;
@@ -213,7 +214,7 @@ public class NbtRoundTripTests implements FabricGameTest {
         BlockLooperLinks.createLooperLink(be, looperPos);
 
         final CompoundTag saved = be.saveWithFullMetadata(helper.getLevel().registryAccess());
-        final CompoundTag attachment = saved.getCompound("fabric:attachments").getCompound(EMIMain.loc("looper_link").toString());
+        final CompoundTag attachment = saved.getCompound("fabric:attachments").getCompound(IModDataHelper.LOOPER_LINK_ID.toString());
         check(NbtUtils.readBlockPos(attachment, LooperLink.POS_KEY).equals(Optional.of(looperPos)),
             "looper link not saved in its attachment: " + saved);
 
@@ -233,7 +234,7 @@ public class NbtRoundTripTests implements FabricGameTest {
         check(looperPos.equals(LooperRecordEntityData.getLooperPos(player)), "recording looper position not set");
 
         final CompoundTag saved = player.saveWithoutId(new CompoundTag());
-        check(!saved.getCompound("fabric:attachments").contains(EMIMain.loc("recording_looper").toString())
+        check(!saved.getCompound("fabric:attachments").contains(IModDataHelper.RECORDING_LOOPER_ID.toString())
             && !saved.contains(EMIMain.MODID + ":instrument_caps"),
             "player's recording state saved: " + saved);
 

@@ -35,7 +35,7 @@ public final class ModAttachments {
      * The looper a block instrument of another mod is paired to
      */
     public static final DeferredHolder<AttachmentType<?>, AttachmentType<LooperLink>> LOOPER_LINK =
-        ATTACHMENT_TYPES.register("looper_link", () ->
+        ATTACHMENT_TYPES.register(IModDataHelper.LOOPER_LINK_ID.getPath(), () ->
             AttachmentType.builder(noDefault(LooperLink.class))
                 .serialize(LooperLink.CODEC)
                 .build()
@@ -45,7 +45,7 @@ public final class ModAttachments {
      * The looper a player records to. Not saved, and not copied when the player respawns.
      */
     public static final DeferredHolder<AttachmentType<?>, AttachmentType<BlockPos>> RECORDING_LOOPER =
-        ATTACHMENT_TYPES.register("recording_looper", () ->
+        ATTACHMENT_TYPES.register(IModDataHelper.RECORDING_LOOPER_ID.getPath(), () ->
             AttachmentType.builder(noDefault(BlockPos.class)).build()
         );
 
