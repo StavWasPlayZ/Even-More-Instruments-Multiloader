@@ -2,8 +2,10 @@ package com.cstav.evenmoreinstruments.util.migration;
 
 import com.cstav.evenmoreinstruments.block.blockentity.LooperBlockEntity;
 import com.cstav.evenmoreinstruments.item.emirecord.EMIRecordItem;
+import com.cstav.evenmoreinstruments.item.emirecord.RecordChannel;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NbtOps;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Field;
@@ -35,7 +37,7 @@ class LegacyLooperMigrationTest {
         looperData.putInt("ticks", 3);
         looperData.putBoolean("recording", false);
 
-        final CompoundTag migrated = LegacyLooperMigration.migrate(looperData).orElseThrow();
+        final RecordChannel migrated = LegacyLooperMigration.migrate(looperData).orElseThrow();
 
         final CompoundTag expectedNote = new CompoundTag();
         expectedNote.putInt(EMIRecordItem.PITCH_TAG, 2);
@@ -51,7 +53,7 @@ class LegacyLooperMigrationTest {
         expectedChannel.put(EMIRecordItem.NOTES_TAG, expectedNotes);
         expectedChannel.putBoolean(EMIRecordItem.WRITABLE_TAG, false);
         expectedChannel.putInt(EMIRecordItem.REPEAT_TICK_TAG, 10);
-        assertEquals(expectedChannel, migrated);
+        assertEquals(RecordChannel.CODEC.parse(NbtOps.INSTANCE, expectedChannel).getOrThrow(), migrated);
 
         final CompoundTag expectedLooper = new CompoundTag();
         expectedLooper.putInt(LooperBlockEntity.TICKS_TAG, 3);

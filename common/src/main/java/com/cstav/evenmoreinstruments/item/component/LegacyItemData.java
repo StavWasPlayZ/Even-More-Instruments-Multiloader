@@ -3,6 +3,7 @@ package com.cstav.evenmoreinstruments.item.component;
 import com.cstav.evenmoreinstruments.EMIMain;
 import com.cstav.evenmoreinstruments.block.LooperLink;
 import com.cstav.evenmoreinstruments.item.emirecord.EMIRecordItem;
+import com.cstav.evenmoreinstruments.item.emirecord.RecordChannel;
 import com.cstav.evenmoreinstruments.item.partial.ILegacyDataItem;
 import com.cstav.evenmoreinstruments.util.CommonUtil;
 import net.minecraft.core.component.DataComponentType;
@@ -56,8 +57,10 @@ public final class LegacyItemData {
         migrate(stack, (data) -> {
             final boolean changed = data.contains(CHANNEL_TAG) || data.contains(BURNED_MEDIA_TAG);
 
-            if (data.get(CHANNEL_TAG) instanceof CompoundTag channel) {
-                setIfAbsent(stack, ModDataComponents.CHANNEL.get(), CustomData.of(channel));
+            if (data.get(CHANNEL_TAG) instanceof CompoundTag channelTag) {
+                RecordChannel.CODEC.parse(NbtOps.INSTANCE, channelTag).result().ifPresent((channel) ->
+                    setIfAbsent(stack, ModDataComponents.CHANNEL.get(), channel)
+                );
             }
             if (data.get(BURNED_MEDIA_TAG) instanceof StringTag(String burnedMedia)) {
                 final Identifier media = Identifier.tryParse(burnedMedia);

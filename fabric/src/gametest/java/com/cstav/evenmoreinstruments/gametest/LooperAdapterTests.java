@@ -8,7 +8,8 @@ import com.cstav.evenmoreinstruments.block.partial.DoubleInstrumentBlock;
 import com.cstav.evenmoreinstruments.block.partial.DoubleInstrumentBlock.BlockPart;
 import com.cstav.evenmoreinstruments.item.ModItems;
 import com.cstav.evenmoreinstruments.item.component.ModDataComponents;
-import com.cstav.evenmoreinstruments.item.emirecord.EMIRecordItem;
+import com.cstav.evenmoreinstruments.item.emirecord.RecordChannel;
+import com.cstav.evenmoreinstruments.item.emirecord.RecordedNote;
 import com.cstav.evenmoreinstruments.networking.packet.LooperRecordStatePacket;
 import com.cstav.evenmoreinstruments.networking.packet.SyncLooperLinkPacket;
 import com.cstav.evenmoreinstruments.sound.ModSounds;
@@ -21,15 +22,12 @@ import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -200,7 +198,7 @@ public class LooperAdapterTests {
         check(succeededOnServer(useAdapterOn(helper, player, adapter, LOOPER)), "selecting the first looper failed");
         useAdapterOn(helper, player, adapter, emptyLooper);
 
-        check(!empty.getChannel().orElseThrow().tag().contains(EMIRecordItem.REPEAT_TICK_TAG), "synced a looper without footage");
+        check(empty.getChannel().orElseThrow().repeatTick().isEmpty(), "synced a looper without footage");
         check(empty.isWritable(), "the empty record is no longer writable");
 
         logout(player);
@@ -211,24 +209,11 @@ public class LooperAdapterTests {
      * @return A writable record burned with one note and the given {@code RepeatTick}
      */
     private static ItemStack recordedRecord(final int repeatTick) {
-        final CompoundTag note = new CompoundTag();
-        note.putInt(EMIRecordItem.PITCH_TAG, 0);
-        note.putFloat(EMIRecordItem.VOLUME_TAG, 1);
-        note.putInt(EMIRecordItem.SOUND_INDEX_TAG, 0);
-        note.putString(EMIRecordItem.SOUND_TYPE_TAG, ModSounds.KOTO[0].baseSoundLocation.toString());
-        note.putInt(EMIRecordItem.TIMESTAMP_TAG, 0);
-
-        final ListTag notes = new ListTag();
-        notes.add(note);
-
-        final CompoundTag channel = new CompoundTag();
-        channel.putString(EMIRecordItem.INSTRUMENT_ID_TAG, KOTO_ID.toString());
-        channel.put(EMIRecordItem.NOTES_TAG, notes);
-        channel.putBoolean(EMIRecordItem.WRITABLE_TAG, false);
-        channel.putInt(EMIRecordItem.REPEAT_TICK_TAG, repeatTick);
+        final RecordedNote note = new RecordedNote(0, 1, 0, Optional.empty(), 0, ModSounds.KOTO[0].baseSoundLocation, Optional.empty());
 
         final ItemStack record = new ItemStack(ModItems.RECORD_WRITABLE.get());
-        record.set(ModDataComponents.CHANNEL.get(), CustomData.of(channel));
+        record.set(ModDataComponents.CHANNEL.get(),
+            new RecordChannel(false, Optional.of(KOTO_ID), Optional.of(repeatTick), List.of(note)));
         return record;
     }
 
