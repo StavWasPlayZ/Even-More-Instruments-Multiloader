@@ -4,6 +4,9 @@ import com.cstav.evenmoreinstruments.block.LooperLink;
 import com.cstav.evenmoreinstruments.block.blockentity.LooperBlockEntity;
 import com.cstav.evenmoreinstruments.networking.EMIPacketHandler;
 import com.cstav.evenmoreinstruments.networking.packet.LooperUnplayablePacket;
+import com.cstav.evenmoreinstruments.util.looper.BlockLooperLinks;
+import com.cstav.evenmoreinstruments.util.looper.ItemLooperLinks;
+import com.cstav.evenmoreinstruments.util.looper.LooperUtil;
 import com.cstav.genshinstrument.util.InstrumentEntityData;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
@@ -35,7 +38,7 @@ public class LooperRecordStateUtil {
             : player.level().getBlockEntity(instrumentBlockPos);
         final Optional<LooperLink> link = (instrumentBlock == null)
             ? Optional.empty()
-            : LooperUtil.getLooperLink(instrumentBlock);
+            : BlockLooperLinks.getLooperLink(instrumentBlock);
 
         if (!recording && recordsToOtherLooper(player, link)) {
             stopFromPlayerData(player);
@@ -52,12 +55,12 @@ public class LooperRecordStateUtil {
             return;
         }
 
-        changeRecordingState(player, lbe, () -> LooperUtil.remLooperLink(instrumentBlock), recording);
+        changeRecordingState(player, lbe, () -> BlockLooperLinks.remLooperLink(instrumentBlock), recording);
     }
 
     public static void handleItem(ServerPlayer player, InteractionHand hand, boolean recording) {
         final ItemStack instrumentItem = player.getItemInHand(hand);
-        final Optional<LooperLink> link = LooperUtil.getLooperLink(instrumentItem);
+        final Optional<LooperLink> link = ItemLooperLinks.getLooperLink(instrumentItem);
 
         if (!recording && recordsToOtherLooper(player, link)) {
             stopFromPlayerData(player);
@@ -75,7 +78,7 @@ public class LooperRecordStateUtil {
             return;
         }
 
-        changeRecordingState(player, lbe, () -> LooperUtil.remLooperLink(instrumentItem), recording);
+        changeRecordingState(player, lbe, () -> ItemLooperLinks.remLooperLink(instrumentItem), recording);
     }
 
     @SuppressWarnings("resource")

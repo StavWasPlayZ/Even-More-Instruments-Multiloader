@@ -4,7 +4,7 @@ import com.cstav.evenmoreinstruments.block.blockentity.LooperBlockEntity;
 import com.cstav.evenmoreinstruments.client.KeyMappings;
 import com.cstav.evenmoreinstruments.client.ModClientConfigs;
 import com.cstav.evenmoreinstruments.util.LooperRecordEntityData;
-import com.cstav.evenmoreinstruments.util.LooperUtil;
+import com.cstav.evenmoreinstruments.util.looper.BlockLooperLinks;
 import com.cstav.genshinstrument.event.MidiEvent;
 import net.minecraft.client.particle.NoteParticle;
 import net.minecraft.client.particle.Particle;
@@ -291,7 +291,7 @@ public final class EmiDriver {
             case "bstate" -> log("bstate " + pos(a, 1).toShortString() + " " + MC.level.getBlockState(pos(a, 1)));
             case "betag" -> {
                 final BlockEntity be = MC.level.getBlockEntity(pos(a, 1));
-                log("betag " + pos(a, 1).toShortString() + " " + (be == null ? "no block entity" : "looperLink=" + LooperUtil.getLooperLink(be)));
+                log("betag " + pos(a, 1).toShortString() + " " + (be == null ? "no block entity" : "looperLink=" + BlockLooperLinks.getLooperLink(be)));
             }
             case "chatlog" -> { // chat lines added since the last chatlog, oldest first
                 final List<GuiMessage> msgs = field(MC.gui.hud.getChat(), "allMessages"); // newest first
@@ -606,7 +606,7 @@ public final class EmiDriver {
             return;
         }
         log("  nbt=" + be.saveWithFullMetadata(lvl.registryAccess()));
-        log("  looperLink=" + LooperUtil.getLooperLink(be));
+        log("  looperLink=" + BlockLooperLinks.getLooperLink(be));
     }
 
     private static String stack(ItemStack s) {

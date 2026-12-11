@@ -2,7 +2,7 @@ package com.cstav.evenmoreinstruments.block;
 
 import com.cstav.evenmoreinstruments.item.component.ModDataComponents;
 import com.cstav.evenmoreinstruments.util.CommonUtil;
-import com.cstav.evenmoreinstruments.util.LooperUtil;
+import com.cstav.evenmoreinstruments.util.looper.BlockLooperLinks;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
@@ -13,7 +13,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 
 /**
  * The looper an instrument is paired to. An instrument item carries it in {@link ModDataComponents#LOOPER_LINK};
- * a block instrument in its block entity, see {@link LooperUtil#getLooperLink(BlockEntity)}.
+ * a block instrument in its block entity, see {@link BlockLooperLinks#getLooperLink(BlockEntity)}.
  *
  * @param pos The looper's position
  */

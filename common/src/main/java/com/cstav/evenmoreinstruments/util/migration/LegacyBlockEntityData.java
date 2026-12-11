@@ -3,7 +3,7 @@ package com.cstav.evenmoreinstruments.util.migration;
 import com.cstav.evenmoreinstruments.EMIMain;
 import com.cstav.evenmoreinstruments.block.LooperLink;
 import com.cstav.evenmoreinstruments.platform.Services;
-import com.cstav.evenmoreinstruments.util.LooperUtil;
+import com.cstav.evenmoreinstruments.util.looper.BlockLooperLinks;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -90,10 +90,10 @@ public final class LegacyBlockEntityData {
      * @param tag The old locations, see {@link #readLegacyRoot}
      */
     public static void migrateFabricLooperLink(final BlockEntity blockEntity, final CompoundTag tag) {
-        if (!(tag.get(FABRIC_TAG) instanceof CompoundTag) || LooperUtil.hasLooperLink(blockEntity))
+        if (!(tag.get(FABRIC_TAG) instanceof CompoundTag) || BlockLooperLinks.hasLooperLink(blockEntity))
             return;
 
-        readLooperLink(tag).ifPresent((link) -> LooperUtil.storeLooperLink(blockEntity, link));
+        readLooperLink(tag).ifPresent((link) -> BlockLooperLinks.storeLooperLink(blockEntity, link));
     }
 
     /**

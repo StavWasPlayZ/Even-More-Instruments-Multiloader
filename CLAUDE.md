@@ -74,9 +74,9 @@ world in `fabric/build/gametest/` is reused between runs; tests that change shar
     change back to the record and indexes notes by tick: change notes only through it. The game's data fixers
     never see that record, so it is saved with `RecordDataVersion`, and `readRecord` fixes it up from that
     version (1.21.1's when missing, 1.20.1's for the old item format).
-  - A record is written by a player whose instrument is paired to the looper (`LooperUtil`; a `LooperLink`
-    in the instrument item's `looper_tag` component, an EMI block instrument's `LooperPos`, or another mod's
-    block entity's attachment). Block links reach clients with the chunk (EMI's own) and through
+  - A record is written by a player whose instrument is paired to the looper (`util/looper`: `ItemLooperLinks`,
+    `BlockLooperLinks`, `LooperUtil`; a `LooperLink` in the instrument item's `looper_tag` component, an EMI
+    block instrument's `LooperPos`, or another mod's block entity's attachment). Block links reach clients with the chunk (EMI's own) and through
     `SyncLooperLinkPacket`. The player's recording state lives in `LooperRecordEntityData`.
   - `LooperRecordStateUtil` starts and stops recording. `LooperNoteListener` writes notes, capped by the
     `evenmoreinstruments:looper_max_notes` game rule (`evenmoreinstruments_looperMaxNotes` before 1.21.11;
