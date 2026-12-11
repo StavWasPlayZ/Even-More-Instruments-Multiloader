@@ -22,7 +22,7 @@ public class ClientBridgeImpl extends ClientBridge {
 
     @Override
     public void openNoteBlockInstrumentScreen(final NoteBlockInstrument instrument) {
-        Minecraft.getInstance().setScreen(new NoteBlockInstrumentScreen(instrument));
+        Minecraft.getInstance().gui.setScreen(new NoteBlockInstrumentScreen(instrument));
     }
 
     @Override

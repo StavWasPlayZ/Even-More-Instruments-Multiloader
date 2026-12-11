@@ -1,4 +1,4 @@
-# In-game tests - 1.21.11 multiloader
+# In-game tests - 26.3 multiloader
 
 ## Automated system tests (Fabric GameTest)
 
@@ -13,10 +13,10 @@ Instruments' `NoteSoundPacketUtil`, so the real note events reach the looper.
 Run headless (no window):
 
 ```
-JAVA_HOME=$HOME/.jdks/temurin-21 ./gradlew :fabric:runGametest
+JAVA_HOME=$HOME/.jdks/temurin-25 ./gradlew :fabric:runGametest
 ```
 
-Exit code 0 and `All 72 required tests passed :)` in the log; JUnit report at
+Exit code 0 and `All 73 required tests passed :)` in the log; JUnit report at
 `fabric/build/gametest/report.xml`. The world is created in `fabric/build/gametest/`.
 Tests changing shared state (game rules, `/emirecord`) run in their own batches: since 1.21.5 tests are
 batched by test environment (`fabric/src/gametest/resources/data/evenmoreinstruments_gametest/test_environment`),
@@ -34,7 +34,7 @@ The log must show no `Parsing error` lines: the Create recipes and their advance
 | `InstrumentTests` | Koto placement (both halves, facing, part; needs a floor and a free side); breaking either half removes both and drops one koto; keyboard stand gets a keyboard (taken only from a survival player's hand) and only opens with it, keeps it when turned and drops it when broken; the violin needs its bow |
 | `NbtRoundTripTests` | Looper (record, ticks, channel), instrument looper tag and player recording flag survive save and load; an instrument's update tag carries its looper tag to a client copy, and its removal too; block entities' and players' EMI data is copied on save and on load, not shared with the saved tag; a legacy looper migrates into an unwritable channel and burns into an inserted writable record |
 | `RecordCommandTests` | `/emirecord burn` sets `BurnedMedia`, also on a record in the off hand, and its errors (no record, stack of 2, already burned, unknown id); `save` rejects EMI's namespace and dots, and stores a copy of the record's channel; `remove` refuses `../` paths; every error message encodes with the component codec, as system chat sends it to a remote player |
-| `LegacyDataTests` | Data saved on 1.20.1, as 1.20.5's data fixer hands it over: a record's `Channel` and `BurnedMedia` move from `custom_data` into components (other custom data kept, empty `custom_data` dropped, the burned record stops stacking); a looper adapter's selection moves with its `{X, Y, Z}` positions; an instrument's legacy looper tag is read and removed; a looper saved with a 1.20.1 item record (byte `Count`, `tag`) loads it through the data fixer with its channel; a looper saved on 1.21.1 (no `RecordDataVersion`) has its record fixed from 1.21.1 (a JSON-string name) and resaves it with the current data version; an instrument block's `{X, Y, Z}` looper position is read |
+| `LegacyDataTests` | Data saved on 1.20.1, as 1.20.5's data fixer hands it over: a record's `Channel` and `BurnedMedia` move from `custom_data` into components (other custom data kept, empty `custom_data` dropped, the burned record stops stacking); a looper adapter's selection moves with its `{X, Y, Z}` positions; an instrument's legacy looper tag is read and removed; a looper saved with a 1.20.1 item record (byte `Count`, `tag`) loads it through the data fixer with its channel; a looper saved on 1.21.1 (no `RecordDataVersion`) has its record fixed from 1.21.1 (a JSON-string name) and resaves it with the current data version; an instrument block's `{X, Y, Z}` looper position is read; a 1.21.1 world's `evenmoreinstruments_looperMaxNotes` game rule, as 26.1's file fixer moves it into `game_rules.dat`, loads as `evenmoreinstruments:looper_max_notes` through `SavedDataStorage` |
 | `RecordItemTests` | Record insertion advancements; record cloning recipe (one of each, burned record given back, nothing else in the grid); writable record stack sizes; inspecting a writable record (glint, name, stack size) adds no component |
 | `RecipeTests` | Every EMI recipe loads from `data/evenmoreinstruments/recipe/` by id, and each crafting recipe makes one of its item (the expected id-to-item table is written out in the test); the record cloning recipe is a `RecordCloningRecipe`; the Create recipes don't load without Create; EMI loads no recipe the table doesn't list; every ingredient of every loaded EMI recipe matches at least one item (a tag that exists only as a block tag matches none; since 1.21.2 such a recipe is not placeable) |
 
@@ -340,6 +340,78 @@ PORT_TESTING section 3 rows applied to 1.21.11:
 - Also: the 1.21.5 removal split (`preRemoveSideEffects`/`affectNeighborsAfterRemoval`): record and keyboard drops,
   double-block removal by break, `/setblock`, `destroy` and explosion; sealed `InteractionResult`: every `useon` row.
 - Not applied: sound engine (unchanged; sound locations checked in E2), a new loader.
+
+### 26.3 port notes
+
+Which `PORT_TESTING.md` section 3 rows the 1.21.11 -> 26.3 port touches, and the sections that re-test them (see
+`MIGRATION_PLAN.md`, "26.3 port"):
+- GUI rendering (`GuiGraphicsExtractor`, `extractRenderState`, in GI; `Minecraft.gui.setScreen`): every EMI screen
+  opens (E2), record button injected and removed (E3), options screens, Controls (E8).
+- Keybinds (SDL scancodes, `InputConstants.Type.KEYBOARD`, `KEY_RALT`/`KEY_GRAVE`): E2.7 sound-type key, E3.3
+  record key, E8.1 bindings and category.
+- Data formats (loot tables' `condition`, record cloning recipe codec, advancement trigger `player` as a loot
+  condition, recipes/advancements as reloadable registries, pack format 97-121): E4 block drops (looper, koto,
+  keyboard, stand survive explosions), cloning in a crafting table, record advancements, E7.1 Create recipes.
+- Save compatibility (game rules moved into `game_rules.dat`; `LegacyGameRuleInjector` now on `SavedDataStorage`):
+  a 1.21.1 world with `evenmoreinstruments_looperMaxNotes` and a 1.21.11 world with
+  `evenmoreinstruments:looper_max_notes` keep their value; 1.21.11 and 1.21.1 looper records load and play (E5).
+- Redstone (vanilla `shouldRedstoneWireConnectTo` replaces NeoForge's `canConnectRedstone` and the Fabric mixin):
+  E4.3 on both loaders.
+- Stack size (Fabric mixin moved to `ItemInstance`): burned records stack to 1, writable to 16, on Fabric.
+- New loader versions (NeoForge 26.3 constructs mods before Minecraft exists; Architectury 22): launch, creative
+  tabs (E1.3/E1.4), configs, dedicated server (E6), protocol refusal, on both loaders.
+- Not applied: entity render states, item models and the sound engine (no EMI change; GI re-tested them), networking
+  (packets unchanged, `PROTOCOL_VERSION` 2.0).
+
+### 26.3 results
+
+Run 2026-12-06 (automated, no human) with `tools/test-driver` on Fabric (loader 0.20.1, API 0.169.0+26.3) and
+NeoForge 26.3.0.119, GI 26.3 5.2 from Maven local, Architectury 22.1.7, Java 25. Clients on workspace 9 with game
+audio on the `gi_test` null sink; servers with `nogui`. Legacy data: copies of the 1.21.11 `EMI 12111` world
+(`evenmoreinstruments:looper_max_notes` 77) and of the 1.21.1 `EMI Test 1211` world with
+`evenmoreinstruments_looperMaxNotes` set to 42.
+
+| Check | Fabric | NeoForge |
+|---|---|---|
+| E1.1 launch, clean log | PASS* - no `Parsing error`, dev noise only (Fabric logs no missing item model, see Finding 1) | FAIL - `Missing item model` for the 4 trumpet note block instruments (Finding 1); update checks fail (`updates.json`). Re-run after `f93388a`: no `Missing item model` |
+| E1.3/E1.4 creative tabs | PASS - as 1.21.11, now 20 note block instruments (26.x adds `trumpet`, `trumpet_exposed`, `trumpet_oxidized`, `trumpet_weathered`); Music Production still before Instruments | PASS - Instruments then Music Production; EMI items identical to Fabric (diffed) |
+| E1.5 item models | FAIL - same assets as NeoForge (Finding 1). Re-run after `f93388a`: PASS - the 4 trumpets render in the hotbar | FAIL - trumpet note block instruments render as the missing model (Finding 1). Re-run after `f93388a`: PASS - as Fabric |
+| E2.1/E2.4 every instrument opens and plays | PASS - 6 item instruments and 20 note block instruments, key and mouse presses | PASS - identical to Fabric (diffed) |
+| E2.7 Cycle Instrument Sound (SDL Right Alt, `key`) | PASS - `violin_full` while held; guitar transposes | PASS |
+| E2.12 block instrument pose | PASS* - front camera turned about 45°: arms forward on the koto and the keyboard stand; for a human | PASS* - same |
+| Block removal while playing | PASS - koto half removed with `/setblock`: both halves gone, screen closed, GI `InstrumentOpen:0b`; stand broken while playing: screen closed, keyboard drops | PASS - same |
+| E3.1-E3.3 record by button and key (SDL grave) | PASS | PASS |
+| E4.3 redstone (`shouldRedstoneWireConnectTo`) | PASS - wire only on the play side; lever-on toggles `playing` | PASS - same |
+| E4.5 stack sizes (`ItemInstance` mixin on Fabric) | PASS - writable 16 + 4; burned writable and built-in records 1; instruments 1 | PASS - same |
+| Loot tables | PASS - destroy drops looper + record, one koto, one keyboard, stand + keyboard; with `tnt_explosion_drop_decay` loopers drop as rarely as vanilla jukeboxes (`survives_explosion` applies) | PASS - same |
+| Recipes (in a crafter) | PASS - guitar; record cloning gives the copy and the burned record back | PASS - same |
+| Advancements | PASS - Composer, Interesting Record, Holan'i, True Weeb; guitar recipe unlocked by acacia planks | PASS - same |
+| E5.1 save and reload | PASS - also the game rule (33) kept in `data/minecraft/game_rules.dat` | PASS - tags under `NeoForgeData` |
+| Game rule from older worlds | PASS - 1.21.11 world keeps 77; 1.21.1 world's `evenmoreinstruments_looperMaxNotes` 42 loads as `evenmoreinstruments:looper_max_notes` 42; their records play | PASS - same (1.21.1 rule from the Fabric world copy) |
+| E6.1-E6.3, E6.6 dedicated server, two clients | PASS - Bob hears and sees Alice's looper, parrot dances; permissions as before | PASS - same |
+| E6.7 protocol refusal | n/a | - (needs a patched client; `PROTOCOL_VERSION` unchanged) |
+| E7 Create | BLOCKED (no Create for 26.3); no `Parsing error` | BLOCKED (same); no `Parsing error`, no `create/` recipes |
+| E8.1 keys in Controls | PASS* - category and both keys | PASS* - Right Alt marked yellow (cosmetic) |
+| E9 | HUMAN | HUMAN |
+
+Findings:
+1. **Fixed** (`f93388a`). 26.x adds four trumpet `NoteBlockInstrument`s; `ModItems` registers a note block instrument per
+   value, so `trumpet`, `trumpet_exposed`, `trumpet_oxidized` and `trumpet_weathered_note_block_instrument` exist
+   with no item model (missing-model cube) and no recipe. They open and play `minecraft:block.note_block.trumpet*`.
+   They now have models and recipes (string, note block, copper block of that stage or its waxed form). Re-run
+   2026-12-06 on NeoForge and Fabric, fresh world: no `Missing item model` and no `Parsing error` in the log; the 4
+   items render the note block instrument model in the hotbar; a crafter made `trumpet` (copper block) and
+   `trumpet_weathered` (waxed weathered copper) on NeoForge, `trumpet_oxidized` on Fabric. `RecipeTests` lists
+   the 4 recipes (73 tests, unchanged).
+
+Dedicated server notes: a new 26.3 server dir has `white-list=true`, and in offline mode a console `op` before the
+player's first join stores a random UUID (vanilla); op players once they are online.
+
+PORT_TESTING section 3 rows applied to 26.3 (see "26.3 port notes"): GUI rendering (E2, E3, E8), keybinds (E2.7,
+E3.3, E8.1), data formats (loot tables with explosions, recipes and cloning in a crafter, advancements, no `Parsing
+error`), save compatibility (game rules from 1.21.1 and 1.21.11 worlds, E5), redstone (E4.3), stack size (E4.5),
+new loader versions (launch, tabs, dedicated server on both loaders). Also run for GI: block instrument poses and
+block removal while playing, both loaders.
 
 ### Findings from the agentic run
 

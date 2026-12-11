@@ -1,23 +1,19 @@
 plugins {
     id 'multiloader-loader'
-    id 'fabric-loom'
+    id 'net.fabricmc.fabric-loom'
 }
 dependencies {
     minecraft "com.mojang:minecraft:${minecraft_version}"
-    mappings loom.layered {
-        officialMojangMappings()
-        parchment("org.parchmentmc.data:parchment-${parchment_minecraft}:${parchment_version}@zip")
-    }
-    modImplementation "net.fabricmc:fabric-loader:${fabric_loader_version}"
-    modImplementation "net.fabricmc.fabric-api:fabric-api:${fabric_version}"
+    implementation "net.fabricmc:fabric-loader:${fabric_loader_version}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${fabric_version}"
     implementation "com.google.code.findbugs:jsr305:3.0.1"
     implementation project(":common")
 
-    modApi "dev.architectury:architectury-fabric:${architectury_version}"
-    modImplementation "com.cstav:genshinstrument-fabric-1.21.11:${genshinstrument_version}"
-    modApi "fuzs.forgeconfigapiport:forgeconfigapiport-fabric:${forgeconfigapiport_version}"
+    api "dev.architectury:architectury-fabric:${architectury_version}"
+    implementation "com.cstav:genshinstrument-fabric-26.3:${genshinstrument_version}"
+    api "fuzs.forgeconfigapiport:forgeconfigapiport-fabric:${forgeconfigapiport_version}"
     // Dev runs only, to test the config button. Architectury provides the screen to it.
-    modLocalRuntime "com.terraformersmc:modmenu:${modmenu_version}"
+    localRuntime "com.terraformersmc:modmenu:${modmenu_version}"
 }
 
 // Server-side system tests (Fabric GameTest API), a separate test-only mod.
@@ -44,9 +40,6 @@ loom {
 
     if (project(":common").file("src/main/resources/${mod_id}.accesswidener").exists()) {
         accessWidenerPath.set(project(":common").file("src/main/resources/${mod_id}.accesswidener"))
-    }
-    mixin {
-        defaultRefmapName.set("${mod_id}.refmap.json")
     }
     runs {
         client {

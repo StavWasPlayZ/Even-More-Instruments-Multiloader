@@ -13,8 +13,9 @@ number (6.2), not the major. `docs/MIGRATION_PLAN.md` records how the port was d
 
 ## Commands
 
-This branch targets Minecraft 1.21.11, on Fabric and NeoForge. The game runs on Java 21 (`java_version` in
-`gradle.properties`; 1.20.1 is on 17); builds here use `JAVA_HOME=$HOME/.jdks/temurin-21`.
+This branch targets Minecraft 26.3, on Fabric and NeoForge. The game runs on Java 25 (`java_version` in
+`gradle.properties`; 1.21.x is on 21, 1.20.1 on 17); builds here use `JAVA_HOME=$HOME/.jdks/temurin-25`.
+26.x is unobfuscated: no Parchment, and Loom no longer remaps (plain `implementation`, the shipped jar is `jar`).
 
 ```sh
 ./gradlew build                                   # all modules + unit tests (common/src/test, JUnit 5)
@@ -45,15 +46,15 @@ world in `fabric/build/gametest/` is reused between runs; tests that change shar
   a GI `ModPacketHandler` with EMI's namespace. GI's published common jar includes its client classes. EMI
   listens to GI's events (e.g. notes played) rather than patching GI.
 - **Architectury everywhere:** `DeferredRegister`/`RegistrySupplier` registries, `PlayerEvent`,
-  `CommandRegistrationEvent`, `ReloadListenerRegistry`, `ClientGuiEvent`, `KeyMappingRegistry`. Architectury (19 on
-  1.21.11) finds NeoForge's mod bus itself (no `EventBuses`). Key mapping categories are registered per loader.
+  `CommandRegistrationEvent`, `ReloadListenerRegistry`, `ClientGuiEvent`, `KeyMappingRegistry`. Architectury (22 on
+  26.3) finds NeoForge's mod bus itself (no `EventBuses`). Key mapping categories are registered per loader.
 - **Two platform seams** (`platform/Services`, loaded with `ServiceLoader`): `IModDataHelper` (a mod NBT tag on
   players and block entities) and `ICreativeTabHelper`. NeoForge backs mod data with `getPersistentData()`
   (saved under `NeoForgeData`; `loadLegacyData` reads Forge's `ForgeData` and the NeoForge donor's attachment);
   Fabric with the `EntityNBTInjector` / `BlockEntityNBTInjector` mixins, which must copy NBT on save and load.
 - **NeoForge hooks without NeoForge mixins:** common classes declare NeoForge-signature methods
-  (`getMaxStackSize(ItemStack)`, `canConnectRedstone(...)`). They override `IItemExtension`/`IBlockExtension`
-  defaults on NeoForge, and Fabric mixins call the same methods. Access goes through the access widener
+  (`getMaxStackSize(ItemStack)`). It overrides the `IItemExtension` default on NeoForge, and a Fabric mixin
+  calls the same method. Redstone wire connection uses vanilla's `shouldRedstoneWireConnectTo` (26.x). Access goes through the access widener
   (`evenmoreinstruments.accesswidener`) / AT instead of invoker mixins. NeoForge's mixins are the ones shared
   with Fabric from common: the parrot-dances-to-looper one, and the save-compatibility ones in
   `mixins/required` (`LegacyItemDataInjector`, `LegacyGameRuleInjector`); `neoforge.mods.toml` lists both
@@ -74,7 +75,7 @@ world in `fabric/build/gametest/` is reused between runs; tests that change shar
     the instrument). The player's recording state lives in `LooperRecordEntityData`.
   - `LooperRecordStateUtil` starts and stops recording. `LooperNoteListener` writes notes, capped by the
     `evenmoreinstruments:looper_max_notes` game rule (`evenmoreinstruments_looperMaxNotes` before 1.21.11;
-    `LegacyGameRuleInjector` carries an old world's value over).
+    `LegacyGameRuleInjector` carries an old world's value over as the game rules' saved data loads).
   - Redstone pulses toggle playback.
   - Burned (pre-recorded) records load from data packs through `RecordRepository`; `/emirecord` records them.
   - The record button inside GI's screens is injected by `LooperOverlayInjector`.

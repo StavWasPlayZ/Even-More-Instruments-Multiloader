@@ -95,7 +95,7 @@ public class RecordItemTests {
             final Optional<CraftingRecipe> recipe = recipeFor(helper, grid);
             check(recipe.isPresent() && (recipe.get() instanceof RecordCloningRecipe), "cloning recipe not matched");
 
-            final ItemStack result = recipe.get().assemble(grid, helper.getLevel().registryAccess());
+            final ItemStack result = recipe.get().assemble(grid);
             check(ItemStack.isSameItemSameComponents(result, burned) && result.getCount() == 1, "clone is not the burned record");
 
             final NonNullList<ItemStack> remaining = recipe.get().getRemainingItems(grid);

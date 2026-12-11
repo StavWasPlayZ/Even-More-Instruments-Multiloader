@@ -11,7 +11,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ComparatorBlock;
-import net.minecraft.world.level.block.RedStoneWireBlock;
+import net.minecraft.world.level.block.RedstoneWireBlock;
 import net.minecraft.world.level.block.entity.ComparatorBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -119,7 +119,7 @@ public class LooperRedstoneTests {
 
         for (int i = 0; i < loopers.length; i++) {
             final boolean connected = helper.getBlockState(loopers[i].north())
-                .getValue(RedStoneWireBlock.SOUTH)
+                .getValue(RedstoneWireBlock.SOUTH)
                 .isConnected();
             check(connected == (facings[i] == Direction.NORTH),
                 "wire " + (connected ? "connects to" : "does not connect to") + " a looper facing " + facings[i]);

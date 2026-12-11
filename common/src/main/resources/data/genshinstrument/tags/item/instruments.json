@@ -24,6 +24,10 @@
         "evenmoreinstruments:iron_xylophone_note_block_instrument",
         "evenmoreinstruments:pling_note_block_instrument",
         "evenmoreinstruments:snare_note_block_instrument",
+        "evenmoreinstruments:trumpet_note_block_instrument",
+        "evenmoreinstruments:trumpet_exposed_note_block_instrument",
+        "evenmoreinstruments:trumpet_oxidized_note_block_instrument",
+        "evenmoreinstruments:trumpet_weathered_note_block_instrument",
         "evenmoreinstruments:xylophone_note_block_instrument"
     ]
 }

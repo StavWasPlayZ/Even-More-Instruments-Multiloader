@@ -3,7 +3,7 @@ package com.cstav.evenmoreinstruments.criteria;
 import com.cstav.evenmoreinstruments.EMIMain;
 import dev.architectury.registry.registries.DeferredRegister;
 import dev.architectury.registry.registries.RegistrySupplier;
-import net.minecraft.advancements.CriterionTrigger;
+import net.minecraft.advancements.triggers.CriterionTrigger;
 import net.minecraft.core.registries.Registries;
 
 public class ModCriteria {

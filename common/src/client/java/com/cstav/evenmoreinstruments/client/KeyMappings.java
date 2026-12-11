@@ -6,7 +6,6 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import dev.architectury.registry.client.keymappings.KeyMappingRegistry;
 import net.minecraft.client.KeyMapping;
-import org.lwjgl.glfw.GLFW;
 
 @Environment(EnvType.CLIENT)
 public class KeyMappings {
@@ -22,14 +21,14 @@ public class KeyMappings {
     public static final KeyMapping
         INSTRUMENT_TYPE_MODIFIER = new KeyMapping(
             KEY_PREFIX+".instrument_type_modifier",
-            InputConstants.Type.KEYSYM,
-            GLFW.GLFW_KEY_RIGHT_ALT,
+            InputConstants.Type.KEYBOARD,
+            InputConstants.KEY_RALT,
             CATEGORY
         ),
         RECORD = new KeyMapping(
             KEY_PREFIX+".record",
-            InputConstants.Type.KEYSYM,
-            GLFW.GLFW_KEY_GRAVE_ACCENT,
+            InputConstants.Type.KEYBOARD,
+            InputConstants.KEY_GRAVE,
             CATEGORY
         )
     ;

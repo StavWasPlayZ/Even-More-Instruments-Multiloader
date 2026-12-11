@@ -34,7 +34,7 @@ public class ModLootTables {
 
 
     public static void register() {
-        LootEvent.MODIFY_LOOT_TABLE.register((id, context, builtin) -> {
+        LootEvent.MODIFY_LOOT_TABLE.register((_, id, context, builtin) -> {
             if (!builtin || !TO_INJECT.containsKey(id))
                 return;
 

@@ -195,9 +195,9 @@ public final class LooperUtil {
 
         pairPerformer.run();
 
-        pairingPlayer.displayClientMessage(
+        pairingPlayer.sendOverlayMessage(
             Component.translatable("item.evenmoreinstruments.looper_adapter.instrument.success_pair").withStyle(ChatFormatting.GREEN)
-            , true);
+        );
 
         return true;
     }
@@ -205,9 +205,9 @@ public final class LooperUtil {
         if (!lbe.hasFootage())
             return true;
 
-        pairingPlayer.displayClientMessage(
+        pairingPlayer.sendOverlayMessage(
             Component.translatable("evenmoreinstruments.looper.pair_conflict").withStyle(ChatFormatting.GREEN)
-            , true);
+        );
 
         return false;
     }

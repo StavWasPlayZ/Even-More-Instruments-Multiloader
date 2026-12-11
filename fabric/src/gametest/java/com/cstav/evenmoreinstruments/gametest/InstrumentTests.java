@@ -13,7 +13,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -63,7 +63,7 @@ public class InstrumentTests {
      */
     private static int droppedCount(final GameTestHelper helper, final Item item) {
         int count = 0;
-        for (final ItemEntity entity : helper.getEntities(EntityType.ITEM, KOTO, 3)) {
+        for (final ItemEntity entity : helper.getEntities(EntityTypes.ITEM, KOTO, 3)) {
             if (entity.getItem().is(item)) {
                 count += entity.getItem().getCount();
             }
@@ -81,7 +81,7 @@ public class InstrumentTests {
         final int dropped = droppedCount(helper, ModItems.KOTO.get());
         check(dropped == 1, "breaking one half dropped " + dropped + " kotos");
 
-        helper.getEntities(EntityType.ITEM, KOTO, 3).forEach(ItemEntity::discard);
+        helper.getEntities(EntityTypes.ITEM, KOTO, 3).forEach(ItemEntity::discard);
         helper.succeed();
     }
 
@@ -155,8 +155,8 @@ public class InstrumentTests {
 
         final ItemStack keyboard = new ItemStack(ModItems.KEYBOARD.get());
         player.setItemInHand(InteractionHand.MAIN_HAND, keyboard);
-        check(keyboard.useOn(new UseOnContext(player, InteractionHand.MAIN_HAND, hit(helper, stand, Direction.UP)))
-            == InteractionResult.SUCCESS, "putting the keyboard on the stand failed");
+        check(succeeded(keyboard.useOn(new UseOnContext(player, InteractionHand.MAIN_HAND, hit(helper, stand, Direction.UP)))),
+            "putting the keyboard on the stand failed");
         check(helper.getBlockState(stand).getValue(KeyboardStandBlock.HAS_KEYBOARD), "stand has no keyboard");
         check(keyboard.getCount() == 1, "a creative player's keyboard was taken from the hand");
 
@@ -199,7 +199,7 @@ public class InstrumentTests {
         final int dropped = droppedCount(helper, ModItems.KEYBOARD.get());
         check(dropped == 1, "breaking the stand dropped " + dropped + " keyboards");
 
-        helper.getEntities(EntityType.ITEM, KOTO, 3).forEach(ItemEntity::discard);
+        helper.getEntities(EntityTypes.ITEM, KOTO, 3).forEach(ItemEntity::discard);
         helper.succeed();
     }
 
