@@ -1,12 +1,19 @@
 package com.cstav.evenmoreinstruments.gametest;
 
 import com.cstav.evenmoreinstruments.EMIMain;
+import com.cstav.evenmoreinstruments.block.LooperLink;
 import com.cstav.evenmoreinstruments.block.ModBlocks;
 import com.cstav.evenmoreinstruments.block.blockentity.LooperBlockEntity;
+import com.cstav.evenmoreinstruments.block.blockentity.ModInstrumentBlockEntity;
 import com.cstav.evenmoreinstruments.item.ModItems;
+import com.cstav.evenmoreinstruments.item.component.LegacyItemData;
 import com.cstav.evenmoreinstruments.item.component.ModDataComponents;
 import com.cstav.evenmoreinstruments.item.emirecord.EMIRecordItem;
-import com.cstav.evenmoreinstruments.util.LooperUtil;
+import com.cstav.evenmoreinstruments.platform.services.IModDataHelper;
+import com.cstav.evenmoreinstruments.util.looper.BlockLooperLinks;
+import com.cstav.evenmoreinstruments.util.looper.ItemLooperLinks;
+import com.cstav.evenmoreinstruments.util.migration.LegacyBlockEntityData;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
@@ -15,16 +22,24 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtUtils;
+import net.minecraft.nbt.Tag;
+import net.minecraft.nbt.TagParser;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
+
+import java.util.Optional;
 
 import static com.cstav.evenmoreinstruments.gametest.EMIGameTestUtil.*;
 
 /**
- * Data saved by EMI on 1.20.1, read on 1.21.1. Items kept EMI's data in their NBT, which 1.20.5's
- * data fixer moves into {@code minecraft:custom_data}; block positions were {@code {X, Y, Z}} compounds.
+ * Data saved by older EMI versions, read now. On 1.20.1 items kept EMI's data in their NBT, which 1.20.5's
+ * data fixer moves into {@code minecraft:custom_data}, and block positions were {@code {X, Y, Z}} compounds.
+ * Before 6.2, block entities kept EMI's data in each loader's own storage, see {@link LegacyBlockEntityData}.
  */
 @SuppressWarnings("unused")
 public class LegacyDataTests implements FabricGameTest {
@@ -124,19 +139,18 @@ public class LegacyDataTests implements FabricGameTest {
         final BlockPos looperPos = helper.absolutePos(LOOPER);
 
         final CompoundTag looperTag = new CompoundTag();
-        looperTag.put(LooperUtil.POS_TAG, legacyPos(looperPos));
+        looperTag.put(LooperLink.POS_KEY, legacyPos(looperPos));
         final CompoundTag modTag = new CompoundTag();
-        modTag.put(LooperUtil.LOOPER_TAG, looperTag);
+        modTag.put(LegacyItemData.LOOPER_TAG, looperTag);
         final CompoundTag nbt = new CompoundTag();
         nbt.put(EMIMain.MODID, modTag);
 
         final ItemStack guitar = fixedLegacyStack(helper, ModItems.GUITAR.get(), nbt);
 
-        check(LooperUtil.hasLooperTag(guitar), "legacy looper tag not found");
-        check(LooperUtil.isSameBlock(LooperUtil.looperTag(guitar), looperPos), "legacy looper position not read");
+        check(ItemLooperLinks.getLooperLink(guitar).equals(Optional.of(new LooperLink(looperPos))), "legacy looper link not read");
 
-        LooperUtil.remLooperTag(guitar);
-        check(!LooperUtil.hasLooperTag(guitar), "legacy looper tag not removed");
+        ItemLooperLinks.remLooperLink(guitar);
+        check(!ItemLooperLinks.hasLooperLink(guitar), "legacy looper link not removed");
         check(!guitar.has(DataComponents.CUSTOM_DATA), "empty custom_data left behind");
         helper.succeed();
     }
@@ -171,20 +185,271 @@ public class LegacyDataTests implements FabricGameTest {
         helper.succeed();
     }
 
+    //#region Saved by the 1.21.1 port and donors
+
     @GameTest(template = EMPTY_STRUCTURE)
-    public void legacyInstrumentBlockLooperTagIsRead(final GameTestHelper helper) {
+    public void portItemLooperTagIsRead(final GameTestHelper helper) {
+        final BlockPos looperPos = new BlockPos(5, -60, -7);
+        // The 1.21.1 port and donors: the looper_tag component held custom data
+        final ItemStack guitar = stack(helper,
+            "{id: \"evenmoreinstruments:guitar\", count: 1, components: {\"evenmoreinstruments:looper_tag\": {pos: [I; 5, -60, -7]}}}");
+
+        check(ItemLooperLinks.getLooperLink(guitar).equals(Optional.of(new LooperLink(looperPos))), "1.21.1 looper tag not read");
+        check(saved(helper, guitar).getCompound("components").getCompound("evenmoreinstruments:looper_tag")
+            .equals(parse("{pos: [I; 5, -60, -7]}")), "looper link not saved in the 1.21.1 shape: " + saved(helper, guitar));
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void portRecordItemIsRead(final GameTestHelper helper) {
+        final ItemStack record = stack(helper, PORT_RECORD);
+
+        final CustomData channel = record.get(ModDataComponents.CHANNEL.get());
+        check(channel != null && channel.copyTag().getInt(EMIRecordItem.REPEAT_TICK_TAG) == REPEAT_TICK
+            && channel.copyTag().getList(EMIRecordItem.NOTES_TAG, Tag.TAG_COMPOUND).size() == 2, "1.21.1 record not read: " + record);
+        helper.succeed();
+    }
+
+    //#endregion
+
+
+    //#region Block entities, in each loader's old layout
+
+    /**
+     * {@code {pos: [I; x, y, z]}} inside the old mod tag, as 1.21.1 saved it
+     */
+    private static String linkTag(final BlockPos pos) {
+        return String.format("{looper: {pos: [I; %d, %d, %d]}}", pos.getX(), pos.getY(), pos.getZ());
+    }
+    /**
+     * {@code {pos: {X, Y, Z}}} inside the old mod tag, as 1.20.1 saved it
+     */
+    private static String legacyLinkTag(final BlockPos pos) {
+        return String.format("{looper: {pos: {X: %d, Y: %d, Z: %d}}}", pos.getX(), pos.getY(), pos.getZ());
+    }
+
+    /**
+     * Loads a block instrument at a fresh keyboard stand from its saved data with {@code oldData} merged in
+     */
+    private static BlockEntity loadInstrument(final GameTestHelper helper, final Block block, final String oldData) {
         final BlockPos instrument = new BlockPos(1, 1, 1);
-        helper.setBlock(instrument, ModBlocks.KEYBOARD_STAND.get());
-        final BlockPos looperPos = helper.absolutePos(LOOPER);
+        helper.setBlock(instrument, block);
 
         final BlockEntity be = helper.getBlockEntity(instrument);
-        final CompoundTag looperTag = new CompoundTag();
-        looperTag.put(LooperUtil.POS_TAG, legacyPos(looperPos));
-        //noinspection DataFlowIssue
-        EMIMain.modTag(be).put(LooperUtil.LOOPER_TAG, looperTag);
+        final HolderLookup.Provider registries = helper.getLevel().registryAccess();
+        final CompoundTag saved = be.saveWithFullMetadata(registries).merge(parse(oldData));
 
-        check(LooperUtil.isSameBlock(LooperUtil.looperTag(reload(be)), looperPos), "legacy instrument looper position not read");
+        final BlockEntity loaded = BlockEntity.loadStatic(be.getBlockPos(), be.getBlockState(), saved, registries);
+        check(loaded != null, "block entity did not load");
+        return loaded;
+    }
+
+    private static void checkMovedInstrumentLink(final GameTestHelper helper, final BlockEntity loaded, final BlockPos looperPos) {
+        check(BlockLooperLinks.getLooperLink(loaded).equals(Optional.of(new LooperLink(looperPos))),
+            "old looper link not read: " + BlockLooperLinks.getLooperLink(loaded));
+
+        final CompoundTag resaved = loaded.saveWithFullMetadata(helper.getLevel().registryAccess());
+        check(NbtUtils.readBlockPos(resaved, ModInstrumentBlockEntity.LOOPER_POS_TAG).equals(Optional.of(looperPos)),
+            "looper link not saved as LooperPos: " + resaved);
+        check(!resaved.contains(EMIMain.MODID), "old mod tag saved again: " + resaved);
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void fabricInstrumentLooperLinkIsRead(final GameTestHelper helper) {
+        final BlockPos looperPos = helper.absolutePos(LOOPER);
+        final BlockEntity loaded = loadInstrument(helper, ModBlocks.KEYBOARD_STAND.get(),
+            "{evenmoreinstruments: " + linkTag(looperPos) + "}");
+
+        checkMovedInstrumentLink(helper, loaded, looperPos);
         helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void fabric1_20_1InstrumentLooperLinkIsRead(final GameTestHelper helper) {
+        final BlockPos looperPos = helper.absolutePos(LOOPER);
+        final BlockEntity loaded = loadInstrument(helper, ModBlocks.KEYBOARD_STAND.get(),
+            "{evenmoreinstruments: " + legacyLinkTag(looperPos) + "}");
+
+        checkMovedInstrumentLink(helper, loaded, looperPos);
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void neoForgePortInstrumentLooperLinkIsRead(final GameTestHelper helper) {
+        final BlockPos looperPos = helper.absolutePos(LOOPER);
+        final BlockEntity loaded = loadInstrument(helper, ModBlocks.KEYBOARD_STAND.get(),
+            "{NeoForgeData: {evenmoreinstruments: " + linkTag(looperPos) + "}}");
+
+        checkMovedInstrumentLink(helper, loaded, looperPos);
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void forgeInstrumentLooperLinkIsRead(final GameTestHelper helper) {
+        final BlockPos looperPos = helper.absolutePos(LOOPER);
+        final BlockEntity loaded = loadInstrument(helper, ModBlocks.KEYBOARD_STAND.get(),
+            "{ForgeData: {evenmoreinstruments: " + legacyLinkTag(looperPos) + "}}");
+
+        checkMovedInstrumentLink(helper, loaded, looperPos);
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void neoForgeDonorInstrumentLooperLinkIsRead(final GameTestHelper helper) {
+        final BlockPos looperPos = helper.absolutePos(LOOPER);
+        final BlockEntity loaded = loadInstrument(helper, ModBlocks.KEYBOARD_STAND.get(),
+            "{\"neoforge:attachments\": {\"evenmoreinstruments:mod_tag\": " + linkTag(looperPos) + "}}");
+
+        checkMovedInstrumentLink(helper, loaded, looperPos);
+        helper.succeed();
+    }
+
+    /**
+     * Loads a barrel, standing in for another mod's block instrument, with {@code oldData} merged in,
+     * and checks the old looper link moved into its attachment and the old data isn't saved again
+     * @param oldLocation The root key {@code oldData} keeps the link under
+     */
+    private static void checkOtherModsLinkMoved(GameTestHelper helper, String oldLocation, String oldData) {
+        final BlockPos looperPos = helper.absolutePos(LOOPER);
+        final BlockEntity loaded = loadInstrument(helper, Blocks.BARREL, oldData);
+
+        check(BlockLooperLinks.getLooperLink(loaded).equals(Optional.of(new LooperLink(looperPos))),
+            "old looper link not moved into the attachment: " + BlockLooperLinks.getLooperLink(loaded));
+
+        final CompoundTag resaved = loaded.saveWithFullMetadata(helper.getLevel().registryAccess());
+        check(!resaved.contains(oldLocation), "old data saved again: " + resaved);
+        check(resaved.getCompound("fabric:attachments").contains(IModDataHelper.LOOPER_LINK_ID.toString()),
+            "looper link not saved in its attachment: " + resaved);
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void fabricOtherModsInstrumentLooperLinkIsRead(final GameTestHelper helper) {
+        checkOtherModsLinkMoved(helper, LegacyBlockEntityData.FABRIC_TAG,
+            "{evenmoreinstruments: " + legacyLinkTag(helper.absolutePos(LOOPER)) + "}");
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void neoForgePortOtherModsInstrumentLooperLinkIsRead(final GameTestHelper helper) {
+        checkOtherModsLinkMoved(helper, LegacyBlockEntityData.NEOFORGE_DATA_TAG,
+            "{NeoForgeData: {evenmoreinstruments: " + linkTag(helper.absolutePos(LOOPER)) + "}}");
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void forgeOtherModsInstrumentLooperLinkIsRead(final GameTestHelper helper) {
+        checkOtherModsLinkMoved(helper, LegacyBlockEntityData.FORGE_DATA_TAG,
+            "{ForgeData: {evenmoreinstruments: " + legacyLinkTag(helper.absolutePos(LOOPER)) + "}}");
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void neoForgeDonorOtherModsInstrumentLooperLinkIsRead(final GameTestHelper helper) {
+        checkOtherModsLinkMoved(helper, LegacyBlockEntityData.ATTACHMENTS_TAG,
+            "{\"neoforge:attachments\": {\"evenmoreinstruments:mod_tag\": " + linkTag(helper.absolutePos(LOOPER)) + "}}");
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void otherModsInstrumentLooperLinkIsNotOverwritten(final GameTestHelper helper) {
+        final BlockPos looperPos = helper.absolutePos(LOOPER);
+        final BlockPos oldLooperPos = looperPos.east();
+        final BlockEntity loaded = loadInstrument(helper, Blocks.BARREL, String.format(
+            "{\"fabric:attachments\": {\"%s\": {pos: [I; %d, %d, %d]}}, ForgeData: {evenmoreinstruments: %s}}",
+            IModDataHelper.LOOPER_LINK_ID, looperPos.getX(), looperPos.getY(), looperPos.getZ(), legacyLinkTag(oldLooperPos)
+        ));
+
+        check(BlockLooperLinks.getLooperLink(loaded).equals(Optional.of(new LooperLink(looperPos))),
+            "current looper link replaced by an old one: " + BlockLooperLinks.getLooperLink(loaded));
+        helper.succeed();
+    }
+
+    /**
+     * A record as the 1.21.1 port and donors saved it, with a regular and a held note
+     */
+    private static final String PORT_RECORD = """
+        {id: "evenmoreinstruments:record_writable", count: 1, components: {"evenmoreinstruments:channel": {
+            InstrumentId: "evenmoreinstruments:keyboard", Writable: 0b, RepeatTick: 20, Notes: [
+                {Pitch: 2, Volume: 0.5f, Timestamp: 0, NoteType: "REGULAR", SoundIndex: 0, SoundType: "evenmoreinstruments:keyboard"},
+                {Pitch: -1, Volume: 1.0f, Timestamp: 3, NoteType: "HELD", SoundIndex: 0, SoundType: "evenmoreinstruments:keyboard", HeldPhase: "ATTACK"}
+            ]
+        }}}""";
+    /**
+     * The same record in 1.20.1's item format
+     */
+    private static final String LEGACY_RECORD = """
+        {id: "evenmoreinstruments:record_writable", Count: 1b, tag: {Channel: {
+            InstrumentId: "evenmoreinstruments:keyboard", Writable: 0b, RepeatTick: 20, Notes: [
+                {Pitch: 2, Volume: 0.5f, Timestamp: 0, NoteType: "REGULAR", SoundIndex: 0, SoundType: "evenmoreinstruments:keyboard"},
+                {Pitch: -1, Volume: 1.0f, Timestamp: 3, NoteType: "HELD", SoundIndex: 0, SoundType: "evenmoreinstruments:keyboard", HeldPhase: "ATTACK"}
+            ]
+        }}}""";
+
+    /**
+     * Loads the looper at {@link #LOOPER} from its saved data with {@code oldData} merged in
+     */
+    private static LooperBlockEntity loadLooper(final GameTestHelper helper, final String oldData) {
+        final LooperBlockEntity lbe = placeLooper(helper, LOOPER);
+        final HolderLookup.Provider registries = helper.getLevel().registryAccess();
+
+        final CompoundTag saved = lbe.saveWithFullMetadata(registries);
+        saved.remove(LooperBlockEntity.TICKS_TAG);
+        saved.remove(LooperBlockEntity.RECORDING_TAG);
+        saved.merge(parse(oldData));
+
+        final BlockEntity loaded = BlockEntity.loadStatic(lbe.getBlockPos(), lbe.getBlockState(), saved, registries);
+        check(loaded instanceof LooperBlockEntity, "looper did not load");
+        return (LooperBlockEntity) loaded;
+    }
+
+    private static void checkMovedLooper(final GameTestHelper helper, final LooperBlockEntity loaded) {
+        check(loaded.getItem(0).is(ModItems.RECORD_WRITABLE.get()), "old record not read: " + loaded.getItem(0));
+        check(loaded.getTicks() == 7, "old ticks not read: " + loaded.getTicks());
+        check(!loaded.isWritable() && loaded.getRepeatTick() == REPEAT_TICK, "old record's channel not loaded");
+        check(loaded.getChannel().orElseThrow().noteCount() == 2, "old record's notes not loaded");
+
+        final CompoundTag resaved = loaded.saveWithFullMetadata(helper.getLevel().registryAccess());
+        check(resaved.getInt(LooperBlockEntity.TICKS_TAG) == 7 && resaved.contains(LooperBlockEntity.RECORD_TAG, Tag.TAG_COMPOUND),
+            "looper not saved at its root: " + resaved);
+        check(!resaved.contains(EMIMain.MODID), "old mod tag saved again: " + resaved);
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void fabricPortLooperIsRead(final GameTestHelper helper) {
+        checkMovedLooper(helper, loadLooper(helper, "{evenmoreinstruments: {Ticks: 7, Recording: 0b, Record: " + PORT_RECORD + "}}"));
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void neoForgePortLooperIsRead(final GameTestHelper helper) {
+        checkMovedLooper(helper, loadLooper(helper, "{NeoForgeData: {Ticks: 7, Recording: 0b, Record: " + PORT_RECORD + "}}"));
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void forgeLooperIsRead(final GameTestHelper helper) {
+        checkMovedLooper(helper, loadLooper(helper, "{ForgeData: {Ticks: 7, Recording: 0b, Record: " + LEGACY_RECORD + "}}"));
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void fabric1_20_1LooperIsRead(final GameTestHelper helper) {
+        checkMovedLooper(helper, loadLooper(helper, "{evenmoreinstruments: {Ticks: 7, Recording: 0b, Record: " + LEGACY_RECORD + "}}"));
+        helper.succeed();
+    }
+
+    //#endregion
+
+
+    private static CompoundTag parse(final String snbt) {
+        try {
+            return TagParser.parseTag(snbt);
+        } catch (CommandSyntaxException e) {
+            throw new IllegalArgumentException("Bad fixture: " + snbt, e);
+        }
+    }
+    private static ItemStack stack(final GameTestHelper helper, final String snbt) {
+        return ItemStack.parseOptional(helper.getLevel().registryAccess(), parse(snbt));
+    }
+    private static CompoundTag saved(final GameTestHelper helper, final ItemStack stack) {
+        return (CompoundTag) stack.save(helper.getLevel().registryAccess());
     }
 
 }

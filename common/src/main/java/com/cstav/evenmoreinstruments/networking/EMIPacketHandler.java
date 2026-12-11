@@ -24,7 +24,7 @@ public class EMIPacketHandler {
         List.of(
             OpenNoteBlockInstrumentPacket.class,
             LooperPlayStatePacket.class, LooperUnplayablePacket.class,
-            SyncModTagPacket.class
+            SyncLooperLinkPacket.class
         ),
         List.of(
             LooperRecordStatePacket.class, DoesLooperExistPacket.class

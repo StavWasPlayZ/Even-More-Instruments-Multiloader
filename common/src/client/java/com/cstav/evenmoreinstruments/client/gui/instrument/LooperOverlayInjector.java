@@ -4,7 +4,8 @@ import com.cstav.evenmoreinstruments.client.KeyMappings;
 import com.cstav.evenmoreinstruments.networking.EMIPacketHandler;
 import com.cstav.evenmoreinstruments.networking.packet.DoesLooperExistPacket;
 import com.cstav.evenmoreinstruments.networking.packet.LooperRecordStatePacket;
-import com.cstav.evenmoreinstruments.util.LooperUtil;
+import com.cstav.evenmoreinstruments.util.looper.BlockLooperLinks;
+import com.cstav.evenmoreinstruments.util.looper.ItemLooperLinks;
 import com.cstav.genshinstrument.client.gui.screen.instrument.partial.InstrumentScreen;
 import com.cstav.genshinstrument.util.InstrumentEntityData;
 import net.fabricmc.api.EnvType;
@@ -22,7 +23,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.level.block.entity.BlockEntity;
 
 @Environment(EnvType.CLIENT)
 public class LooperOverlayInjector {
@@ -78,7 +78,7 @@ public class LooperOverlayInjector {
     }
 
     /**
-     * @return Whether the instrument the player is playing holds a looper tag
+     * @return Whether the instrument the player is playing is paired to a looper
      */
     private static boolean isPairedToLooper(final Player player) {
         return InstrumentEntityData.isItem(player)
@@ -87,7 +87,7 @@ public class LooperOverlayInjector {
     }
     private static boolean isItemPaired(final Player player) {
         final InteractionHand hand = InstrumentEntityData.getHand(player);
-        return (hand != null) && LooperUtil.hasLooperTag(player.getItemInHand(hand));
+        return (hand != null) && ItemLooperLinks.hasLooperLink(player.getItemInHand(hand));
     }
     @SuppressWarnings("resource")
     private static boolean isBlockPaired(final Player player) {
@@ -95,8 +95,7 @@ public class LooperOverlayInjector {
         if (instrumentBlockPos == null)
             return false;
 
-        final BlockEntity instrumentBE = player.level().getBlockEntity(instrumentBlockPos);
-        return LooperUtil.hasLooperTag(instrumentBE);
+        return BlockLooperLinks.hasLooperLink(player.level().getBlockEntity(instrumentBlockPos));
     }
 
     /**

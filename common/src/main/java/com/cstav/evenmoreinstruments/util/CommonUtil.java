@@ -1,5 +1,7 @@
 package com.cstav.evenmoreinstruments.util;
 
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -32,6 +34,19 @@ public class CommonUtil {
         parent.put(key, tag);
         return tag;
     }
+
+    /**
+     * The {@code {X, Y, Z}} block position compound saved before 1.20.5
+     */
+    public static final Codec<BlockPos> LEGACY_BLOCK_POS_CODEC = RecordCodecBuilder.create((instance) -> instance.group(
+        Codec.INT.fieldOf("X").forGetter(BlockPos::getX),
+        Codec.INT.fieldOf("Y").forGetter(BlockPos::getY),
+        Codec.INT.fieldOf("Z").forGetter(BlockPos::getZ)
+    ).apply(instance, BlockPos::new));
+    /**
+     * Writes a block position as 1.20.5+ does, an int array. Reads that and {@link #LEGACY_BLOCK_POS_CODEC}.
+     */
+    public static final Codec<BlockPos> LENIENT_BLOCK_POS_CODEC = Codec.withAlternative(BlockPos.CODEC, LEGACY_BLOCK_POS_CODEC);
 
     /**
      * Reads a block position in either old or new format.

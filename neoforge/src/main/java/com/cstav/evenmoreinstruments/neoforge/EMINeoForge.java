@@ -1,6 +1,7 @@
 package com.cstav.evenmoreinstruments.neoforge;
 
 import com.cstav.evenmoreinstruments.EMIMain;
+import com.cstav.evenmoreinstruments.neoforge.attachment.ModAttachments;
 import com.cstav.evenmoreinstruments.neoforge.client.NeoForgeClientInit;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
@@ -13,6 +14,7 @@ public class EMINeoForge {
 
     public EMINeoForge(final IEventBus modBus, final ModContainer container) {
         modBus.addListener(ProtocolPayload::register);
+        ModAttachments.register(modBus);
 
         EMIMain.init();
 

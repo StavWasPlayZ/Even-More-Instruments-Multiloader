@@ -2,15 +2,18 @@ package com.cstav.evenmoreinstruments.gametest;
 
 import com.cstav.evenmoreinstruments.EMIMain;
 import com.cstav.evenmoreinstruments.block.LooperBlock;
+import com.cstav.evenmoreinstruments.block.LooperLink;
 import com.cstav.evenmoreinstruments.block.ModBlocks;
+import com.cstav.evenmoreinstruments.block.blockentity.LegacyFootage;
 import com.cstav.evenmoreinstruments.block.blockentity.LooperBlockEntity;
 import com.cstav.evenmoreinstruments.block.blockentity.LooperChannel;
 import com.cstav.evenmoreinstruments.block.blockentity.ModInstrumentBlockEntity;
 import com.cstav.evenmoreinstruments.item.ModItems;
 import com.cstav.evenmoreinstruments.item.emirecord.EMIRecordItem;
+import com.cstav.evenmoreinstruments.platform.services.IModDataHelper;
 import com.cstav.evenmoreinstruments.sound.ModSounds;
 import com.cstav.evenmoreinstruments.util.LooperRecordEntityData;
-import com.cstav.evenmoreinstruments.util.LooperUtil;
+import com.cstav.evenmoreinstruments.util.looper.BlockLooperLinks;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
@@ -18,16 +21,21 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NbtUtils;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
+
+import java.util.List;
+import java.util.Optional;
 
 import static com.cstav.evenmoreinstruments.gametest.EMIGameTestUtil.*;
 
 /**
- * EMI's data surviving a save and load: on the looper, on block instruments and on players.
- * Block entities and players carry it through Fabric mixins. Also the migration of legacy loopers.
+ * EMI's data surviving a save and load: on the looper and on block instruments, EMI's own and other mods'.
+ * The player's recording state is not saved. Also the migration of loopers saved before records existed.
  */
 @SuppressWarnings("unused")
 public class NbtRoundTripTests implements FabricGameTest {
@@ -43,6 +51,11 @@ public class NbtRoundTripTests implements FabricGameTest {
         helper.runAfterDelay(3, () -> {
             final int ticks = lbe.getTicks();
             check(ticks > 0, "looper not ticking");
+
+            final CompoundTag saved = lbe.saveWithFullMetadata(helper.getLevel().registryAccess());
+            check(saved.getInt(LooperBlockEntity.TICKS_TAG) == ticks && saved.contains(LooperBlockEntity.RECORDING_TAG, Tag.TAG_BYTE)
+                && saved.contains(LooperBlockEntity.RECORD_TAG, Tag.TAG_COMPOUND), "looper not saved at its root: " + saved);
+            check(!saved.contains(EMIMain.MODID), "looper saved under the old mod tag: " + saved);
 
             final LooperBlockEntity loaded = (LooperBlockEntity) reload(lbe);
 
@@ -66,13 +79,31 @@ public class NbtRoundTripTests implements FabricGameTest {
         helper.succeed();
     }
 
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void emptyLooperRoundTrip(final GameTestHelper helper) {
+        final LooperBlockEntity lbe = placeLooper(helper, LOOPER);
+        lbe.setTicks(7);
+
+        final CompoundTag saved = lbe.saveWithFullMetadata(helper.getLevel().registryAccess());
+        check(!saved.contains(LooperBlockEntity.RECORD_TAG) && !saved.contains(LegacyFootage.TAG),
+            "empty looper saved a record: " + saved);
+
+        final LooperBlockEntity loaded = (LooperBlockEntity) reload(lbe);
+        check(!loaded.isRecordIn() && (loaded.getTicks() == 7), "empty looper not restored");
+        helper.succeed();
+    }
+
     /**
-     * Turns the looper at {@link #LOOPER} into a legacy looper: its footage on itself, under the old keys
+     * Loads the looper at {@link #LOOPER} as a looper saved before records existed: its footage on itself,
+     * under the old keys, in Fabric's old mod tag
      */
     private static LooperBlockEntity legacyLooper(final GameTestHelper helper) {
         final LooperBlockEntity lbe = placeLooper(helper, LOOPER);
-        final CompoundTag data = lbe.getLooperData();
-        data.getAllKeys().stream().toList().forEach(data::remove);
+        final HolderLookup.Provider registries = helper.getLevel().registryAccess();
+        final CompoundTag saved = lbe.saveWithFullMetadata(registries);
+        for (final String key : List.of(LooperBlockEntity.TICKS_TAG, LooperBlockEntity.RECORDING_TAG)) {
+            saved.remove(key);
+        }
 
         final CompoundTag note = new CompoundTag();
         note.putInt("pitch", 0);
@@ -88,28 +119,32 @@ public class NbtRoundTripTests implements FabricGameTest {
         channel.putString("instrumentId", EMIMain.loc("guitar").toString());
         channel.put("notes", notes);
 
+        final CompoundTag data = new CompoundTag();
         data.put("channel", channel);
         data.putInt("repeatTick", LEGACY_REPEAT_TICK);
         data.putBoolean("recording", false);
-        data.putInt("ticks", 0);
+        data.putInt("ticks", 4);
+        saved.put(EMIMain.MODID, data);
+
+        lbe.loadWithComponents(saved, registries);
         return lbe;
     }
 
     @GameTest(template = EMPTY_STRUCTURE)
-    public void legacyLooperMigratesWithAnUnwritableChannel(final GameTestHelper helper) {
+    public void legacyLooperKeepsItsFootageForARecord(final GameTestHelper helper) {
         final LooperBlockEntity lbe = legacyLooper(helper);
+        check(lbe.getTicks() == 4, "looper ticks not migrated");
 
-        final CompoundTag channel = LooperUtil.migrateLegacyLooper(lbe).orElseThrow();
+        // Kept through saves until a record takes it
+        final CompoundTag saved = reload(lbe).saveWithFullMetadata(helper.getLevel().registryAccess());
+        final CompoundTag channel = saved.getCompound(LegacyFootage.TAG);
 
         check(channel.contains(EMIRecordItem.WRITABLE_TAG, Tag.TAG_BYTE) && !channel.getBoolean(EMIRecordItem.WRITABLE_TAG),
             "migrated channel not marked unwritable: " + channel);
         check(channel.getInt(EMIRecordItem.REPEAT_TICK_TAG) == LEGACY_REPEAT_TICK, "RepeatTick not moved to the channel");
         check(channel.getList(EMIRecordItem.NOTES_TAG, Tag.TAG_COMPOUND).size() == 1, "notes not migrated");
-
-        final CompoundTag data = lbe.getLooperData();
-        check(!data.contains(EMIRecordItem.WRITABLE_TAG) && !data.contains(EMIRecordItem.CHANNEL_TAG) && !data.contains("channel"),
-            "looper kept record data: " + data);
-        check(data.contains(LooperBlockEntity.TICKS_TAG, Tag.TAG_INT), "looper ticks not migrated");
+        check(!saved.contains(EMIMain.MODID) && !saved.contains("channel"), "looper kept its old data: " + saved);
+        check(saved.getInt(LooperBlockEntity.TICKS_TAG) == 4, "looper ticks not saved");
         helper.succeed();
     }
 
@@ -122,106 +157,91 @@ public class NbtRoundTripTests implements FabricGameTest {
         check(lbe.hasFootage() && !lbe.isWritable(), "legacy footage not burned into the record");
         check(lbe.getRepeatTick() == LEGACY_REPEAT_TICK, "legacy RepeatTick lost");
         check(helper.getBlockState(LOOPER).getValue(LooperBlock.PLAYING), "looper not playing the migrated footage");
-        check(LooperUtil.migrateLegacyLooper(lbe).isEmpty(), "looper still legacy after the migration");
+        check(lbe.takeLegacyChannel().isEmpty(), "looper still legacy after the migration");
+        check(!lbe.saveWithFullMetadata(helper.getLevel().registryAccess()).contains(LegacyFootage.TAG),
+            "looper still saves its legacy footage");
         helper.succeed();
     }
 
     @GameTest(template = EMPTY_STRUCTURE)
-    public void instrumentLooperTagRoundTrip(final GameTestHelper helper) {
+    public void instrumentLooperLinkRoundTrip(final GameTestHelper helper) {
         final BlockPos instrument = new BlockPos(1, 1, 1);
         helper.setBlock(instrument, ModBlocks.KEYBOARD_STAND.get());
 
         final BlockPos looperPos = helper.absolutePos(LOOPER);
         final BlockEntity be = helper.getBlockEntity(instrument);
-        LooperUtil.createLooperTag(be, looperPos);
+        BlockLooperLinks.createLooperLink(be, looperPos);
 
-        //noinspection DataFlowIssue
-        check(LooperUtil.isSameBlock(LooperUtil.looperTag(reload(be)), looperPos), "instrument's looper tag not restored");
+        final CompoundTag saved = be.saveWithFullMetadata(helper.getLevel().registryAccess());
+        check(NbtUtils.readBlockPos(saved, ModInstrumentBlockEntity.LOOPER_POS_TAG).equals(Optional.of(looperPos)),
+            "looper link not saved as LooperPos: " + saved);
+        check(!saved.contains(EMIMain.MODID), "looper link saved under the old mod tag: " + saved);
+
+        check(BlockLooperLinks.getLooperLink(reload(be)).equals(Optional.of(new LooperLink(looperPos))), "instrument's looper link not restored");
+
+        BlockLooperLinks.remLooperLink(be);
+        check(!be.saveWithFullMetadata(helper.getLevel().registryAccess()).contains(ModInstrumentBlockEntity.LOOPER_POS_TAG),
+            "unpaired instrument still saves a looper link");
         helper.succeed();
     }
 
     @GameTest(template = EMPTY_STRUCTURE)
-    public void instrumentUpdateTagCarriesTheLooperTag(final GameTestHelper helper) {
+    public void instrumentUpdateTagCarriesTheLooperLink(final GameTestHelper helper) {
         final BlockPos instrument = new BlockPos(1, 1, 1);
         helper.setBlock(instrument, ModBlocks.KEYBOARD_STAND.get());
 
         final BlockPos looperPos = helper.absolutePos(LOOPER);
         final ModInstrumentBlockEntity be = (ModInstrumentBlockEntity) helper.getBlockEntity(instrument);
         //noinspection DataFlowIssue
-        LooperUtil.createLooperTag(be, looperPos);
+        BlockLooperLinks.createLooperLink(be, looperPos);
 
-        // A client's copy loads the tag the chunk and the update packet carry
+        // A client's copy loads the tag the chunk carries
         final HolderLookup.Provider registries = helper.getLevel().registryAccess();
         final ModInstrumentBlockEntity client = new ModInstrumentBlockEntity(be.getBlockPos(), be.getBlockState());
         client.loadWithComponents(be.getUpdateTag(registries), registries);
-        check(LooperUtil.isSameBlock(LooperUtil.looperTag(client), looperPos), "client copy did not get the looper tag");
-
-        LooperUtil.remLooperTag(be);
-        final CompoundTag cleared = be.getUpdatePacket().getTag();
-        // An empty update tag isn't sent: the client would keep the stale link
-        check(cleared != null, "unpaired instrument sends no update tag");
-        client.loadWithComponents(cleared, registries);
-        check(!LooperUtil.hasLooperTag(client), "client copy kept the removed looper tag");
+        check(client.getLooperLink().equals(Optional.of(new LooperLink(looperPos))), "client copy did not get the looper link");
         helper.succeed();
     }
 
     @GameTest(template = EMPTY_STRUCTURE)
-    public void playerRecordingFlagRoundTrip(final GameTestHelper helper) {
-        final ServerPlayer player = player(helper, 1, 1);
-        final BlockPos looperPos = helper.absolutePos(LOOPER);
-
-        LooperRecordEntityData.setRecording(player, looperPos);
-        // Copied as if written to disk
-        final CompoundTag saved = player.saveWithoutId(new CompoundTag()).copy();
-
-        LooperRecordEntityData.setNotRecording(player);
-        player.load(saved);
-
-        check(LooperRecordEntityData.isRecording(player), "recording flag not restored");
-        check(looperPos.equals(LooperRecordEntityData.getLooperPos(player)), "recording looper position not restored");
-
-        LooperRecordEntityData.setNotRecording(player);
-        logout(player);
-        helper.succeed();
-    }
-
-    @GameTest(template = EMPTY_STRUCTURE)
-    public void blockEntityModTagDetachedFromSavedData(final GameTestHelper helper) {
+    public void otherModsInstrumentLooperLinkRoundTrip(final GameTestHelper helper) {
+        // Any block entity stands in for another mod's block instrument
         final BlockPos instrument = new BlockPos(1, 1, 1);
-        helper.setBlock(instrument, ModBlocks.KEYBOARD_STAND.get());
+        helper.setBlock(instrument, Blocks.BARREL);
+
+        final BlockPos looperPos = helper.absolutePos(LOOPER);
         final BlockEntity be = helper.getBlockEntity(instrument);
-        EMIMain.modTag(be).putBoolean("Before", true);
+        BlockLooperLinks.createLooperLink(be, looperPos);
 
-        final HolderLookup.Provider registries = helper.getLevel().registryAccess();
-        //noinspection DataFlowIssue
-        final CompoundTag saved = be.saveWithFullMetadata(registries);
-        EMIMain.modTag(be).putBoolean("AfterSave", true);
-        check(!saved.getCompound(EMIMain.MODID).contains("AfterSave"), "the saved data follows the live mod tag");
+        final CompoundTag saved = be.saveWithFullMetadata(helper.getLevel().registryAccess());
+        final CompoundTag attachment = saved.getCompound("fabric:attachments").getCompound(IModDataHelper.LOOPER_LINK_ID.toString());
+        check(NbtUtils.readBlockPos(attachment, LooperLink.POS_KEY).equals(Optional.of(looperPos)),
+            "looper link not saved in its attachment: " + saved);
 
-        final BlockEntity loaded = BlockEntity.loadStatic(be.getBlockPos(), be.getBlockState(), saved, registries);
-        check(loaded != null && EMIMain.modTag(loaded).getBoolean("Before"), "mod tag not restored");
-        saved.getCompound(EMIMain.MODID).putBoolean("AfterLoad", true);
-        check(!EMIMain.modTag(loaded).contains("AfterLoad"), "the loaded mod tag follows the data it was loaded from");
+        check(BlockLooperLinks.getLooperLink(reload(be)).equals(Optional.of(new LooperLink(looperPos))), "barrel's looper link not restored");
+
+        BlockLooperLinks.remLooperLink(be);
+        check(!BlockLooperLinks.hasLooperLink(reload(be)), "barrel's looper link not removed");
         helper.succeed();
     }
 
     @GameTest(template = EMPTY_STRUCTURE)
-    public void playerModTagDetachedFromSavedData(final GameTestHelper helper) {
+    public void playerRecordingStateIsNotSaved(final GameTestHelper helper) {
         final ServerPlayer player = player(helper, 1, 1);
         final BlockPos looperPos = helper.absolutePos(LOOPER);
 
         LooperRecordEntityData.setRecording(player, looperPos);
+        check(looperPos.equals(LooperRecordEntityData.getLooperPos(player)), "recording looper position not set");
+
         final CompoundTag saved = player.saveWithoutId(new CompoundTag());
+        check(!saved.getCompound("fabric:attachments").contains(IModDataHelper.RECORDING_LOOPER_ID.toString())
+            && !saved.contains(EMIMain.MODID + ":instrument_caps"),
+            "player's recording state saved: " + saved);
 
         LooperRecordEntityData.setNotRecording(player);
         player.load(saved);
-        check(LooperRecordEntityData.isRecording(player), "the saved data follows the live mod tag");
+        check(!LooperRecordEntityData.isRecording(player), "recording state restored");
 
-        LooperRecordEntityData.setNotRecording(player);
-        player.load(saved);
-        check(LooperRecordEntityData.isRecording(player), "the loaded mod tag follows the data it was loaded from");
-
-        LooperRecordEntityData.setNotRecording(player);
         logout(player);
         helper.succeed();
     }

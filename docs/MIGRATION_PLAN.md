@@ -288,3 +288,42 @@ mod id `evenmoreinstruments_gametest` is a Fabric mod id and can't take a namesp
 **Tests:** GameTests port to 1.21 (mock connections are `EmbeddedChannel`s, payloads arrive as Architectury's
 `BufCustomPacketPayload`) and gain `LegacyDataTests` and `RecipeTests` (69 tests). `tools/test-driver` has a NeoForge entry; its
 `build.sh` reads GI's driver through git from GI's branch of the same name, so GI's checkout can be elsewhere.
+
+## Typed data (6.2, after the port)
+
+EMI's untyped NBT "mod tag" storage was replaced with typed, codec-backed data (Stav's decision), on 1.21.1,
+1.21.11 and 26.3. Everything older versions saved is still read, once, as the data loads.
+
+| Data | Before | Now |
+|---|---|---|
+| Instrument item's looper | `looper_tag` component holding `CustomData` `{pos: [I; x, y, z]}` | `looper_tag` component typed `LooperLink`, same id and saved shape; 1.20.1's `custom_data` `evenmoreinstruments.looper` still read |
+| EMI block instrument's looper | mod tag `{looper: {pos}}`: Fabric root `evenmoreinstruments`, NeoForge `NeoForgeData.evenmoreinstruments` | `LooperPos` int array at the block entity's root |
+| Other mods' block instrument's looper | same mod tag, kept by Fabric's `BlockEntityNBTInjector` on every block entity | `evenmoreinstruments:looper_link` attachment (`{pos: [I; ...]}`), both loaders |
+| Looper's own state | `Ticks`, `Recording`, `Record` in Fabric's root `evenmoreinstruments` / NeoForge's `NeoForgeData` | the same keys at the looper's root |
+| Player's recording state | `{Recording, LooperPos}`: Fabric root `evenmoreinstruments:instrument_caps`, NeoForge `NeoForgeData.evenmoreinstruments` | `evenmoreinstruments:recording_looper` attachment, not saved |
+
+- **Old layouts read on load** (`LegacyBlockEntityData`): Fabric's root key (1.20.1, donor, port), `NeoForgeData`
+  (port), `ForgeData` (Forge 1.20.1, NeoForge donor), the NeoForge donor's `evenmoreinstruments:mod_tag`
+  attachment; `{X, Y, Z}` positions too. NeoForge keeps saving its persistent data by itself, so EMI removes its
+  old keys from it as the block entity loads (`IModDataHelper.dropLegacyData`); vanilla drops Fabric's unknown root
+  keys on the next save. Other mods' block entities can only be reached by a mixin: the common, load-only
+  `LegacyLooperLinkInjector` runs on both loaders at the return of `BlockEntity.loadWithComponents`, after the
+  loader reads attachments (which would replace the link), and reads every old location, so Forge 1.20.1 and
+  NeoForge worlds keep other mods' links too. It skips EMI's own block entities, which read theirs themselves.
+  NeoForge doesn't keep `ForgeData` (an unknown root key) or the donor's unregistered `mod_tag` attachment: it
+  logs an error for the attachment and skips it, so both are gone after the next save.
+- **A looper saved before records existed** (its footage under `channel` etc.) keeps that footage as
+  `LegacyChannel` at its root until a writable record is inserted, which burns it as before.
+- **Recording state is not saved** (decision): it is session state, cleared on quit and respawn, so old data is
+  dropped (NeoForge's `NeoForgeData.evenmoreinstruments` is removed when the player joins).
+- **Sync:** NeoForge 21.1.194 can't sync attachments, so `SyncLooperLinkPacket(pos, Optional<looperPos>)`
+  replaces `SyncModTagPacket` and goes to every player tracking the block. EMI's own instruments also carry
+  `LooperPos` in their chunk update tag. `PROTOCOL_VERSION` stays 2.0: no 6.2 release has shipped this protocol.
+- **API (plugin mods):** `LooperUtil`'s looper tag methods became `getLooperLink`/`hasLooperLink`/
+  `createLooperLink`/`remLooperLink`/`syncLooperLink`/`storeLooperLink`, split into `ItemLooperLinks` and
+  `BlockLooperLinks`; these, `LooperUtil`, `LooperLink` (now in `block`) and the legacy readers (now in
+  `util.migration`) moved packages; `IModDataHelper`, `EMIMain.modTag`,
+  `LooperBlockEntity.getLooperData`, `SyncModTagPacket` and `ModInstrumentBlockEntity.syncToClients` are gone;
+  `ModDataComponents.LOOPER_TAG` is `LOOPER_LINK`.
+- **Tests:** `LooperLinkTest`, `LegacyBlockEntityDataTest` (unit); `LegacyDataTests` loads a fixture of every
+  old block entity layout, and the 1.21.1 item shape; `NbtRoundTripTests` checks the saved shapes.
