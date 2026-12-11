@@ -1,6 +1,5 @@
 package com.cstav.evenmoreinstruments.fabric.attachment;
 
-import com.cstav.evenmoreinstruments.EMIMain;
 import com.cstav.evenmoreinstruments.block.LooperLink;
 import com.cstav.evenmoreinstruments.platform.services.IModDataHelper;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
@@ -22,13 +21,13 @@ public final class ModAttachments {
      * The looper a block instrument of another mod is paired to
      */
     public static final AttachmentType<LooperLink> LOOPER_LINK =
-        AttachmentRegistry.createPersistent(EMIMain.loc("looper_link"), LooperLink.CODEC);
+        AttachmentRegistry.createPersistent(IModDataHelper.LOOPER_LINK_ID, LooperLink.CODEC);
 
     /**
      * The looper a player records to. Not saved, and not copied when the player respawns.
      */
     public static final AttachmentType<BlockPos> RECORDING_LOOPER =
-        AttachmentRegistry.create(EMIMain.loc("recording_looper"));
+        AttachmentRegistry.create(IModDataHelper.RECORDING_LOOPER_ID);
 
     /**
      * Registers the attachment types, by loading this class
