@@ -79,7 +79,10 @@ public class EMIRecordCommand {
             )
             .then(Commands.literal("save")
                 .requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
-                .then(Commands.argument("record", IdentifierArgument.id())
+                // Not "record" like remove's: NeoForge copies the command tree for each player through a map keyed by
+                // node equality, which ignores suggestions. Two same-named argument leaves would be equal there, and
+                // remove would get save's copy, without record suggestions.
+                .then(Commands.argument("name", IdentifierArgument.id())
                     .executes(EMIRecordCommand::saveRecord)
                 )
             )
@@ -96,7 +99,7 @@ public class EMIRecordCommand {
     private static int saveRecord(CommandContext<CommandSourceStack> stack) throws CommandSyntaxException {
         final Player target = stack.getSource().getPlayerOrException();
 
-        final Identifier saveLoc = IdentifierArgument.getId(stack, "record");
+        final Identifier saveLoc = IdentifierArgument.getId(stack, "name");
 
         if (saveLoc.getNamespace().equals(EMIMain.MODID)) {
             throw ERROR_INVALID_NAMESPACE.create(saveLoc);
