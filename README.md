@@ -13,9 +13,15 @@ For documentation of gameplay, visit [the mod's CurseForge page](https://www.cur
 >
 > See the CurseForge page for more info.
 
->[!NOTE]
-> ## AI heavily contributes to this repo.
-> This repository releases **AIP Versions** *(AI Ports)* of Even More Instruments. They continue from Even More Instruments v6.1.4, the latest version of the [archives](#loader-specific-repos).
+> [!NOTE]
+> ## This repo is maintained with Claude (& reviewed by hand)
+> From v6.2 on, Even More Instruments releases are **AIP Versions** *(AI Ports)*.
+>
+> The codebase was refactored then ported to the most widely used Minecraft versions with the help of Claude Code.
+> 
+> **I review ALL generated code by hand, and I led the refactor's direction and decisions.**
+> 
+> You can read more about this decision and its impact [here](https://gist.github.com/StavWasPlayZ/f70ae07b3b0be48269696df8c0eb03d5).
 
 ## What's in it
 - **Instruments:** violin (played with a violin bow), guitar, pipa, shamisen (played with a bachi), koto,
