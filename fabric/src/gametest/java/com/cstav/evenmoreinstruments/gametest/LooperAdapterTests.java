@@ -12,7 +12,8 @@ import com.cstav.evenmoreinstruments.item.emirecord.EMIRecordItem;
 import com.cstav.evenmoreinstruments.networking.packet.LooperRecordStatePacket;
 import com.cstav.evenmoreinstruments.networking.packet.SyncLooperLinkPacket;
 import com.cstav.evenmoreinstruments.sound.ModSounds;
-import com.cstav.evenmoreinstruments.util.LooperUtil;
+import com.cstav.evenmoreinstruments.util.looper.BlockLooperLinks;
+import com.cstav.evenmoreinstruments.util.looper.LooperUtil;
 import com.cstav.genshinstrument.networking.packet.instrument.NoteSoundMetadata;
 import com.cstav.genshinstrument.networking.packet.instrument.util.NoteSoundPacketUtil;
 import com.cstav.genshinstrument.util.InstrumentEntityData;
@@ -134,7 +135,7 @@ public class LooperAdapterTests implements FabricGameTest {
 
         final BlockPos looperPos = helper.absolutePos(LOOPER);
         for (final BlockPos half : List.of(KOTO_LEFT, KOTO_RIGHT)) {
-            check(LooperUtil.getLooperLink(helper.getBlockEntity(half)).filter((link) -> link.isAt(looperPos)).isPresent(),
+            check(BlockLooperLinks.getLooperLink(helper.getBlockEntity(half)).filter((link) -> link.isAt(looperPos)).isPresent(),
                 "koto half at " + half + " not paired to the looper");
         }
 
@@ -284,7 +285,7 @@ public class LooperAdapterTests implements FabricGameTest {
 
                 for (final BlockPos half : List.of(KOTO_LEFT, KOTO_RIGHT)) {
                     final BlockEntity koto = helper.getBlockEntity(half);
-                    check(!LooperUtil.hasLooperLink(koto), "koto half at " + half + " still paired after recording");
+                    check(!BlockLooperLinks.hasLooperLink(koto), "koto half at " + half + " still paired after recording");
                     check(!koto.saveWithoutMetadata(helper.getLevel().registryAccess()).contains(ModInstrumentBlockEntity.LOOPER_POS_TAG),
                         "koto half at " + half + " still saves a looper link");
                 }
@@ -302,10 +303,10 @@ public class LooperAdapterTests implements FabricGameTest {
 
         // Paired to a looper that is gone
         final BlockEntity koto = helper.getBlockEntity(KOTO_LEFT);
-        LooperUtil.createLooperLink(koto, helper.absolutePos(LOOPER));
+        BlockLooperLinks.createLooperLink(koto, helper.absolutePos(LOOPER));
 
         check(LooperUtil.getFromBlockInstrument(helper.getLevel(), koto) == null, "found a looper that is gone");
-        check(!LooperUtil.hasLooperLink(koto), "stale looper link kept");
+        check(!BlockLooperLinks.hasLooperLink(koto), "stale looper link kept");
         helper.succeed();
     }
 

@@ -2,7 +2,7 @@ package com.cstav.evenmoreinstruments.block.blockentity;
 
 import com.cstav.evenmoreinstruments.EMIMain;
 import com.cstav.evenmoreinstruments.block.LooperLink;
-import com.cstav.evenmoreinstruments.util.LooperUtil;
+import com.cstav.evenmoreinstruments.util.looper.BlockLooperLinks;
 import com.cstav.evenmoreinstruments.util.migration.LegacyBlockEntityData;
 import com.cstav.genshinstrument.block.partial.InstrumentBlockEntity;
 import net.minecraft.core.BlockPos;
@@ -21,7 +21,7 @@ import java.util.Optional;
 /**
  * EMI's block instruments. Holds the looper it is paired to, saved as {@code LooperPos}, and sends it
  * to clients with the chunk, as the client reads it to show the Record button. Changes to it reach clients
- * through {@link LooperUtil#syncLooperLink}.
+ * through {@link BlockLooperLinks#syncLooperLink}.
  */
 public class ModInstrumentBlockEntity extends InstrumentBlockEntity {
     public static final String LOOPER_POS_TAG = "LooperPos";
@@ -34,13 +34,13 @@ public class ModInstrumentBlockEntity extends InstrumentBlockEntity {
 
 
     /**
-     * @see LooperUtil#getLooperLink(BlockEntity)
+     * @see BlockLooperLinks#getLooperLink(BlockEntity)
      */
     public Optional<LooperLink> getLooperLink() {
         return Optional.ofNullable(looperLink);
     }
     /**
-     * Doesn't mark this block entity changed or tell clients: pair through {@link LooperUtil} instead
+     * Doesn't mark this block entity changed or tell clients: pair through {@link BlockLooperLinks} instead
      */
     public void setLooperLink(final @Nullable LooperLink looperLink) {
         this.looperLink = looperLink;
@@ -71,7 +71,7 @@ public class ModInstrumentBlockEntity extends InstrumentBlockEntity {
     }
 
     /**
-     * Holds the looper link, if there is one. Unpairing reaches clients through {@link LooperUtil#syncLooperLink},
+     * Holds the looper link, if there is one. Unpairing reaches clients through {@link BlockLooperLinks#syncLooperLink},
      * as an empty update tag isn't sent.
      */
     @Override

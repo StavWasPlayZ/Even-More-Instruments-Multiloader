@@ -12,7 +12,7 @@ import com.cstav.evenmoreinstruments.item.ModItems;
 import com.cstav.evenmoreinstruments.item.emirecord.EMIRecordItem;
 import com.cstav.evenmoreinstruments.sound.ModSounds;
 import com.cstav.evenmoreinstruments.util.LooperRecordEntityData;
-import com.cstav.evenmoreinstruments.util.LooperUtil;
+import com.cstav.evenmoreinstruments.util.looper.BlockLooperLinks;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
@@ -169,16 +169,16 @@ public class NbtRoundTripTests implements FabricGameTest {
 
         final BlockPos looperPos = helper.absolutePos(LOOPER);
         final BlockEntity be = helper.getBlockEntity(instrument);
-        LooperUtil.createLooperLink(be, looperPos);
+        BlockLooperLinks.createLooperLink(be, looperPos);
 
         final CompoundTag saved = be.saveWithFullMetadata(helper.getLevel().registryAccess());
         check(NbtUtils.readBlockPos(saved, ModInstrumentBlockEntity.LOOPER_POS_TAG).equals(Optional.of(looperPos)),
             "looper link not saved as LooperPos: " + saved);
         check(!saved.contains(EMIMain.MODID), "looper link saved under the old mod tag: " + saved);
 
-        check(LooperUtil.getLooperLink(reload(be)).equals(Optional.of(new LooperLink(looperPos))), "instrument's looper link not restored");
+        check(BlockLooperLinks.getLooperLink(reload(be)).equals(Optional.of(new LooperLink(looperPos))), "instrument's looper link not restored");
 
-        LooperUtil.remLooperLink(be);
+        BlockLooperLinks.remLooperLink(be);
         check(!be.saveWithFullMetadata(helper.getLevel().registryAccess()).contains(ModInstrumentBlockEntity.LOOPER_POS_TAG),
             "unpaired instrument still saves a looper link");
         helper.succeed();
@@ -192,7 +192,7 @@ public class NbtRoundTripTests implements FabricGameTest {
         final BlockPos looperPos = helper.absolutePos(LOOPER);
         final ModInstrumentBlockEntity be = (ModInstrumentBlockEntity) helper.getBlockEntity(instrument);
         //noinspection DataFlowIssue
-        LooperUtil.createLooperLink(be, looperPos);
+        BlockLooperLinks.createLooperLink(be, looperPos);
 
         // A client's copy loads the tag the chunk carries
         final HolderLookup.Provider registries = helper.getLevel().registryAccess();
@@ -210,17 +210,17 @@ public class NbtRoundTripTests implements FabricGameTest {
 
         final BlockPos looperPos = helper.absolutePos(LOOPER);
         final BlockEntity be = helper.getBlockEntity(instrument);
-        LooperUtil.createLooperLink(be, looperPos);
+        BlockLooperLinks.createLooperLink(be, looperPos);
 
         final CompoundTag saved = be.saveWithFullMetadata(helper.getLevel().registryAccess());
         final CompoundTag attachment = saved.getCompound("fabric:attachments").getCompound(EMIMain.loc("looper_link").toString());
         check(NbtUtils.readBlockPos(attachment, LooperLink.POS_KEY).equals(Optional.of(looperPos)),
             "looper link not saved in its attachment: " + saved);
 
-        check(LooperUtil.getLooperLink(reload(be)).equals(Optional.of(new LooperLink(looperPos))), "barrel's looper link not restored");
+        check(BlockLooperLinks.getLooperLink(reload(be)).equals(Optional.of(new LooperLink(looperPos))), "barrel's looper link not restored");
 
-        LooperUtil.remLooperLink(be);
-        check(!LooperUtil.hasLooperLink(reload(be)), "barrel's looper link not removed");
+        BlockLooperLinks.remLooperLink(be);
+        check(!BlockLooperLinks.hasLooperLink(reload(be)), "barrel's looper link not removed");
         helper.succeed();
     }
 

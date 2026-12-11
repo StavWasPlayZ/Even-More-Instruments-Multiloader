@@ -13,7 +13,7 @@ import com.cstav.evenmoreinstruments.networking.packet.LooperRecordStatePacket;
 import com.cstav.evenmoreinstruments.networking.packet.LooperUnplayablePacket;
 import com.cstav.evenmoreinstruments.sound.ModSounds;
 import com.cstav.evenmoreinstruments.util.LooperRecordEntityData;
-import com.cstav.evenmoreinstruments.util.LooperUtil;
+import com.cstav.evenmoreinstruments.util.looper.ItemLooperLinks;
 import com.cstav.genshinstrument.networking.packet.instrument.util.NoteSoundPacketUtil;
 import com.cstav.genshinstrument.util.InstrumentEntityData;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
@@ -65,7 +65,7 @@ public class LooperRecordingTests implements FabricGameTest {
     private static ItemStack pairAndOpenGuitar(final GameTestHelper helper, final ServerPlayer player) {
         final ItemStack guitar = new ItemStack(ModItems.GUITAR.get());
         check(useBlockWith(helper, LOOPER, player, guitar) == InteractionResult.SUCCESS, "pairing the guitar failed");
-        check(LooperUtil.getLooperLink(guitar).equals(Optional.of(new LooperLink(helper.absolutePos(LOOPER)))), "guitar not paired to the looper");
+        check(ItemLooperLinks.getLooperLink(guitar).equals(Optional.of(new LooperLink(helper.absolutePos(LOOPER)))), "guitar not paired to the looper");
 
         guitar.getItem().use(player.level(), player, InteractionHand.MAIN_HAND);
         check(InstrumentEntityData.isOpen(player) && InstrumentEntityData.isItem(player), "guitar not open");
@@ -148,7 +148,7 @@ public class LooperRecordingTests implements FabricGameTest {
 
             check(!LooperRecordEntityData.isRecording(player), "player still marked as recording");
             check(LooperRecordEntityData.getLooperPos(player) == null, "player still holds the looper position");
-            check(!LooperUtil.hasLooperLink(guitar), "guitar still paired after recording");
+            check(!ItemLooperLinks.hasLooperLink(guitar), "guitar still paired after recording");
             check(guitar.getComponentsPatch().isEmpty(), "guitar kept data: " + guitar.getComponentsPatch());
 
             logout(player);
@@ -209,14 +209,14 @@ public class LooperRecordingTests implements FabricGameTest {
     @GameTest(template = EMPTY_STRUCTURE)
     public void unpairingKeepsOtherModData(final GameTestHelper helper) {
         final ItemStack guitar = new ItemStack(ModItems.GUITAR.get());
-        check(!LooperUtil.hasLooperLink(guitar), "a fresh guitar is paired");
+        check(!ItemLooperLinks.hasLooperLink(guitar), "a fresh guitar is paired");
         check(guitar.getComponentsPatch().isEmpty(), "checking for a looper tag added data: " + guitar.getComponentsPatch());
 
-        LooperUtil.createLooperLink(guitar, helper.absolutePos(LOOPER));
+        ItemLooperLinks.createLooperLink(guitar, helper.absolutePos(LOOPER));
         CustomData.update(DataComponents.CUSTOM_DATA, guitar, (data) -> data.putBoolean("Other", true));
-        LooperUtil.remLooperLink(guitar);
+        ItemLooperLinks.remLooperLink(guitar);
 
-        check(!LooperUtil.hasLooperLink(guitar), "looper link not removed");
+        check(!ItemLooperLinks.hasLooperLink(guitar), "looper link not removed");
         check(guitar.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag().getBoolean("Other"),
             "removing the looper tag dropped other item data");
         helper.succeed();
@@ -279,7 +279,7 @@ public class LooperRecordingTests implements FabricGameTest {
 
         check(!LooperRecordEntityData.isRecording(player), "player still marked as recording");
         check(LooperRecordEntityData.getLooperPos(player) == null, "player still holds the looper position");
-        check(LooperUtil.hasLooperLink(guitar), "guitar unpaired though nothing was recorded");
+        check(ItemLooperLinks.hasLooperLink(guitar), "guitar unpaired though nothing was recorded");
 
         // The next note doesn't start a recording
         playNotes(player, 1);

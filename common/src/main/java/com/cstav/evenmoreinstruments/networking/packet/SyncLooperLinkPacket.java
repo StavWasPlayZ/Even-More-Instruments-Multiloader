@@ -1,7 +1,7 @@
 package com.cstav.evenmoreinstruments.networking.packet;
 
 import com.cstav.evenmoreinstruments.block.LooperLink;
-import com.cstav.evenmoreinstruments.util.LooperUtil;
+import com.cstav.evenmoreinstruments.util.looper.BlockLooperLinks;
 import com.cstav.genshinstrument.networking.IModPacket;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
@@ -14,7 +14,7 @@ import java.util.Optional;
  * Tells a client which looper a block instrument is paired to, as the client reads it to show the Record button.
  * Sent for every block instrument, EMI's and other mods'. NeoForge 21.1 can't sync attachments by itself.
  *
- * @see LooperUtil#syncLooperLink
+ * @see BlockLooperLinks#syncLooperLink
  */
 @SuppressWarnings("OptionalUsedAsFieldOrParameterType")
 public class SyncLooperLinkPacket implements IModPacket {
@@ -48,7 +48,7 @@ public class SyncLooperLinkPacket implements IModPacket {
         final BlockEntity be = player.level().getBlockEntity(pos);
 
         if (be != null) {
-            LooperUtil.storeLooperLink(be, looperPos.map(LooperLink::new).orElse(null));
+            BlockLooperLinks.storeLooperLink(be, looperPos.map(LooperLink::new).orElse(null));
         }
     }
 }

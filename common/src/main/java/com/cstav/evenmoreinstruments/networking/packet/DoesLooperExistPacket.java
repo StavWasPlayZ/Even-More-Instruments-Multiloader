@@ -2,7 +2,8 @@ package com.cstav.evenmoreinstruments.networking.packet;
 
 import com.cstav.evenmoreinstruments.block.blockentity.LooperBlockEntity;
 import com.cstav.evenmoreinstruments.networking.EMIPacketHandler;
-import com.cstav.evenmoreinstruments.util.LooperUtil;
+import com.cstav.evenmoreinstruments.util.looper.ItemLooperLinks;
+import com.cstav.evenmoreinstruments.util.looper.LooperUtil;
 import com.cstav.genshinstrument.networking.IModPacket;
 import com.cstav.genshinstrument.util.InstrumentEntityData;
 import net.minecraft.core.BlockPos;
@@ -69,7 +70,7 @@ public class DoesLooperExistPacket implements IModPacket {
         if (looperBE.getBlockPos().closerToCenterThan(player.position(), MAX_RECORD_DIST))
             return false;
 
-        LooperUtil.remLooperLink(instrumentItem);
+        ItemLooperLinks.remLooperLink(instrumentItem);
         return true;
     }
 

@@ -4,7 +4,8 @@ import com.cstav.evenmoreinstruments.client.KeyMappings;
 import com.cstav.evenmoreinstruments.networking.EMIPacketHandler;
 import com.cstav.evenmoreinstruments.networking.packet.DoesLooperExistPacket;
 import com.cstav.evenmoreinstruments.networking.packet.LooperRecordStatePacket;
-import com.cstav.evenmoreinstruments.util.LooperUtil;
+import com.cstav.evenmoreinstruments.util.looper.BlockLooperLinks;
+import com.cstav.evenmoreinstruments.util.looper.ItemLooperLinks;
 import com.cstav.genshinstrument.client.gui.screen.instrument.partial.InstrumentScreen;
 import com.cstav.genshinstrument.util.InstrumentEntityData;
 import net.fabricmc.api.EnvType;
@@ -86,7 +87,7 @@ public class LooperOverlayInjector {
     }
     private static boolean isItemPaired(final Player player) {
         final InteractionHand hand = InstrumentEntityData.getHand(player);
-        return (hand != null) && LooperUtil.hasLooperLink(player.getItemInHand(hand));
+        return (hand != null) && ItemLooperLinks.hasLooperLink(player.getItemInHand(hand));
     }
     @SuppressWarnings("resource")
     private static boolean isBlockPaired(final Player player) {
@@ -94,7 +95,7 @@ public class LooperOverlayInjector {
         if (instrumentBlockPos == null)
             return false;
 
-        return LooperUtil.hasLooperLink(player.level().getBlockEntity(instrumentBlockPos));
+        return BlockLooperLinks.hasLooperLink(player.level().getBlockEntity(instrumentBlockPos));
     }
 
     /**

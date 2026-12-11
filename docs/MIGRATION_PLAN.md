@@ -318,7 +318,9 @@ EMI's untyped NBT "mod tag" storage was replaced with typed, codec-backed data (
   replaces `SyncModTagPacket` and goes to every player tracking the block. EMI's own instruments also carry
   `LooperPos` in their chunk update tag. `PROTOCOL_VERSION` stays 2.0: no 6.2 release has shipped this protocol.
 - **API (plugin mods):** `LooperUtil`'s looper tag methods became `getLooperLink`/`hasLooperLink`/
-  `createLooperLink`/`remLooperLink`/`syncLooperLink`/`storeLooperLink`; `IModDataHelper`, `EMIMain.modTag`,
+  `createLooperLink`/`remLooperLink`/`syncLooperLink`/`storeLooperLink`, split into `ItemLooperLinks` and
+  `BlockLooperLinks`; these, `LooperUtil`, `LooperLink` (now in `block`) and the legacy readers (now in
+  `util.migration`) moved packages; `IModDataHelper`, `EMIMain.modTag`,
   `LooperBlockEntity.getLooperData`, `SyncModTagPacket` and `ModInstrumentBlockEntity.syncToClients` are gone;
   `ModDataComponents.LOOPER_TAG` is `LOOPER_LINK`.
 - **Tests:** `LooperLinkTest`, `LegacyBlockEntityDataTest` (unit); `LegacyDataTests` loads a fixture of every
