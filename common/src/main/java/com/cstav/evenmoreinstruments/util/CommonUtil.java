@@ -39,9 +39,12 @@ public class CommonUtil {
      * The {@code {X, Y, Z}} block position compound saved before 1.20.5
      */
     public static final Codec<BlockPos> LEGACY_BLOCK_POS_CODEC = RecordCodecBuilder.create((instance) -> instance.group(
-        Codec.INT.fieldOf("X").forGetter(BlockPos::getX),
-        Codec.INT.fieldOf("Y").forGetter(BlockPos::getY),
-        Codec.INT.fieldOf("Z").forGetter(BlockPos::getZ)
+        Codec.INT.fieldOf("X")
+            .forGetter(BlockPos::getX),
+        Codec.INT.fieldOf("Y")
+            .forGetter(BlockPos::getY),
+        Codec.INT.fieldOf("Z")
+            .forGetter(BlockPos::getZ)
     ).apply(instance, BlockPos::new));
     /**
      * Writes a block position as 1.20.5+ does, an int array. Reads that and {@link #LEGACY_BLOCK_POS_CODEC}.

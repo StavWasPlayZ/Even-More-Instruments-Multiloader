@@ -16,7 +16,7 @@ Run headless (no window):
 JAVA_HOME=$HOME/.jdks/temurin-21 ./gradlew :fabric:runGametest
 ```
 
-Exit code 0 and `All 90 required tests passed :)` in the log; JUnit report at
+Exit code 0 and `All 92 required tests passed :)` in the log; JUnit report at
 `fabric/build/gametest/report.xml`. The world is created in `fabric/build/gametest/`.
 Tests changing shared state (game rules, `/emirecord`) run in their own batches: since 1.21.5 tests are
 batched by test environment (`fabric/src/gametest/resources/data/evenmoreinstruments_gametest/test_environment`),
@@ -33,7 +33,7 @@ The log must show no `Parsing error` lines: the Create recipes and their advance
 | `LooperRecordDropTests` | The record drops when the looper is removed without a player, and once when a player breaks it |
 | `InstrumentTests` | Koto placement (both halves, facing, part; needs a floor and a free side); breaking either half removes both and drops one koto; keyboard stand gets a keyboard (taken only from a survival player's hand) and only opens with it, keeps it when turned and drops it when broken; the violin needs its bow |
 | `NbtRoundTripTests` | Looper (record, ticks, channel; also empty) survives save and load, saved at its root; EMI instruments' looper link saves as `LooperPos` and reaches a client copy through the update tag; another mod's block entity (a barrel) keeps its link in the `evenmoreinstruments:looper_link` attachment; the player's recording state is not saved; a looper saved before records existed keeps its footage as `LegacyChannel` through saves and burns it into an inserted writable record |
-| `RecordCommandTests` | `/emirecord burn` sets `BurnedMedia`, also on a record in the off hand, and its errors (no record, stack of 2, already burned, unknown id); `save` rejects EMI's namespace and dots, and stores a copy of the record's channel; `remove` refuses `../` paths; every error message encodes with the component codec, as system chat sends it to a remote player |
+| `RecordCommandTests` | `/emirecord burn` sets `BurnedMedia`, also on a record in the off hand, and its errors (no record, stack of 2, already burned, unknown id); `save` rejects EMI's namespace and dots, and stores a copy of the record's channel; `save` writes the old file format, and an old `generated/` file loads; `remove` refuses `../` paths; every error message encodes with the component codec, as system chat sends it to a remote player |
 | `LegacyDataTests` | Data saved on 1.20.1, as 1.20.5's data fixer hands it over: a record's `Channel` and `BurnedMedia` move from `custom_data` into components (other custom data kept, empty `custom_data` dropped, the burned record stops stacking); a looper adapter's selection moves with its `{X, Y, Z}` positions; an instrument's legacy looper tag is read and removed; a looper saved with a 1.20.1 item record (byte `Count`, `tag`) loads it through the data fixer with its channel. Data saved before 6.2, from SNBT fixtures: the 1.21.1 `looper_tag` item shape and record item; an instrument block's looper link from Fabric's root key (int array and `{X, Y, Z}`), `NeoForgeData`, `ForgeData` and the NeoForge donor's attachment, saved back as `LooperPos` only; another mod's block entity's link from each of those four locations into the attachment, and its current link kept over an old one; loopers from Fabric's root key, `NeoForgeData` and `ForgeData`, with 1.21.1 and 1.20.1 records and the 1.21.11 port's `RecordDataVersion`, saved back at the root; a looper saved on 1.21.1 (no `RecordDataVersion`), or with an older `RecordDataVersion` at its root, has its record fixed from 1.21.1 (a JSON-string name) and resaves it with the current data version |
 | `RecordItemTests` | Record insertion advancements; record cloning recipe (one of each, burned record given back, nothing else in the grid); writable record stack sizes; inspecting a writable record (glint, name, stack size) adds no component |
 | `RecipeTests` | Every EMI recipe loads from `data/evenmoreinstruments/recipe/` by id, and each crafting recipe makes one of its item (the expected id-to-item table is written out in the test); the record cloning recipe is a `RecordCloningRecipe`; the Create recipes don't load without Create; EMI loads no recipe the table doesn't list; every ingredient of every loaded EMI recipe matches at least one item (a tag that exists only as a block tag matches none; since 1.21.2 such a recipe is not placeable) |
@@ -340,6 +340,41 @@ PORT_TESTING section 3 rows applied to 1.21.11:
 - Also: the 1.21.5 removal split (`preRemoveSideEffects`/`affectNeighborsAfterRemoval`): record and keyboard drops,
   double-block removal by break, `/setblock`, `destroy` and explosion; sealed `InteractionResult`: every `useon` row.
 - Not applied: sound engine (unchanged; sound locations checked in E2), a new loader.
+
+### Typed data results (1.21.11)
+
+Run 2026-12-06 (automated, no human) with `tools/test-driver` on the `typed-channel/1.21.11` build, Fabric only, GI
+5.2 from Maven local, client on workspace 8 with game audio on the `gi_test` null sink. Old world: a copy of the
+Fabric `EMI Old` world made with the `port/1.21.1` build (see the 1.21.1 typed data results), so a 1.21.1 port
+world (root `evenmoreinstruments` key, no `RecordDataVersion`) upgraded straight to 1.21.11. The 1.21.11 port's own
+layout (`RecordDataVersion` in the old locations) is covered by `LegacyDataTests`' fixtures only.
+
+| Check | Fabric |
+|---|---|
+| Old world loads and plays the same | PASS - L at its root with `RecordDataVersion`, 4 guitar notes, `RepeatTick` 40, plays; the stand saves `LooperPos` only and the client's copy has the link |
+| Link a keyboard and record | PASS - the migrated link records 3 notes into L2; the stand unpairs |
+| Playback, relog | PASS - both loopers keep their notes after `disconnect` and reload |
+| Break and replace | PASS - breaking a looper drops its record |
+| Two clients on a dev server | not run (done on 1.21.1) |
+
+NeoForge re-run (2026-12-06, automated): a NeoForge `EMI Old NF` world made with the `port/1.21.11` builds (EMI
+`63c03d0`, GI `1f8e967`, from `git archive` snapshots): looper L at `0 -60 0` with 4 guitar notes recorded through a
+paired guitar (`RepeatTick` 60), L2 at `3 -60 0` with an empty writable record, a keyboard stand at `3 -60 3` paired
+to L2 with the adapter (`NeoForgeData.evenmoreinstruments.looper`), a guitar paired to L2 in the hotbar
+(`looper_tag` as custom data), and a chest with a written record (2 guitar notes), `record_johnny` and an empty
+record. All loopers saved in `NeoForgeData` with `RecordDataVersion` 4671. Then opened with the typed build:
+
+| Check | NeoForge |
+|---|---|
+| Old world loads and plays the same | PASS - L at its root, 4 guitar notes, `RepeatTick` 60, plays notes 0, 2+4, 7 in the recorded order; chest records unchanged |
+| Link survives | PASS - the stand saves `LooperPos:[I;3,-60,0]` only and the client has the link; recording 3 notes from it fills L2 and unpairs it; the hotbar guitar's `looper_tag` reads as `LooperLink` and shows the Record button |
+| Playback, relog | PASS - all loopers keep their notes and play after `disconnect` and reload |
+| `/setblock` and `/give` with the new shapes | PASS - a looper with `Record` plays, a stand with `LooperPos` links, `/give` with `looper_tag={pos:[I;...]}` gives a paired guitar |
+| Two clients on a dev server (the port world copied as the `nogui` NeoForge server's world) | PASS - both clients get the migrated stand link and hear L; Alice records through the stand, Bob hears L2 and sees the link removed; Alice pairs the stand to a `/setblock` looper and Bob's client gets the link (`SyncLooperLinkPacket`) |
+
+Finding: a migrated looper keeps `NeoForgeData: {RecordDataVersion: 4671}` after saving and reloading.
+`LooperBlockEntity.LEGACY_KEYS` doesn't list `RecordDataVersion`, so `dropLegacyData` leaves it behind (harmless: the
+root `Record` wins on load).
 
 ### Findings from the agentic run
 

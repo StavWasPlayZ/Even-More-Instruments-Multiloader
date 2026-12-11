@@ -56,5 +56,5 @@
     ],
     "RepeatTick": 302,
     "InstrumentId": "genshinstrument:vintage_lyre",
-    "Writable": 0
+    "Writable": false
 }

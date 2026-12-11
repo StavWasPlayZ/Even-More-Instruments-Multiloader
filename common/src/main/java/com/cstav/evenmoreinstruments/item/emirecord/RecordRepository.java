@@ -11,8 +11,6 @@ import dev.architectury.registry.ReloadListenerRegistry;
 import dev.architectury.utils.GameInstance;
 import net.minecraft.util.FileUtil;
 import net.minecraft.IdentifierException;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtOps;
 import net.minecraft.resources.FileToIdConverter;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
@@ -37,22 +35,22 @@ import java.util.stream.Stream;
 
 public class RecordRepository {
     // idk if thread safety is important here, idk how minecraft handles data loading. better be safe than sorry.
-    private static final ConcurrentHashMap<Identifier, CompoundTag> RECORDS = new ConcurrentHashMap<>();
+    private static final ConcurrentHashMap<Identifier, RecordChannel> RECORDS = new ConcurrentHashMap<>();
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final String RECORDS_DIR = "records";
     private static final String DATA_DIR = EMIMain.MODID+"/"+RECORDS_DIR;
     private static final List<String> DATA_DIR_PATH = List.of(EMIMain.MODID, RECORDS_DIR);
 
-    public static Optional<CompoundTag> getRecord(final Identifier loc) {
+    public static Optional<RecordChannel> getRecord(final Identifier loc) {
         return RECORDS.containsKey(loc)
-            ? Optional.of(RECORDS.get(loc).copy())
+            ? Optional.of(RECORDS.get(loc))
             : tryGetRecordFromGen(loc);
     }
     public static Set<Identifier> getRecords() {
         return Collections.unmodifiableSet(RECORDS.keySet());
     }
 
-    private static Optional<CompoundTag> tryGetRecordFromGen(final Identifier loc) {
+    private static Optional<RecordChannel> tryGetRecordFromGen(final Identifier loc) {
         try {
             final Path file = getRecordPath(loc, true);
 
@@ -62,7 +60,7 @@ public class RecordRepository {
                 return Optional.empty();
             }
 
-            return Optional.of(RECORDS.get(loc).copy());
+            return Optional.ofNullable(RECORDS.get(loc));
         } catch (Exception e) {
             return Optional.empty();
         }
@@ -95,9 +93,16 @@ public class RecordRepository {
         RECORDS.clear();
         records.forEach(RecordRepository::loadRecord);
     }
+    /**
+     * Reads a record file in {@link RecordChannel#CODEC}'s format, which is the one every EMI version wrote
+     */
     private static void loadRecord(final Identifier loc, final JsonElement channelObj) {
-        RECORDS.put(loc, (CompoundTag) JsonOps.INSTANCE.convertTo(NbtOps.INSTANCE, channelObj));
-        LOGGER.info("Successfully loaded burned record {}", loc);
+        RecordChannel.CODEC.parse(JsonOps.INSTANCE, channelObj)
+            .resultOrPartial((error) -> LOGGER.error("Failed to load burned record {}: {}", loc, error))
+            .ifPresent((channel) -> {
+                RECORDS.put(loc, channel);
+                LOGGER.info("Successfully loaded burned record {}", loc);
+            });
     }
 
 
@@ -126,20 +131,21 @@ public class RecordRepository {
         return records;
     }
 
-    public static void saveRecord(final Identifier name, final CompoundTag channel) throws IOException {
+    public static void saveRecord(final Identifier name, final RecordChannel channel) throws IOException {
         final Path path = getRecordPath(name, false);
         Files.createDirectories(path.getParent());
 
-        try (final FileWriter outStream = new FileWriter(path.toFile())) {
-            final JsonElement jsonData = NbtOps.INSTANCE.convertTo(JsonOps.INSTANCE, channel);
+        final JsonElement jsonData = RecordChannel.CODEC.encodeStart(JsonOps.INSTANCE, channel)
+            .getOrThrow(IOException::new);
 
+        try (final FileWriter outStream = new FileWriter(path.toFile())) {
             final Gson gson = new GsonBuilder()
                 .setPrettyPrinting()
                 .create();
             gson.toJson(jsonData, outStream);
         }
 
-        RECORDS.put(name, channel.copy());
+        RECORDS.put(name, channel);
     }
 
     public static void removeRecord(final Identifier name) throws IOException {

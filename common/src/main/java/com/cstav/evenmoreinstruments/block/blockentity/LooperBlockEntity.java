@@ -2,11 +2,12 @@ package com.cstav.evenmoreinstruments.block.blockentity;
 
 import com.cstav.evenmoreinstruments.block.LooperBlock;
 import com.cstav.evenmoreinstruments.block.ModBlocks;
-import com.cstav.evenmoreinstruments.block.util.WritableNoteType;
 import com.cstav.evenmoreinstruments.gamerule.ModGameRules;
 import com.cstav.evenmoreinstruments.item.ModItems;
 import com.cstav.evenmoreinstruments.item.component.ModDataComponents;
 import com.cstav.evenmoreinstruments.item.emirecord.EMIRecordItem;
+import com.cstav.evenmoreinstruments.item.emirecord.RecordChannel;
+import com.cstav.evenmoreinstruments.item.emirecord.RecordedNote;
 import com.cstav.evenmoreinstruments.networking.EMIPacketHandler;
 import com.cstav.evenmoreinstruments.networking.packet.LooperPlayStatePacket;
 import com.cstav.evenmoreinstruments.util.LooperRecordEntityData;
@@ -25,7 +26,6 @@ import com.mojang.logging.LogUtils;
 import dev.architectury.event.events.common.PlayerEvent;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -47,7 +47,6 @@ import java.util.HashSet;
 import java.util.Optional;
 import java.util.UUID;
 
-import static com.cstav.evenmoreinstruments.item.emirecord.EMIRecordItem.*;
 
 public class LooperBlockEntity extends BlockEntity implements ContainerSingleItem {
     private static final Logger LOGGER = LogUtils.getLogger();
@@ -115,9 +114,19 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
         channel = isRecordIn() ? LooperChannel.fromRecord(recordIn).orElse(null) : null;
     }
 
+    /**
+     * Writes the channel's pending changes into the inserted record
+     */
+    private void flushChannel() {
+        if (channel != null) {
+            channel.flush();
+        }
+    }
+
     @Override
     protected void saveAdditional(@NotNull ValueOutput output) {
         super.saveAdditional(output);
+        flushChannel();
 
         output.putInt(TICKS_TAG, ticks);
         output.putBoolean(RECORDING_TAG, recording);
@@ -171,8 +180,8 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
      * @return The footage as a record channel, if this looper has any
      * @see LegacyFootage
      */
-    public Optional<CompoundTag> takeLegacyChannel() {
-        final Optional<CompoundTag> channel = legacyFootage.take();
+    public Optional<RecordChannel> takeLegacyChannel() {
+        final Optional<RecordChannel> channel = legacyFootage.take();
         setChanged();
         return channel;
     }
@@ -187,6 +196,7 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
 
     @Override
     public @NotNull ItemStack getTheItem() {
+        flushChannel();
         return recordIn;
     }
 
@@ -214,6 +224,7 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
         if (!isRecordIn() || pAmount <= 0)
             return ItemStack.EMPTY;
 
+        flushChannel();
         final ItemStack prev = recordIn;
         recordIn = ItemStack.EMPTY;
         // The record leaves with its footage; nothing may write to it anymore
@@ -333,6 +344,8 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
         setRepeatTick(getTicks());
         setRecording(false);
         setWritable(false);
+        // The record now holds the whole recording
+        flushChannel();
 
         setTicks(0);
 
@@ -453,61 +466,43 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
             return;
 
         getChannel().ifPresent((channel) -> {
-            final Identifier instrumentId = channel.instrumentId();
-            channel.notesAt(getTicks()).forEach((note) -> playNote(note, instrumentId));
+            // A channel without an instrument was never recorded into; only hand-made records lack it
+            channel.instrumentId().ifPresent((instrumentId) ->
+                channel.notesAt(getTicks()).forEach((note) -> playNote(note, instrumentId))
+            );
 
             incrementTick();
         });
     }
-    private void playNote(final CompoundTag note, final Identifier instrumentId) {
+    private void playNote(final RecordedNote note, final Identifier instrumentId) {
         try {
-            // Acquire note type
-            final WritableNoteType noteType;
-            final String rawNoteType = note.getStringOr(NOTE_TYPE, "");
-
-            // Support for older versions
-            if (rawNoteType.isEmpty()) {
-                noteType = WritableNoteType.REGULAR;
-            } else {
-                noteType = WritableNoteType.valueOf(rawNoteType);
-            }
-
-            switch (noteType) {
-                case REGULAR:
-                    playNoteSound(note, instrumentId);
-                    break;
-                case HELD:
-                    playHeldSound(note, instrumentId);
-                    break;
+            switch (note.type()) {
+                case TAPPED -> playNoteSound(note, instrumentId);
+                case HELD -> playHeldSound(note, instrumentId);
             }
         } catch (Exception e) {
             LOGGER.error("Attempted to play a looper note at {}, but met with an exception", getBlockPos(), e);
         }
     }
 
-    protected void playNoteSound(final CompoundTag noteTag, final Identifier instrumentId) {
-        final NoteSoundMetadata meta = metaFromNoteTag(noteTag, instrumentId);
-
-        final Identifier soundLocation = Identifier.parse(noteTag.getStringOr(SOUND_TYPE_TAG, ""));
-        final int soundIndex = noteTag.getIntOr(SOUND_INDEX_TAG, 0);
+    protected void playNoteSound(final RecordedNote note, final Identifier instrumentId) {
+        final NoteSoundMetadata meta = metaFromNote(note, instrumentId);
 
         //noinspection DataFlowIssue
         NoteSoundPacketUtil.sendPlayNotePackets(
             level,
-            NoteSoundRegistrar.getSounds(soundLocation)[soundIndex],
+            NoteSoundRegistrar.getSounds(note.soundType())[note.soundIndex()],
             meta
         );
 
         triggerEmitNoteParticle(meta.pitch());
     }
-    protected void playHeldSound(final CompoundTag noteTag, final Identifier instrumentId) {
-        final NoteSoundMetadata meta = metaFromNoteTag(noteTag, instrumentId);
+    protected void playHeldSound(final RecordedNote note, final Identifier instrumentId) {
+        final NoteSoundMetadata meta = metaFromNote(note, instrumentId);
+        final HeldNoteSound sound = HeldNoteSoundRegistrar.getSounds(note.soundType())[note.soundIndex()];
 
-        final Identifier soundLocation = Identifier.parse(noteTag.getStringOr(SOUND_TYPE_TAG, ""));
-        final int soundIndex = noteTag.getIntOr(SOUND_INDEX_TAG, 0);
-        final HeldNoteSound sound = HeldNoteSoundRegistrar.getSounds(soundLocation)[soundIndex];
-
-        final HeldSoundPhase phase = HeldSoundPhase.valueOf(noteTag.getStringOr(HELD_PHASE, ""));
+        final HeldSoundPhase phase = note.heldPhase()
+            .orElseThrow(() -> new IllegalStateException("Held note without a phase: " + note));
 
         HeldNoteSoundPacketUtil.sendPlayNotePackets(
             level, sound,
@@ -523,11 +518,11 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
         }
     }
 
-    protected NoteSoundMetadata metaFromNoteTag(final CompoundTag noteTag, final Identifier instrumentId) {
+    protected NoteSoundMetadata metaFromNote(final RecordedNote note, final Identifier instrumentId) {
         return new NoteSoundMetadata(
             getBlockPos(),
-            noteTag.getIntOr(PITCH_TAG, 0),
-            LooperChannel.fromStoredVolume(noteTag.getFloatOr(VOLUME_TAG, 0)),
+            note.pitch(),
+            note.noteVolume(),
             instrumentId, Optional.empty()
         );
     }
@@ -540,15 +535,15 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
 
     @SuppressWarnings("DataFlowIssue")
     public void popRecord() {
-        if (recordIn.is(ModItems.RECORD_WRITABLE.get())) {
-            // Record ejected while the player is writing to the record; remove notes
-            if (isWritable()) {
-                requireChannel().clearNotes();
-            }
-            // Empty record; empty data.
-            if (!hasFootage()) {
-                recordIn.remove(ModDataComponents.CHANNEL.get());
-            }
+        final boolean writableRecord = recordIn.is(ModItems.RECORD_WRITABLE.get());
+        // Record ejected while the player is writing to the record; remove notes
+        if (writableRecord && isWritable()) {
+            requireChannel().clearNotes();
+        }
+        flushChannel();
+        // Empty record; empty data.
+        if (writableRecord && !hasFootage()) {
+            recordIn.remove(ModDataComponents.CHANNEL.get());
         }
 
         stopAndClearHeldSounds();

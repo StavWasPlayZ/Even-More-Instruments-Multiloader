@@ -1,0 +1,21 @@
+{
+  "InstrumentId": "genshinstrument:windsong_lyre",
+  "Notes": [
+    {
+      "Pitch": 1,
+      "SoundIndex": 3,
+      "SoundType": "genshinstrument:windsong_lyre",
+      "Timestamp": 0,
+      "Volume": 1.0
+    },
+    {
+      "Pitch": 1,
+      "SoundIndex": 5,
+      "SoundType": "genshinstrument:windsong_lyre",
+      "Timestamp": 9,
+      "Volume": 0.25
+    }
+  ],
+  "RepeatTick": 10,
+  "Writable": 0
+}
