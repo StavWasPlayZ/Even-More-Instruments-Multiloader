@@ -2,8 +2,10 @@ package com.cstav.evenmoreinstruments.util.migration;
 
 import com.cstav.evenmoreinstruments.block.blockentity.LooperBlockEntity;
 import com.cstav.evenmoreinstruments.item.emirecord.EMIRecordItem;
+import com.cstav.evenmoreinstruments.item.emirecord.RecordChannel;
 import com.cstav.evenmoreinstruments.util.CommonUtil;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 
 import java.util.Map;
@@ -43,7 +45,7 @@ public final class LegacyLooperMigration {
      *                   and the footage is taken out of it.
      * @return The footage as a record channel, to be burned into a record. Empty if the looper isn't a legacy one.
      */
-    public static Optional<CompoundTag> migrate(final CompoundTag looperData) {
+    public static Optional<RecordChannel> migrate(final CompoundTag looperData) {
         if (!looperData.contains("channel", Tag.TAG_COMPOUND))
             return Optional.empty();
 
@@ -64,6 +66,6 @@ public final class LegacyLooperMigration {
             .filter((key) -> !key.equals(EMIRecordItem.CHANNEL_TAG))
             .forEach((key) -> looperData.put(key, converted.get(key)));
 
-        return Optional.of(channel);
+        return RecordChannel.CODEC.parse(NbtOps.INSTANCE, channel).result();
     }
 }

@@ -40,5 +40,5 @@
     ],
     "RepeatTick": 166,
     "InstrumentId": "evenmoreinstruments:violin",
-    "Writable": 0
+    "Writable": false
 }

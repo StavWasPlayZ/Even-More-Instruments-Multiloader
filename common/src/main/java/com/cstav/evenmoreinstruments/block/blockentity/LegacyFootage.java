@@ -1,7 +1,9 @@
 package com.cstav.evenmoreinstruments.block.blockentity;
 
+import com.cstav.evenmoreinstruments.item.emirecord.RecordChannel;
 import com.cstav.evenmoreinstruments.util.migration.LegacyLooperMigration;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Optional;
@@ -16,23 +18,24 @@ public final class LegacyFootage {
      */
     public static final String TAG = "LegacyChannel";
 
-    private @Nullable CompoundTag channel;
+    private @Nullable RecordChannel channel;
 
-    void set(final @Nullable CompoundTag channel) {
+    void set(final @Nullable RecordChannel channel) {
         this.channel = channel;
     }
 
     void save(final CompoundTag tag) {
         if (channel != null) {
-            tag.put(TAG, channel.copy());
+            RecordChannel.CODEC.encodeStart(NbtOps.INSTANCE, channel)
+                .ifSuccess((channelTag) -> tag.put(TAG, channelTag));
         }
     }
 
     /**
      * @return The footage as a record channel, if there is any; the looper no longer holds it after
      */
-    Optional<CompoundTag> take() {
-        final Optional<CompoundTag> taken = Optional.ofNullable(channel);
+    Optional<RecordChannel> take() {
+        final Optional<RecordChannel> taken = Optional.ofNullable(channel);
         channel = null;
         return taken;
     }

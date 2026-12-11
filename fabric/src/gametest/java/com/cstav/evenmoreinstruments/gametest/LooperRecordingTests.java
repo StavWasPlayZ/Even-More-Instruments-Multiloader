@@ -7,7 +7,7 @@ import com.cstav.evenmoreinstruments.block.blockentity.LooperBlockEntity;
 import com.cstav.evenmoreinstruments.gamerule.ModGameRules;
 import com.cstav.evenmoreinstruments.item.ModItems;
 import com.cstav.evenmoreinstruments.item.component.ModDataComponents;
-import com.cstav.evenmoreinstruments.item.emirecord.EMIRecordItem;
+import com.cstav.evenmoreinstruments.item.emirecord.RecordChannel;
 import com.cstav.evenmoreinstruments.item.emirecord.WritableRecordItem;
 import com.cstav.evenmoreinstruments.networking.packet.LooperRecordStatePacket;
 import com.cstav.evenmoreinstruments.networking.packet.LooperUnplayablePacket;
@@ -21,8 +21,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -133,13 +131,14 @@ public class LooperRecordingTests implements FabricGameTest {
 
             setRecording(player, false);
 
-            final CompoundTag channel = lbe.getChannel().orElseThrow().tag();
-            check(noteCount(lbe) == 5, "expected 5 recorded notes, got " + noteCount(lbe));
-            check(GUITAR_ID.toString().equals(channel.getString(EMIRecordItem.INSTRUMENT_ID_TAG)), "wrong InstrumentId");
-            check(!channel.getBoolean(EMIRecordItem.WRITABLE_TAG), "record still writable");
-            check(channel.contains(EMIRecordItem.REPEAT_TICK_TAG, Tag.TAG_INT) && lbe.getRepeatTick() > 0, "RepeatTick not set");
-
+            // Stopping writes the recording into the record
             final ItemStack record = lbe.getItem(0);
+            final RecordChannel channel = record.get(ModDataComponents.CHANNEL.get());
+            check(channel != null && channel.notes().size() == 5, "expected 5 recorded notes in the record, got " + channel);
+            check(channel.instrumentId().equals(Optional.of(GUITAR_ID)), "wrong InstrumentId");
+            check(!channel.writable(), "record still writable");
+            check(channel.repeatTick().isPresent() && lbe.getRepeatTick() > 0, "RepeatTick not set");
+
             check(((WritableRecordItem) record.getItem()).isBurned(record), "record not burned");
 
             check(helper.getBlockState(LOOPER).getValue(LooperBlock.PLAYING), "looper not playing after recording");

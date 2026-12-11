@@ -29,5 +29,5 @@
     ],
     "RepeatTick": 155,
     "InstrumentId": "evenmoreinstruments:trombone",
-    "Writable": 0
+    "Writable": false
 }

@@ -124,5 +124,5 @@
     ],
     "RepeatTick": 462,
     "InstrumentId": "genshinstrument:windsong_lyre",
-    "Writable": 0
+    "Writable": false
 }

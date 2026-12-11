@@ -6,7 +6,8 @@ import com.cstav.evenmoreinstruments.block.blockentity.LooperBlockEntity;
 import com.cstav.evenmoreinstruments.block.util.WritableNoteType;
 import com.cstav.evenmoreinstruments.item.ModItems;
 import com.cstav.evenmoreinstruments.item.component.ModDataComponents;
-import com.cstav.evenmoreinstruments.item.emirecord.EMIRecordItem;
+import com.cstav.evenmoreinstruments.item.emirecord.RecordChannel;
+import com.cstav.evenmoreinstruments.item.emirecord.RecordedNote;
 import com.cstav.evenmoreinstruments.item.emirecord.RecordRepository;
 import com.cstav.genshinstrument.sound.registrar.HeldNoteSoundRegistrar;
 import com.cstav.genshinstrument.sound.registrar.NoteSoundRegistrar;
@@ -15,9 +16,6 @@ import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -53,18 +51,17 @@ public class BurnedRecordTests implements FabricGameTest {
     public void builtInRecordNotesExist(final GameTestHelper helper) {
         for (final String name : BUILT_IN) {
             final ResourceLocation id = EMIMain.loc(name);
-            final Optional<CompoundTag> channel = RecordRepository.getRecord(id);
+            final Optional<RecordChannel> channel = RecordRepository.getRecord(id);
             check(channel.isPresent(), "built-in record " + id + " not loaded");
 
-            final ListTag notes = channel.get().getList(EMIRecordItem.NOTES_TAG, Tag.TAG_COMPOUND);
+            final List<RecordedNote> notes = channel.get().notes();
             check(!notes.isEmpty(), id + " has no notes");
 
-            for (final Tag rawNote : notes) {
-                final CompoundTag note = (CompoundTag) rawNote;
-                final ResourceLocation soundType = ResourceLocation.parse(note.getString(EMIRecordItem.SOUND_TYPE_TAG));
-                final int index = note.getInt(EMIRecordItem.SOUND_INDEX_TAG);
+            for (final RecordedNote note : notes) {
+                final ResourceLocation soundType = note.soundType();
+                final int index = note.soundIndex();
 
-                final Object[] sounds = WritableNoteType.HELD.name().equals(note.getString(EMIRecordItem.NOTE_TYPE))
+                final Object[] sounds = (note.type() == WritableNoteType.HELD)
                     ? HeldNoteSoundRegistrar.getSounds(soundType)
                     : NoteSoundRegistrar.getSounds(soundType);
 
