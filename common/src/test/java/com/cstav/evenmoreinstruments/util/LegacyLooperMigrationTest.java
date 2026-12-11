@@ -12,7 +12,7 @@ import java.util.Map;
 import static java.util.Map.entry;
 import static org.junit.jupiter.api.Assertions.*;
 
-class LooperUtilTest {
+class LegacyLooperMigrationTest {
 
     @Test
     void legacyLooperGivesUpItsFootage() {
@@ -35,7 +35,7 @@ class LooperUtilTest {
         looperData.putInt("ticks", 3);
         looperData.putBoolean("recording", false);
 
-        final CompoundTag migrated = LooperUtil.migrateLegacyLooper(looperData).orElseThrow();
+        final CompoundTag migrated = LegacyLooperMigration.migrate(looperData).orElseThrow();
 
         final CompoundTag expectedNote = new CompoundTag();
         expectedNote.putInt(EMIRecordItem.PITCH_TAG, 2);
@@ -64,13 +64,13 @@ class LooperUtilTest {
         final CompoundTag looperData = new CompoundTag();
         looperData.putInt(LooperBlockEntity.TICKS_TAG, 3);
 
-        assertTrue(LooperUtil.migrateLegacyLooper(looperData).isEmpty());
+        assertTrue(LegacyLooperMigration.migrate(looperData).isEmpty());
         assertEquals(1, looperData.size(), "Reading doesn't change a current looper");
     }
 
     @Test
     void legacyMapperCoversTheOldLooperKeys() throws ReflectiveOperationException {
-        final Field field = LooperUtil.class.getDeclaredField("LOOPER_LEGACY_MAPPER");
+        final Field field = LegacyLooperMigration.class.getDeclaredField("LOOPER_LEGACY_MAPPER");
         field.setAccessible(true);
 
         assertEquals(Map.ofEntries(

@@ -2,6 +2,7 @@ package com.cstav.evenmoreinstruments.gametest;
 
 import com.cstav.evenmoreinstruments.EMIMain;
 import com.cstav.evenmoreinstruments.block.ModBlocks;
+import com.cstav.evenmoreinstruments.block.blockentity.LegacyLooperData;
 import com.cstav.evenmoreinstruments.block.blockentity.LooperBlockEntity;
 import com.cstav.evenmoreinstruments.block.blockentity.ModInstrumentBlockEntity;
 import com.cstav.evenmoreinstruments.gamerule.ModGameRules;
@@ -448,12 +449,12 @@ public class LegacyDataTests {
     }
 
     /**
-     * NeoForge drops {@link LooperBlockEntity#LEGACY_KEYS} from the looper's persistent data,
+     * NeoForge drops {@link LegacyLooperData#LEGACY_KEYS} from the looper's persistent data,
      * which a Fabric GameTest can't load: check that they cover all of {@code oldData}'s
      */
     private static void checkNeoForgeDataDropped(final String oldData) {
         final CompoundTag neoForgeData = parse(oldData).getCompoundOrEmpty(LegacyBlockEntityData.NEOFORGE_DATA_TAG);
-        LooperBlockEntity.LEGACY_KEYS.forEach(neoForgeData::remove);
+        LegacyLooperData.LEGACY_KEYS.forEach(neoForgeData::remove);
         check(neoForgeData.isEmpty(), "old looper data left in NeoForge's persistent data: " + neoForgeData);
     }
 

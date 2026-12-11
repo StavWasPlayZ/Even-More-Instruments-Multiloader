@@ -3,6 +3,7 @@ package com.cstav.evenmoreinstruments.gametest;
 import com.cstav.evenmoreinstruments.EMIMain;
 import com.cstav.evenmoreinstruments.block.LooperBlock;
 import com.cstav.evenmoreinstruments.block.ModBlocks;
+import com.cstav.evenmoreinstruments.block.blockentity.LegacyFootage;
 import com.cstav.evenmoreinstruments.block.blockentity.LooperBlockEntity;
 import com.cstav.evenmoreinstruments.block.blockentity.LooperChannel;
 import com.cstav.evenmoreinstruments.block.blockentity.ModInstrumentBlockEntity;
@@ -81,7 +82,7 @@ public class NbtRoundTripTests {
         lbe.setTicks(7);
 
         final CompoundTag saved = lbe.saveWithFullMetadata(helper.getLevel().registryAccess());
-        check(!saved.contains(LooperBlockEntity.RECORD_TAG) && !saved.contains(LooperBlockEntity.LEGACY_CHANNEL_TAG),
+        check(!saved.contains(LooperBlockEntity.RECORD_TAG) && !saved.contains(LegacyFootage.TAG),
             "empty looper saved a record: " + saved);
 
         final LooperBlockEntity loaded = (LooperBlockEntity) reload(lbe);
@@ -133,7 +134,7 @@ public class NbtRoundTripTests {
 
         // Kept through saves until a record takes it
         final CompoundTag saved = reload(lbe).saveWithFullMetadata(helper.getLevel().registryAccess());
-        final CompoundTag channel = saved.getCompoundOrEmpty(LooperBlockEntity.LEGACY_CHANNEL_TAG);
+        final CompoundTag channel = saved.getCompoundOrEmpty(LegacyFootage.TAG);
 
         check((channel.get(EMIRecordItem.WRITABLE_TAG) instanceof ByteTag) && !channel.getBooleanOr(EMIRecordItem.WRITABLE_TAG, false),
             "migrated channel not marked unwritable: " + channel);
@@ -154,7 +155,7 @@ public class NbtRoundTripTests {
         check(lbe.getRepeatTick() == LEGACY_REPEAT_TICK, "legacy RepeatTick lost");
         check(helper.getBlockState(LOOPER).getValue(LooperBlock.PLAYING), "looper not playing the migrated footage");
         check(lbe.takeLegacyChannel().isEmpty(), "looper still legacy after the migration");
-        check(!lbe.saveWithFullMetadata(helper.getLevel().registryAccess()).contains(LooperBlockEntity.LEGACY_CHANNEL_TAG),
+        check(!lbe.saveWithFullMetadata(helper.getLevel().registryAccess()).contains(LegacyFootage.TAG),
             "looper still saves its legacy footage");
         helper.succeed();
     }
