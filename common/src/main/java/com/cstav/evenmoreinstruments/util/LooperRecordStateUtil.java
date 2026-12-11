@@ -29,8 +29,12 @@ public class LooperRecordStateUtil {
     @SuppressWarnings("resource")
     public static void handleBlock(ServerPlayer player, boolean recording) {
         final BlockPos instrumentBlockPos = InstrumentEntityData.getBlockPos(player);
-        final BlockEntity instrumentBlock = (instrumentBlockPos == null) ? null : player.level().getBlockEntity(instrumentBlockPos);
-        final Optional<LooperLink> link = (instrumentBlock == null) ? Optional.empty() : LooperUtil.getLooperLink(instrumentBlock);
+        final BlockEntity instrumentBlock = (instrumentBlockPos == null)
+            ? null
+            : player.level().getBlockEntity(instrumentBlockPos);
+        final Optional<LooperLink> link = (instrumentBlock == null)
+            ? Optional.empty()
+            : LooperUtil.getLooperLink(instrumentBlock);
 
         if (!recording && recordsToOtherLooper(player, link)) {
             stopFromPlayerData(player);
@@ -41,7 +45,6 @@ public class LooperRecordStateUtil {
         if (ServerUtil.isMaliciousPos(player, link.get().pos()))
             return;
 
-        // Unpairing tells the clients
         final LooperBlockEntity lbe = LooperUtil.getFromBlockInstrument(player.level(), instrumentBlock);
         if (lbe == null) {
             notifyLooperUnplayable(player);

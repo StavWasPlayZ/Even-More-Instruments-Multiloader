@@ -10,20 +10,6 @@ import net.minecraft.world.level.storage.ValueInput;
 import java.util.List;
 import java.util.Optional;
 
-/**
- * Where EMI saved block entity data before 6.2 typed it. Read once as a block entity loads; the next save
- * writes the current layout only.
- * <ul>
- *     <li>Fabric (1.20.1, the 1.21.1 donor and port): an {@code evenmoreinstruments} compound at the root,
- *     holding the looper's data or an instrument's {@code looper} tag</li>
- *     <li>NeoForge port: {@code NeoForgeData}, the looper's data at its root and an instrument's
- *     {@code looper} tag under {@code evenmoreinstruments}</li>
- *     <li>Forge 1.20.1 and the NeoForge donor: {@code ForgeData}, laid out as {@code NeoForgeData}</li>
- *     <li>The NeoForge donor: an instrument's {@code looper} tag in its {@code evenmoreinstruments:mod_tag}
- *     attachment</li>
- * </ul>
- * Block positions in them may be {@code {X, Y, Z}} compounds, from before 1.20.5.
- */
 public final class LegacyBlockEntityData {
     private LegacyBlockEntityData() {}
 
@@ -95,7 +81,10 @@ public final class LegacyBlockEntityData {
 
     /**
      * Moves a block instrument's old looper link into its {@code evenmoreinstruments:looper_link} attachment,
-     * unless it holds one already. For block entities of other mods, which EMI reaches only through a mixin.
+     * unless it holds one already.
+     * <p>
+     * Made for block entities of other mods.
+     *
      * @param tag The old locations, see {@link #readLegacyRoot}
      */
     public static void migrateFabricLooperLink(final BlockEntity blockEntity, final CompoundTag tag) {
