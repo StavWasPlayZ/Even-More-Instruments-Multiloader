@@ -206,6 +206,15 @@ public final class EMIGameTestUtil {
     }
 
     /**
+     * @return Whether {@code result} is {@link InteractionResult#SUCCESS_SERVER}, matched by its swing like
+     * {@link #succeeded}
+     */
+    public static boolean succeededOnServer(final InteractionResult result) {
+        return (result instanceof InteractionResult.Success success)
+            && (success.swingSource() == InteractionResult.SUCCESS_SERVER.swingSource());
+    }
+
+    /**
      * Right-clicks the top of the block at the test-relative {@code pos} while holding {@code stack}
      */
     public static InteractionResult useBlockWith(final GameTestHelper helper, final BlockPos pos, final Player player,

@@ -128,9 +128,9 @@ public class LooperAdapterTests {
         lbe.setItem(0, new ItemStack(ModItems.RECORD_WRITABLE.get()));
 
         final ItemStack adapter = new ItemStack(ModItems.LOOPER_ADAPTER.get());
-        check(succeeded(useAdapterOn(helper, player, adapter, clickedHalf)), "selecting the koto failed");
+        check(succeededOnServer(useAdapterOn(helper, player, adapter, clickedHalf)), "selecting the koto failed");
 
-        check(succeeded(useAdapterOn(helper, player, adapter, LOOPER)), "selecting the looper failed");
+        check(succeededOnServer(useAdapterOn(helper, player, adapter, LOOPER)), "selecting the looper failed");
 
         final BlockPos looperPos = helper.absolutePos(LOOPER);
         for (final BlockPos half : List.of(KOTO_LEFT, KOTO_RIGHT)) {
@@ -197,7 +197,7 @@ public class LooperAdapterTests {
         empty.setItem(0, new ItemStack(ModItems.RECORD_WRITABLE.get()));
 
         final ItemStack adapter = new ItemStack(ModItems.LOOPER_ADAPTER.get());
-        check(succeeded(useAdapterOn(helper, player, adapter, LOOPER)), "selecting the first looper failed");
+        check(succeededOnServer(useAdapterOn(helper, player, adapter, LOOPER)), "selecting the first looper failed");
         useAdapterOn(helper, player, adapter, emptyLooper);
 
         check(!empty.getChannel().orElseThrow().tag().contains(EMIRecordItem.REPEAT_TICK_TAG), "synced a looper without footage");
@@ -245,8 +245,8 @@ public class LooperAdapterTests {
         chunk.tryMarkSaved();
 
         final ItemStack adapter = new ItemStack(ModItems.LOOPER_ADAPTER.get());
-        check(succeeded(useAdapterOn(helper, player, adapter, LOOPER)), "selecting the first looper failed");
-        check(succeeded(useAdapterOn(helper, player, adapter, secondLooper)), "syncing the loopers failed");
+        check(succeededOnServer(useAdapterOn(helper, player, adapter, LOOPER)), "selecting the first looper failed");
+        check(succeededOnServer(useAdapterOn(helper, player, adapter, secondLooper)), "syncing the loopers failed");
         check(second.getRepeatTick() == 20, "second looper not synced: RepeatTick " + second.getRepeatTick());
 
         final int saved = ((LooperBlockEntity) reload(second)).getRepeatTick();
