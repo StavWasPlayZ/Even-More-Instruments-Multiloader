@@ -9,7 +9,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * Since 26.1, {@link ItemStack} takes its max stack size from {@link ItemInstance}'s default method
+ * {@link ItemStack} takes its max stack size from {@link ItemInstance}'s default method
  */
 @Mixin(ItemInstance.class)
 public interface ItemInjector {

@@ -48,7 +48,7 @@ public final class ModGameRules {
      * {@link GameRuleRegistryFix} does its own: that fix leaves other mods' rules as they were, and the
      * game drops a rule it doesn't know when it loads the world.
      * <p>
-     * Since 26.1 the game rules are saved data of their own ({@code data/minecraft/game_rules.dat}), which
+     * The game rules are saved data of their own ({@code data/minecraft/game_rules.dat}), which
      * vanilla's file fixer moves out of an older world's {@code level.dat}, other mods' rules included.
      * @param type The kind of saved data read; anything but the game rules is left as is
      * @param savedData The saved data as read from its file, after the data fixers ran on it. Changed in place.

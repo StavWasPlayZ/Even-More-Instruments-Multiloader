@@ -66,8 +66,7 @@ def serverJar = tasks.register('serverJar', Zip) {
     exclude 'assets/**'
 }
 
-// The shipped jar is the plain jar on both loaders: Minecraft is unobfuscated from 26.1 on, so
-// Loom no longer remaps it.
+// The shipped jar is the plain jar on both loaders: Minecraft is unobfuscated, so Loom doesn't remap it.
 serverJar.configure {
     def shippedJarFile = tasks.named('jar', Jar).flatMap { it.archiveFile }
     // Manifest first, as in any jar - JarInputStream only finds it there
