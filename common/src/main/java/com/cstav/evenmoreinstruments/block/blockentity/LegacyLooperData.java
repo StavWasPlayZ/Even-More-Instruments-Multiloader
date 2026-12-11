@@ -72,10 +72,10 @@ public final class LegacyLooperData {
             .or(() -> input.read(LegacyFootage.TAG, CompoundTag.CODEC).map(CompoundTag::copy))
             .orElse(null);
 
+        //noinspection deprecation
         final Read read = new Read(
             input.getInt(TICKS_TAG).orElseGet(() -> legacyData.getIntOr(TICKS_TAG, 0)),
             input.read(RECORDING_TAG, Codec.BOOL).orElseGet(() -> legacyData.getBooleanOr(RECORDING_TAG, false)),
-            //noinspection deprecation
             readRecord(currentRecordData(input).orElse(legacyData), input.lookup()),
             footage
         );
