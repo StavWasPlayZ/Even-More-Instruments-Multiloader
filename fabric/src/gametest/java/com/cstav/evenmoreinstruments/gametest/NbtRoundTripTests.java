@@ -227,6 +227,7 @@ public class NbtRoundTripTests {
         final BlockPos looperPos = helper.absolutePos(LOOPER);
 
         LooperRecordEntityData.setRecording(player, looperPos);
+        //noinspection DataFlowIssue
         check(looperPos.equals(LooperRecordEntityData.getLooperPos(player)), "recording looper position not set");
 
         final CompoundTag saved = save(player);
