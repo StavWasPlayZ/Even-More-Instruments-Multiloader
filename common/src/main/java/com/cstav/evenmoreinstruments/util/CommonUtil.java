@@ -62,12 +62,6 @@ public class CommonUtil {
 
         return parent.read(key, BlockPos.CODEC);
     }
-    /**
-     * Writes a block position in the int array format of 1.20.5+
-     */
-    public static void writeBlockPos(final CompoundTag parent, final String key, final BlockPos pos) {
-        parent.store(key, BlockPos.CODEC, pos);
-    }
 
     public static InteractionHand getOffhand(final InteractionHand hand) {
         return (hand == InteractionHand.MAIN_HAND) ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;

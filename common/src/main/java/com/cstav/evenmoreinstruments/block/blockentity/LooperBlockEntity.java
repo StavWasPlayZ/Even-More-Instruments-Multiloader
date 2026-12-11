@@ -204,6 +204,7 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
 
         ticks = input.getInt(TICKS_TAG).orElseGet(() -> legacyData.getIntOr(TICKS_TAG, 0));
         recording = input.read(RECORDING_TAG, Codec.BOOL).orElseGet(() -> legacyData.getBooleanOr(RECORDING_TAG, false));
+        //noinspection deprecation
         recordIn = readRecord(currentRecordData(input).orElse(legacyData), input.lookup());
         updateChannel();
 
