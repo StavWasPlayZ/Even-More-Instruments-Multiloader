@@ -398,7 +398,7 @@ public class LegacyDataTests {
      * The notes of {@link #PORT_RECORD} and {@link #LEGACY_RECORD}, typed
      */
     private static final List<RecordedNote> PORT_NOTES = List.of(
-        new RecordedNote(2, .5f, 0, Optional.of(WritableNoteType.REGULAR), 0, EMIMain.loc("keyboard"), Optional.empty()),
+        new RecordedNote(2, .5f, 0, Optional.of(WritableNoteType.TAPPED), 0, EMIMain.loc("keyboard"), Optional.empty()),
         new RecordedNote(-1, 1, 3, Optional.of(WritableNoteType.HELD), 0, EMIMain.loc("keyboard"), Optional.of(HeldSoundPhase.ATTACK))
     );
 

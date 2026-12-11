@@ -19,13 +19,13 @@ import static com.cstav.evenmoreinstruments.item.emirecord.EMIRecordItem.*;
 /**
  * A note in a {@link RecordChannel}.
  * <p>
- * {@link #noteType} and {@link #heldPhase} stay absent where they were: notes recorded before held notes existed,
- * and the built-in records, have no {@code NoteType}; only held notes have a {@code HeldPhase}.
+ * {@link #noteType} and {@link #heldPhase} stay absent where they were: a note without {@code NoteType} is tapped,
+ * and only held notes have a {@code HeldPhase}.
  *
  * @param pitch The note's pitch
  * @param volume The volume as a fraction of 1, see {@link #toStoredVolume}
  * @param timestamp The looper tick the note plays at
- * @param noteType Regular or held; {@link WritableNoteType#REGULAR} when absent
+ * @param noteType Tapped or held; {@link WritableNoteType#TAPPED} when absent
  * @param soundIndex The note's index in its sound type
  * @param soundType The base location of the note's {@link NoteSound}s or {@link HeldNoteSound}s
  * @param heldPhase A held note's phase
@@ -33,16 +33,39 @@ import static com.cstav.evenmoreinstruments.item.emirecord.EMIRecordItem.*;
 public record RecordedNote(int pitch, float volume, int timestamp, Optional<WritableNoteType> noteType,
                            int soundIndex, Identifier soundType, Optional<HeldSoundPhase> heldPhase) {
 
+    // A note type by name; REGULAR also reads as TAPPED
+    private static final Codec<WritableNoteType> NOTE_TYPE_CODEC = Codec.withAlternative(
+        enumCodec(WritableNoteType.class),
+        Codec.STRING.comapFlatMap(
+            (name) -> name.equals("REGULAR")
+                ? DataResult.success(WritableNoteType.TAPPED)
+                : DataResult.error(() -> "Not REGULAR: " + name),
+            (_) -> "REGULAR"
+        )
+    );
+
     public static final Codec<RecordedNote> CODEC = RecordCodecBuilder.create((instance) -> instance.group(
-        Codec.INT.fieldOf(PITCH_TAG).forGetter(RecordedNote::pitch),
-        Codec.FLOAT.fieldOf(VOLUME_TAG).forGetter(RecordedNote::volume),
-        Codec.INT.fieldOf(TIMESTAMP_TAG).forGetter(RecordedNote::timestamp),
-        enumCodec(WritableNoteType.class).lenientOptionalFieldOf(NOTE_TYPE).forGetter(RecordedNote::noteType),
-        Codec.INT.fieldOf(SOUND_INDEX_TAG).forGetter(RecordedNote::soundIndex),
-        Identifier.CODEC.fieldOf(SOUND_TYPE_TAG).forGetter(RecordedNote::soundType),
-        enumCodec(HeldSoundPhase.class).lenientOptionalFieldOf(HELD_PHASE).forGetter(RecordedNote::heldPhase)
+        // Pitch, Volume and Timestamp are required
+        Codec.INT.fieldOf(PITCH_TAG)
+            .forGetter(RecordedNote::pitch),
+        Codec.FLOAT.fieldOf(VOLUME_TAG)
+            .forGetter(RecordedNote::volume),
+        Codec.INT.fieldOf(TIMESTAMP_TAG)
+            .forGetter(RecordedNote::timestamp),
+        // NoteType: absent means tapped
+        NOTE_TYPE_CODEC.lenientOptionalFieldOf(NOTE_TYPE)
+            .forGetter(RecordedNote::noteType),
+        // SoundIndex and SoundType: which of the instrument's sounds plays
+        Codec.INT.fieldOf(SOUND_INDEX_TAG)
+            .forGetter(RecordedNote::soundIndex),
+        Identifier.CODEC.fieldOf(SOUND_TYPE_TAG)
+            .forGetter(RecordedNote::soundType),
+        // HeldPhase: only on held notes
+        enumCodec(HeldSoundPhase.class).lenientOptionalFieldOf(HELD_PHASE)
+            .forGetter(RecordedNote::heldPhase)
     ).apply(instance, RecordedNote::new));
 
+    // The same fields over the network, written and read in this order
     @SuppressWarnings("deprecation")
     public static final StreamCodec<FriendlyByteBuf, RecordedNote> STREAM_CODEC = StreamCodec.of(
         (buf, note) -> {
@@ -82,9 +105,9 @@ public record RecordedNote(int pitch, float volume, int timestamp, Optional<Writ
     }
 
 
-    public static RecordedNote regular(final NoteSound sound, final NoteSoundMetadata soundMeta, final int timestamp) {
+    public static RecordedNote tapped(final NoteSound sound, final NoteSoundMetadata soundMeta, final int timestamp) {
         return new RecordedNote(
-            soundMeta.pitch(), toStoredVolume(soundMeta.volume()), timestamp, Optional.of(WritableNoteType.REGULAR),
+            soundMeta.pitch(), toStoredVolume(soundMeta.volume()), timestamp, Optional.of(WritableNoteType.TAPPED),
             sound.index, sound.baseSoundLocation, Optional.empty()
         );
     }
@@ -98,10 +121,10 @@ public record RecordedNote(int pitch, float volume, int timestamp, Optional<Writ
 
 
     /**
-     * @return The note's type; regular for notes recorded before held notes existed
+     * @return The note's type; tapped when it has none
      */
     public WritableNoteType type() {
-        return noteType.orElse(WritableNoteType.REGULAR);
+        return noteType.orElse(WritableNoteType.TAPPED);
     }
 
     /**
