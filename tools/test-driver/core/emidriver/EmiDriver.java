@@ -334,7 +334,7 @@ public final class EmiDriver {
                     log("recbtn click '" + btn.getMessage().getString() + "' -> " + s.mouseClicked(mouse(x, y), false) + "/" + s.mouseReleased(mouse(x, y)));
                 } else {
                     log("recbtn '" + btn.getMessage().getString() + "' key=" + key(btn.getMessage()) + " " + btn.getX() + "," + btn.getY()
-                        + " " + btn.getWidth() + "x" + btn.getHeight() + " active=" + btn.active + " visible=" + btn.visible);
+                        + " " + btn.getWidth() + "x" + btn.getHeight() + " active=" + btn.active + " visible=" + btn.isVisible());
                 }
             }
             case "key" -> { // key <name> [down|up|tap]
@@ -424,8 +424,7 @@ public final class EmiDriver {
                 suggestChain = done;
                 prev.whenComplete((v, t) -> MC.execute(() -> {
                     final var conn = MC.player.connection;
-                    final var parse = conn.getCommands().parse(cmd, conn.getSuggestionsProvider());
-                    conn.getCommands().getCompletionSuggestions(parse).orTimeout(5, TimeUnit.SECONDS).whenComplete((sg, ex) -> MC.execute(() -> {
+                    conn.commandSuggestions().parse(cmd, conn.getSuggestionsProvider()).computeSuggestions().orTimeout(5, TimeUnit.SECONDS).whenComplete((sg, ex) -> MC.execute(() -> {
                         if (ex != null) {
                             log("suggest '" + rest + "' failed: " + ex);
                         } else {
@@ -635,7 +634,7 @@ public final class EmiDriver {
             : InputConstants.getKey(name.startsWith("key.") ? name : "key.keyboard." + name).getValue();
         // k is an SDL scancode, as KeyEvent#key() is
         MC.keyboardHandler.keyPress(MC.getWindow().handle(), down ? InputConstants.PRESS : InputConstants.RELEASE,
-            new KeyEvent(k, SDLKeyboard.SDL_GetKeyFromScancode(k, (short) 0, false), 0));
+            new KeyEvent(k, SDLKeyboard.SDL_GetKeyFromScancode(k, (short) 0, false), 0, false));
         log("realKey " + name + "=" + k + (down ? " down" : " up") + " screen=" + (MC.gui.screen() == null ? null : MC.gui.screen().getClass().getSimpleName()));
     }
 

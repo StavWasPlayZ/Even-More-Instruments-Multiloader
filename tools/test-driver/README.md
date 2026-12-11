@@ -61,7 +61,7 @@ tr '\0' '\n' < /proc/<java pid>/cmdline > tools/test-driver/build/fabric-client.
 ```
 
 Capture the argv again on every branch: it holds the branch's JDK and paths. A Fabric argv points at Loom's
-launch config through `-Dfabric.dli.config`, which on 26.3 is `.gradle/loom-cache/projects/fabric/launch.cfg` in
+launch config through `-Dfabric.dli.config`, which on 26.3 and 26.4 is `.gradle/loom-cache/projects/fabric/launch.cfg` in
 the repo root (1.21.1 and 1.21.11: `fabric/.gradle/loom-cache/launch.cfg`).
 
 Then every later launch:
