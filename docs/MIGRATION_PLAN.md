@@ -488,3 +488,58 @@ The record's `channel` component, burned record JSON files (data pack and the wo
   `instrumentId()` is an `Optional`, and its volume helpers moved to `RecordedNote`; `LooperBlockEntity`'s
   `playNoteSound`/`playHeldSound` take a `RecordedNote` and `metaFromNoteTag` became `metaFromNote`;
   `LegacyLooperMigration.migrate` and `LooperBlockEntity.takeLegacyChannel` return `RecordChannel`.
+
+## 26.4 port (branch `26.4`, from `typed-channel/26.3`)
+
+Ported unattended on 2026-12-11 against GI 26.4 5.2 from Maven Local (GI branch `26.4` @ `05f1391`), from
+`typed-channel/26.3` (26.3 with the typed data and typed record channel, PR #20). One version step. No donor goes
+past 1.21.1, and neither the NeoForge primers nor Fabric's porting guide had a 26.4 page yet (both stop at 26.3),
+so the compiler, the game's sources (26.3 against 26.4) and GI's own 26.4 port were the map.
+
+**Versions** (matching GI 26.4): Java 25, NeoForge 26.4.0.5-beta (range `[26.4.0.5-beta,)`), NeoForm 26.4-1,
+Fabric Loader 0.20.1, Fabric API 0.169.3+26.4, Architectury 23.0.1, Forge Config API Port 26.4.1, Mod Menu
+22.0.0-rc.1, Mixin (common, compile-only) 0.17.5+mixin.0.8.7, Loom 1.19.7, ModDevGradle 2.0.150, Gradle 9.9.3
+(wrapper jar and scripts from GI's 26.4 branch). `pack.mcmeta` declares `min_format` 104 / `max_format` 129.
+
+**NeoForge pin (decision, as GI):** Architectury 23.0.1 subscribes to `RenderGuiEvent`, which NeoForge renamed to
+`RenderHudEvent` in 26.4.0.6-beta; on that build and later Architectury's mod construction fails
+(`NoClassDefFoundError: RenderGuiEvent$Post`). EMI builds on 26.4.0.5-beta, the newest build Architectury runs on,
+and keeps the open range like GI: bump both once Architectury ships a fix.
+
+**Changes**
+- **Config:** Forge Config API Port 26.4 is its v6 API and no longer carries FML's `ModConfig` on Fabric:
+  `EMIFabricClient` registers through `fuzs.forgeconfigapiport.fabric.api.v6.ConfigRegistry` with FCAP's own
+  `fuzs.forgeconfigapiport.fabric.fml.config.ModConfig.Type`. Common no longer compiles against FML
+  (`fml_version` is gone); it never used `ModConfig` itself.
+- **Block sounds are a registry (26.4):** `SoundType` is gone; `Properties.sound` takes a
+  `ResourceKey<BlockSoundSet>` (`BlockSoundSets.WOOD` for the instrument blocks).
+- **Commands (26.4):** the server keeps a parsed tree (`Commands.parseBox()`/`suggestionBox()`) instead of a
+  `CommandDispatcher`, and suggestions must be one of vanilla's types: a bare `SuggestionProvider` lambda fails
+  the server's start (`Invalid suggestion type`). `/emirecord`'s record ids suggest through
+  `SuggestionProviders.serverOnly`, with `SuggestionContext.suggestResource` (was
+  `SharedSuggestionProvider.suggestResource`); permission levels moved to `CommandPermissionLevels`.
+- **Game rules (26.4):** a rule's argument is a `SerializableArgument.ContextFree`: `looper_max_notes` takes
+  `new IntegerArgument(MinMaxBounds.Bounds.any())` (any integer, as before).
+- **Registry lookups (26.4):** `ValueInput.lookup()` and `BlockEntity.getUpdateTag` use `HolderGetter.Provider`
+  (`HolderLookup.Provider` extends it), so `LooperBlockEntity.readRecord` and
+  `ModInstrumentBlockEntity.getUpdateTag` take one.
+- **GI 26.4's API breaks** (`renderInstrument`, `NoteButtonRenderer.render`, `extractContents`, `AbstractCycleButton`
+  callbacks, `resolveAndSelectSound`, `IConfigHelper.registerClient`, `GridInstrumentScreen.addNotes`, the removed
+  `InstrumentEntityData.getModTag`): EMI's client code already met them on `typed-channel/26.3` (its screens
+  implement `addNotes` and override none of the changed methods; the test driver reads `getOpenState`), so nothing
+  changed there.
+- **Not changed:** item and block-entity data, attachments, record channel format, networking
+  (`PROTOCOL_VERSION` stays 2.0; 26.3 and 26.4 can't connect anyway), recipes, loot tables, advancements, tags and
+  assets (vanilla's data and asset formats didn't change for the kinds EMI ships), mixins (their targets are
+  unchanged; `Parrot#aiStep` is the same method).
+- **Not checked:** Create's recipes (no Create for 26.4).
+
+**Save compatibility:** no data format changed, so 26.3 worlds and records load as they are.
+
+**API changes (EMI public API):** `ModInstrumentBlockEntity.getUpdateTag` takes a `HolderGetter.Provider`
+(vanilla's signature).
+
+**Tests:** 89 GameTests, unchanged. `RecordCommandTests` runs commands through `Commands.parseBox()` and
+`ContextChain.executeAll`, which still throws the command's error as the dispatcher did. `tools/test-driver`
+builds against 26.4: `suggest` goes through `ClientPacketListener.commandSuggestions()`, `AbstractWidget.visible`
+is read through `isVisible()`, and `KeyEvent` takes a `repeat` flag.
