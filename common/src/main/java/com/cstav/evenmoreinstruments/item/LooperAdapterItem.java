@@ -56,12 +56,13 @@ public class LooperAdapterItem extends Item {
         final ItemStack adapter = pContext.getItemInHand();
 
         boolean pairSucceed;
-        if (block instanceof AbstractInstrumentBlock)
+        if (block instanceof AbstractInstrumentBlock) {
             pairSucceed = handleInstrumentBlock(pos, adapter, player);
-        else if (block instanceof LooperBlock)
+        } else if (block instanceof LooperBlock) {
             pairSucceed = handleLooperBlock(pos, adapter, player);
-        else
+        } else {
             return InteractionResult.FAIL;
+        }
 
         return pairSucceed ? InteractionResult.SUCCESS : InteractionResult.CONSUME_PARTIAL;
     }

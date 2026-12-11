@@ -9,9 +9,7 @@ import org.jetbrains.annotations.NotNull;
 
 public abstract class EMIRecordItem extends Item {
     public static final String
-        /**
-         * Where records saved before 1.20.5 kept their channel, now {@link ModDataComponents#CHANNEL}
-         */
+        // Where records saved before 1.20.5 kept their channel, now {@link ModDataComponents#CHANNEL}
         CHANNEL_TAG = "Channel",
 
         INSTRUMENT_ID_TAG = "InstrumentId",

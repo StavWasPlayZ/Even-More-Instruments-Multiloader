@@ -124,9 +124,8 @@ public class LooperBlock extends Block implements EntityBlock, IRedstoneWireConn
     //#region Looper interaction handlers
 
     /**
-     * Runs for every interaction, with or without an item, as {@code use} did up to 1.20.4:
-     * the chain decides what the held item does. Returning a {@link ItemInteractionResult#FAIL}
-     * skips {@link #useWithoutItem} and lets the item act, as a failed {@code use} did.
+     * Runs for every interaction, with or without an item.
+     * Returning a {@link ItemInteractionResult#FAIL} skips {@link #useWithoutItem} and lets the item act.
      */
     @Override
     protected @NotNull ItemInteractionResult useItemOn(@NotNull ItemStack pStack, @NotNull BlockState pState, Level pLevel,

@@ -33,8 +33,9 @@ public class EMIRecordCommand {
             builder
         );
 
-    // The errors below pass record ids as strings: chat can only send translation arguments that are components or
-    // primitives, and fails to encode a ResourceLocation.
+    // The errors below pass record ids as strings:
+    // Chat can only send translation arguments that are components or primitives,
+    // and fails to encode a ResourceLocation.
     private static final DynamicCommandExceptionType ERROR_NO_ITEM = new DynamicCommandExceptionType((player) ->
         Component.translatable("commands.evenmoreinstruments.emirecord.failed.no_record", player)
     );

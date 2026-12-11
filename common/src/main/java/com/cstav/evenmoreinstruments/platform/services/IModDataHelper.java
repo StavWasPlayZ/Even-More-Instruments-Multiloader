@@ -7,8 +7,8 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 /**
  * Persistent NBT that EMI attaches to vanilla entities and block entities.
  * NeoForge backs it with NeoForge's own persistent data; Fabric with NBT mixins.
- * Fabric keeps its donor's storage layout, so existing worlds load as before;
- * NeoForge reads the older layouts through {@link #loadLegacyData}.
+ *
+ * @apiNote NeoForge reads the older layouts through {@link #loadLegacyData}.
  */
 public interface IModDataHelper {
 

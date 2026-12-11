@@ -185,17 +185,21 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
             return ItemStack.EMPTY;
 
         CompoundTag tag = recordTag;
-        // "Count" (a byte) became "count" (an int) in 1.20.5
+        // "Count" (byte) became "count" (int) in 1.20.5: rely on that.
         if (tag.contains(LEGACY_COUNT_TAG, Tag.TAG_BYTE)) {
-            tag = (CompoundTag) DataFixers.getDataFixer().update(
-                References.ITEM_STACK,
-                new Dynamic<>(NbtOps.INSTANCE, tag),
-                LEGACY_DATA_VERSION,
-                SharedConstants.getCurrentVersion().getDataVersion().getVersion()
-            ).getValue();
+            tag = updateLegacyTagFormat(tag);
         }
 
         return ItemStack.parseOptional(registries, tag);
+    }
+
+    private static CompoundTag updateLegacyTagFormat(CompoundTag tag) {
+        return (CompoundTag) DataFixers.getDataFixer().update(
+            References.ITEM_STACK,
+            new Dynamic<>(NbtOps.INSTANCE, tag),
+            LEGACY_DATA_VERSION,
+            SharedConstants.getCurrentVersion().getDataVersion().getVersion()
+        ).getValue();
     }
 
     //#region ContainerSingleItem implementation

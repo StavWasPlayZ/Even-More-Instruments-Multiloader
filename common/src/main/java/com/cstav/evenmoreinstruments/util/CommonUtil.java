@@ -34,9 +34,8 @@ public class CommonUtil {
     }
 
     /**
-     * Reads a block position in either format: 1.20.5+ writes an int array, older versions
-     * wrote an {@code {X, Y, Z}} compound, which data EMI keeps outside the game's data fixers still holds.
-     * @return The position under {@code key}, if there is one in either format
+     * Reads a block position in either old or new format.
+     * @return The position under {@code key} if there is one.
      */
     public static Optional<BlockPos> readBlockPos(final CompoundTag parent, final String key) {
         if (parent.contains(key, Tag.TAG_COMPOUND)) {

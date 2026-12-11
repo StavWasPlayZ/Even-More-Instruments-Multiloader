@@ -78,8 +78,6 @@ public class AccessoryInstrumentItem extends CreditableInstrumentItem {
             : EquipmentSlot.OFFHAND;
 
         accessory.hurtAndBreak(hurtAccessoryBy(args, accessory), player, slot);
-
-        // Broken
         if (accessory.isEmpty()) {
             InstrumentPacketUtil.setInstrumentClosed((ServerPlayer) player);
         }

@@ -16,8 +16,7 @@ public class ModCriteria {
     }
 
     /**
-     * {@code evenmoreinstruments:record_injected}. Up to 1.20.4 trigger ids took no namespace,
-     * and this one was {@code evenmoreinstruments_record_injected}.
+     * {@code evenmoreinstruments:record_injected}.
      */
     public static final RegistrySupplier<RecordInjectedTrigger> RECORD_INJECTED_TRIGGER =
         TRIGGERS.register("record_injected", RecordInjectedTrigger::new);

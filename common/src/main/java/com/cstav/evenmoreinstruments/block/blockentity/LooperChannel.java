@@ -1,5 +1,4 @@
 package com.cstav.evenmoreinstruments.block.blockentity;
-
 import com.cstav.evenmoreinstruments.block.util.WritableNoteType;
 import com.cstav.evenmoreinstruments.item.component.ModDataComponents;
 import com.cstav.evenmoreinstruments.item.emirecord.RecordRepository;
