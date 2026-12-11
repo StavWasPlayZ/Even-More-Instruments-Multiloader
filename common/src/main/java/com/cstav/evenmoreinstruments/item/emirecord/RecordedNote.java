@@ -43,6 +43,7 @@ public record RecordedNote(int pitch, float volume, int timestamp, Optional<Writ
         enumCodec(HeldSoundPhase.class).lenientOptionalFieldOf(HELD_PHASE).forGetter(RecordedNote::heldPhase)
     ).apply(instance, RecordedNote::new));
 
+    @SuppressWarnings("deprecation")
     public static final StreamCodec<FriendlyByteBuf, RecordedNote> STREAM_CODEC = StreamCodec.of(
         (buf, note) -> {
             buf.writeVarInt(note.pitch);
