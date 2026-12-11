@@ -17,11 +17,17 @@ public class ModBlockEntities {
     private static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITIES =
         DeferredRegister.create(EMIMain.MODID, Registries.BLOCK_ENTITY_TYPE);
 
-    public static final Set<Block> INSTRUMENT_BLOCKS = Set.of(
-        ModBlocks.KEYBOARD.get(),
-        ModBlocks.KEYBOARD_STAND.get(),
-        ModBlocks.KOTO.get()
-    );
+    /**
+     * EMI's instrument blocks, which hold a {@link ModInstrumentBlockEntity}.
+     * Read only once the blocks are registered.
+     */
+    public static Set<Block> instrumentBlocks() {
+        return Set.of(
+            ModBlocks.KEYBOARD.get(),
+            ModBlocks.KEYBOARD_STAND.get(),
+            ModBlocks.KOTO.get()
+        );
+    }
 
     public static void load() {
         BLOCK_ENTITIES.register();
@@ -38,7 +44,7 @@ public class ModBlockEntities {
     public static final RegistrySupplier<BlockEntityType<ModInstrumentBlockEntity>> INSTRUMENT_BE = register("instrument_be", () ->
         new BlockEntityType<>(
             ModInstrumentBlockEntity::new,
-            INSTRUMENT_BLOCKS
+            instrumentBlocks()
         )
     );
 
