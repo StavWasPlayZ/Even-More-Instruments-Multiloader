@@ -3,9 +3,10 @@ plugins {
     id 'net.neoforged.moddev'
 }
 
-// One mixin: parrots dancing to loopers (common's ParrotLooperDanceInjector). NeoForge has no
-// event for a parrot's jukebox check, and the NeoForge donor shipped the same mixin.
-// NeoForge runs on Mojang names, so the mixin needs no refmap; neoforge.mods.toml lists its config.
+// Two mixins, both common's: parrots dancing to loopers (ParrotLooperDanceInjector), as NeoForge has no
+// event for a parrot's jukebox check and the NeoForge donor shipped the same mixin, and reading old looper
+// links on other mods' block entities (LegacyLooperLinkInjector), as NeoForge has no load event for them.
+// NeoForge runs on Mojang names, so the mixins need no refmap; neoforge.mods.toml lists their configs.
 
 neoForge {
     version = neoforge_version

@@ -2,6 +2,8 @@ package com.cstav.evenmoreinstruments.util.migration;
 
 import com.cstav.evenmoreinstruments.EMIMain;
 import com.cstav.evenmoreinstruments.block.LooperLink;
+import com.cstav.evenmoreinstruments.block.blockentity.LooperBlockEntity;
+import com.cstav.evenmoreinstruments.block.blockentity.ModInstrumentBlockEntity;
 import com.cstav.evenmoreinstruments.platform.Services;
 import com.cstav.evenmoreinstruments.util.looper.BlockLooperLinks;
 import net.minecraft.nbt.CompoundTag;
@@ -15,14 +17,30 @@ import java.util.Optional;
 public final class LegacyBlockEntityData {
     private LegacyBlockEntityData() {}
 
-    public static final String
-        FABRIC_TAG = EMIMain.MODID,
-        NEOFORGE_DATA_TAG = "NeoForgeData",
-        FORGE_DATA_TAG = "ForgeData",
-        ATTACHMENTS_TAG = "neoforge:attachments",
-        MOD_TAG_ATTACHMENT = EMIMain.MODID + ":mod_tag",
-        LOOPER_TAG = "looper"
-    ;
+    /**
+     * A root key EMI's mixin wrote on Fabric: EMI 1.20.1, the Fabric donor and the port before typed data
+     */
+    public static final String FABRIC_TAG = EMIMain.MODID;
+    /**
+     * NeoForge's persistent data, where EMI's 1.21.1 port kept its data before typed data
+     */
+    public static final String NEOFORGE_DATA_TAG = "NeoForgeData";
+    /**
+     * Forge's persistent data, where EMI 1.20.1 kept its data on Forge
+     */
+    public static final String FORGE_DATA_TAG = "ForgeData";
+    /**
+     * Where NeoForge saves attachments, see {@link #MOD_TAG_ATTACHMENT}
+     */
+    public static final String ATTACHMENTS_TAG = "neoforge:attachments";
+    /**
+     * The NeoForge donor's untyped attachment, holding an instrument's {@link #LOOPER_TAG}
+     */
+    public static final String MOD_TAG_ATTACHMENT = EMIMain.MODID + ":mod_tag";
+    /**
+     * The looper link's key inside an old mod tag
+     */
+    public static final String LOOPER_TAG = "looper";
 
 
     /**
@@ -70,18 +88,23 @@ public final class LegacyBlockEntityData {
     }
 
     /**
-     * Moves a block instrument's old looper link into its {@code evenmoreinstruments:looper_link} attachment,
-     * unless it holds one already.
+     * Moves a block instrument's old looper link from any old location into its
+     * {@code evenmoreinstruments:looper_link} attachment, unless it holds one already, and drops EMI's old key from
+     * NeoForge's persistent data.
      * <p>
-     * Made for block entities of other mods.
+     * Made for block entities of other mods. EMI's own read their old data themselves as they load,
+     * so they are skipped.
      *
      * @param tag The tag the block entity loaded from
      */
-    public static void migrateFabricLooperLink(final BlockEntity blockEntity, final CompoundTag tag) {
-        if (!tag.contains(FABRIC_TAG, Tag.TAG_COMPOUND) || BlockLooperLinks.hasLooperLink(blockEntity))
+    public static void migrateLooperLink(final BlockEntity blockEntity, final CompoundTag tag) {
+        if (blockEntity instanceof ModInstrumentBlockEntity || blockEntity instanceof LooperBlockEntity)
             return;
 
-        readLooperLink(tag).ifPresent((link) -> BlockLooperLinks.storeLooperLink(blockEntity, link));
+        if (!BlockLooperLinks.hasLooperLink(blockEntity)) {
+            readLooperLink(tag).ifPresent((link) -> BlockLooperLinks.storeLooperLink(blockEntity, link));
+        }
+        dropLegacyData(blockEntity, tag, List.of(EMIMain.MODID));
     }
 
     /**

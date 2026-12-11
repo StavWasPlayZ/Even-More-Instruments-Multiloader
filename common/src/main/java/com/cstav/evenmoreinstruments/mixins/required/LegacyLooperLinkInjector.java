@@ -11,15 +11,15 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * Moves the looper link EMI saved on other mods' block instruments before 6.2 into its attachment.
- * Runs after Fabric reads the block entity's attachments (at the same point, with the default priority),
- * as that replaces them all.
+ * Runs on both loaders, after they read the block entity's attachments, as that replaces them: Fabric reads them at
+ * the same point with the default priority, NeoForge in {@link BlockEntity}'s {@code loadAdditional}.
  */
 @Mixin(value = BlockEntity.class, priority = 1100)
 public abstract class LegacyLooperLinkInjector {
 
     @Inject(method = "loadWithComponents", at = @At("RETURN"))
     private void migrateLegacyLooperLink(CompoundTag tag, HolderLookup.Provider registries, CallbackInfo ci) {
-        LegacyBlockEntityData.migrateFabricLooperLink((BlockEntity) (Object) this, tag);
+        LegacyBlockEntityData.migrateLooperLink((BlockEntity) (Object) this, tag);
     }
 
 }

@@ -15,6 +15,9 @@ description = '''${description}''' #mandatory (Supports multiline text)
 # Parrots dancing to loopers, see ParrotLooperDanceInjector
 [[mixins]]
 config = "mixins.${mod_id}.neoforge.json"
+# Old looper links on other mods' block instruments, see LegacyLooperLinkInjector
+[[mixins]]
+config = "mixins.${mod_id}.required.json"
 [[dependencies.${mod_id}]] #optional
 modId = "neoforge" #mandatory
 type = "required" #mandatory
