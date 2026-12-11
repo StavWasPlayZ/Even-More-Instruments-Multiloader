@@ -7,6 +7,7 @@ import com.mojang.serialization.Dynamic;
 import dev.architectury.registry.registries.DeferredRegister;
 import dev.architectury.registry.registries.RegistrySupplier;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.util.datafix.fixes.GameRuleRegistryFix;
 import net.minecraft.world.flag.FeatureFlagSet;
 import net.minecraft.world.level.gamerules.GameRule;
 import net.minecraft.world.level.gamerules.GameRuleCategory;
@@ -43,7 +44,7 @@ public final class ModGameRules {
 
     /**
      * Renames EMI's game rules in a world saved before 1.21.11 to their registry ids, the way vanilla's
-     * {@code GameRuleRegistryFix} does its own: that fix leaves other mods' rules as they were, and the
+     * {@link GameRuleRegistryFix} does its own: that fix leaves other mods' rules as they were, and the
      * game drops a rule it doesn't know when it loads the world.
      * @param levelData The level's data, after the data fixers ran on it
      * @return The level data with EMI's game rules renamed
