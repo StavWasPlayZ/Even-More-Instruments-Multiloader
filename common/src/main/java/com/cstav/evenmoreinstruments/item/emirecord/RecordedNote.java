@@ -25,7 +25,7 @@ import static com.cstav.evenmoreinstruments.item.emirecord.EMIRecordItem.*;
  * @param pitch The note's pitch
  * @param volume The volume as a fraction of 1, see {@link #toStoredVolume}
  * @param timestamp The looper tick the note plays at
- * @param noteType Tapped or held; {@link WritableNoteType#REGULAR} when absent
+ * @param noteType Tapped or held; {@link WritableNoteType#TAPPED} when absent
  * @param soundIndex The note's index in its sound type
  * @param soundType The base location of the note's {@link NoteSound}s or {@link HeldNoteSound}s
  * @param heldPhase A held note's phase

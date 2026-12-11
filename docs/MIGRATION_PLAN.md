@@ -334,15 +334,15 @@ The record's `channel` component, burned record JSON files (data pack and the wo
 `/emirecord save`/`burn` and every migration share one `RecordChannel.CODEC` (`RecordedNote` per note) and a
 `StreamCodec` for the network.
 
-- **The format did not change**, NBT or JSON: the same keys, types and nesting, optional keys left out exactly
-  where they were. `Writable` stays a byte (JSON `0`/`1`, not `true`/`false`) and is always written; `InstrumentId`
-  and `RepeatTick` are left out until set; `Notes` is left out when empty, so an empty writable record is still
-  `{Writable: 1b}`. A note's `NoteType` stays absent on built-in records and notes from before held notes, and
-  `HeldPhase` is only on held notes. `BurnedRecordsTest` decodes and re-encodes every built-in record and two
-  old `generated/` files and compares the JSON strictly (number kinds included).
-- **Reading is lenient**, as records sit in inventories: a note it can't read is skipped with a warning, an
-  unknown `NoteType` reads as absent (regular), a missing `Writable` as not writable. A data pack record that
-  fails to parse is logged and skipped.
+- **The format keeps its shape**, NBT or JSON: the same keys and nesting, optional keys left out exactly
+  where they were. `Writable` is a boolean (JSON `true`/`false`, NBT `1b`/`0b`; JSON `0`/`1` still read) and is
+  always written; `InstrumentId` and `RepeatTick` are left out until set; `Notes` is left out when empty, so an
+  empty writable record is `{Writable: 1b}`. A note's `NoteType` stays absent on built-in records and notes from
+  before held notes; tapped notes are written `TAPPED` (`REGULAR` still reads as tapped), and `HeldPhase` is only
+  on held notes. `BurnedRecordsTest` decodes and re-encodes every built-in record and two old `generated/` files and
+  compares the JSON strictly (number kinds included).
+- **Reading is lenient**, as records sit in inventories: a key it can't read counts as absent, an unknown
+  `NoteType` reads as absent (tapped), a missing `Writable` as not writable. A data pack record that fails to parse is logged and skipped.
 - **Recording is no longer O(n²).** Before, every note copied the whole channel into a new `CustomData`.
   `LooperChannel` is now a mutable buffer: a note is one list append (and its tick index entry); the immutable
   `RecordChannel` is written to the record only on `flush()`, which the looper calls when recording stops
