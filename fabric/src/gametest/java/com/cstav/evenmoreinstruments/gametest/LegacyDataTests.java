@@ -1,6 +1,7 @@
 package com.cstav.evenmoreinstruments.gametest;
 
 import com.cstav.evenmoreinstruments.EMIMain;
+import com.cstav.evenmoreinstruments.block.LooperLink;
 import com.cstav.evenmoreinstruments.block.ModBlocks;
 import com.cstav.evenmoreinstruments.block.blockentity.LegacyLooperData;
 import com.cstav.evenmoreinstruments.block.blockentity.LooperBlockEntity;
@@ -9,9 +10,8 @@ import com.cstav.evenmoreinstruments.item.ModItems;
 import com.cstav.evenmoreinstruments.item.component.LegacyItemData;
 import com.cstav.evenmoreinstruments.item.component.ModDataComponents;
 import com.cstav.evenmoreinstruments.item.emirecord.EMIRecordItem;
-import com.cstav.evenmoreinstruments.util.LegacyBlockEntityData;
-import com.cstav.evenmoreinstruments.util.LooperLink;
 import com.cstav.evenmoreinstruments.util.LooperUtil;
+import com.cstav.evenmoreinstruments.util.migration.LegacyBlockEntityData;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;

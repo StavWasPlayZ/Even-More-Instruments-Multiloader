@@ -1,6 +1,6 @@
 package com.cstav.evenmoreinstruments.networking.packet;
 
-import com.cstav.evenmoreinstruments.util.LooperLink;
+import com.cstav.evenmoreinstruments.block.LooperLink;
 import com.cstav.evenmoreinstruments.util.LooperUtil;
 import com.cstav.genshinstrument.networking.IModPacket;
 import net.minecraft.core.BlockPos;

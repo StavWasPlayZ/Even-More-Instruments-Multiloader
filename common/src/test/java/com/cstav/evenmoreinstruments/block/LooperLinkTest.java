@@ -1,4 +1,4 @@
-package com.cstav.evenmoreinstruments.util;
+package com.cstav.evenmoreinstruments.block;
 
 import io.netty.buffer.Unpooled;
 import net.minecraft.core.BlockPos;

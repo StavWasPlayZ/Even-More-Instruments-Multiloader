@@ -1,10 +1,10 @@
 package com.cstav.evenmoreinstruments.item.component;
 
 import com.cstav.evenmoreinstruments.EMIMain;
+import com.cstav.evenmoreinstruments.block.LooperLink;
 import com.cstav.evenmoreinstruments.item.emirecord.EMIRecordItem;
 import com.cstav.evenmoreinstruments.item.partial.ILegacyDataItem;
 import com.cstav.evenmoreinstruments.util.CommonUtil;
-import com.cstav.evenmoreinstruments.util.LooperLink;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;

@@ -1,5 +1,6 @@
 package com.cstav.evenmoreinstruments.util;
 
+import com.cstav.evenmoreinstruments.block.LooperLink;
 import com.cstav.evenmoreinstruments.block.blockentity.LooperBlockEntity;
 import com.cstav.evenmoreinstruments.block.blockentity.ModInstrumentBlockEntity;
 import com.cstav.evenmoreinstruments.block.partial.IDoubleBlock;

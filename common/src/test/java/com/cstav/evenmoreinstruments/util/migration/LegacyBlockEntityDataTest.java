@@ -1,5 +1,6 @@
-package com.cstav.evenmoreinstruments.util;
+package com.cstav.evenmoreinstruments.util.migration;
 
+import com.cstav.evenmoreinstruments.block.LooperLink;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;

@@ -1,7 +1,8 @@
-package com.cstav.evenmoreinstruments.util;
+package com.cstav.evenmoreinstruments.util.migration;
 
 import com.cstav.evenmoreinstruments.block.blockentity.LooperBlockEntity;
 import com.cstav.evenmoreinstruments.item.emirecord.EMIRecordItem;
+import com.cstav.evenmoreinstruments.util.CommonUtil;
 import net.minecraft.nbt.CompoundTag;
 
 import java.util.Map;

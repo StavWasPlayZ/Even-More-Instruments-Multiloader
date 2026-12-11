@@ -1,6 +1,6 @@
 package com.cstav.evenmoreinstruments.block.blockentity;
 
-import com.cstav.evenmoreinstruments.util.LegacyLooperMigration;
+import com.cstav.evenmoreinstruments.util.migration.LegacyLooperMigration;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.storage.ValueOutput;
 import org.jetbrains.annotations.Nullable;
