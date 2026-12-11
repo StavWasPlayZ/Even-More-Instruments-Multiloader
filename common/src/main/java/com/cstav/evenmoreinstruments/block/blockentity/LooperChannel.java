@@ -143,7 +143,7 @@ public final class LooperChannel {
         if (notesByTick == null) {
             notesByTick = new Int2ObjectOpenHashMap<>();
             for (final RecordedNote note : notes) {
-                notesByTick.computeIfAbsent(note.timestamp(), (t) -> new ArrayList<>()).add(note);
+                cacheNoteByTick(notesByTick, note);
             }
         }
 
@@ -151,7 +151,7 @@ public final class LooperChannel {
     }
 
     public void writeNote(final NoteSound sound, final NoteSoundMetadata soundMeta, final int timestamp) {
-        appendNote(RecordedNote.regular(sound, soundMeta, timestamp));
+        appendNote(RecordedNote.tapped(sound, soundMeta, timestamp));
     }
     public void writeHeldNote(final HeldNoteSound sound, final HeldSoundPhase phase,
                               final NoteSoundMetadata soundMeta, final int timestamp) {
@@ -168,10 +168,17 @@ public final class LooperChannel {
         notes.add(note);
 
         if (notesByTick != null) {
-            notesByTick.computeIfAbsent(note.timestamp(), (t) -> new ArrayList<>()).add(note);
+            cacheNoteByTick(notesByTick, note);
         }
 
         dirty = true;
+    }
+
+    /**
+     * Adds the note to its tick's list
+     */
+    private static void cacheNoteByTick(final Int2ObjectMap<List<RecordedNote>> notesByTick, final RecordedNote note) {
+        notesByTick.computeIfAbsent(note.timestamp(), (t) -> new ArrayList<>()).add(note);
     }
 
     //#endregion

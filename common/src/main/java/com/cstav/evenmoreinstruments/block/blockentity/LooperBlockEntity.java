@@ -470,7 +470,7 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
     private void playNote(final RecordedNote note, final ResourceLocation instrumentId) {
         try {
             switch (note.type()) {
-                case REGULAR -> playNoteSound(note, instrumentId);
+                case TAPPED -> playNoteSound(note, instrumentId);
                 case HELD -> playHeldSound(note, instrumentId);
             }
         } catch (Exception e) {

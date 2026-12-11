@@ -139,7 +139,9 @@ public class RecordRepository {
             .getOrThrow(IOException::new);
 
         try (final FileWriter outStream = new FileWriter(path.toFile())) {
-            final Gson gson = new GsonBuilder().setPrettyPrinting().create();
+            final Gson gson = new GsonBuilder()
+                .setPrettyPrinting()
+                .create();
             gson.toJson(jsonData, outStream);
         }
 

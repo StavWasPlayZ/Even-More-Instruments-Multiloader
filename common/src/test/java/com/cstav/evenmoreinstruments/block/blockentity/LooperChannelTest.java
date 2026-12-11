@@ -81,6 +81,6 @@ class LooperChannelTest {
     }
 
     private static RecordedNote note(final int timestamp, final int pitch) {
-        return new RecordedNote(pitch, 1, timestamp, Optional.of(WritableNoteType.REGULAR), 0, LYRE, Optional.empty());
+        return new RecordedNote(pitch, 1, timestamp, Optional.of(WritableNoteType.TAPPED), 0, LYRE, Optional.empty());
     }
 }
