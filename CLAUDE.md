@@ -53,14 +53,15 @@ world in `fabric/build/gametest/` is reused between runs; tests that change shar
   other mods' block instruments and `evenmoreinstruments:recording_looper` (session only) on players. EMI's own
   block entities keep their data in plain fields. Data saved before 6.2 (Fabric's root `evenmoreinstruments`
   key, NeoForge's `NeoForgeData`, Forge's `ForgeData`, the NeoForge donor's attachment) is read once on load
-  through `LegacyBlockEntityData`; Fabric's `LegacyLooperLinkInjector` does it for other mods' block entities.
+  through `LegacyBlockEntityData`; the common `LegacyLooperLinkInjector` does it for other mods' block entities
+  on both loaders.
 - **NeoForge hooks without NeoForge mixins:** common classes declare NeoForge-signature methods
   (`getMaxStackSize(ItemStack)`, `canConnectRedstone(...)`). They override `IItemExtension`/`IBlockExtension`
   defaults on NeoForge, and Fabric mixins call the same methods. Access goes through the access widener
   (`evenmoreinstruments.accesswidener`) / AT instead of invoker mixins. NeoForge's mixins are the ones shared
   with Fabric from common: the parrot-dances-to-looper one, and the save-compatibility ones in
-  `mixins/required` (`LegacyItemDataInjector`, `LegacyGameRuleInjector`); `neoforge.mods.toml` lists both
-  configs. Mixins only fire events or call one method.
+  `mixins/required` (`LegacyItemDataInjector`, `LegacyGameRuleInjector`, `LegacyLooperLinkInjector`);
+  `neoforge.mods.toml` lists both configs. Mixins only fire events or call one method.
 - **Item data is data components** (`item/component/ModDataComponents`, ids shared with the 1.21.1 donors).
   Items saved on 1.20.1 arrive with EMI's old NBT in `minecraft:custom_data`; `LegacyItemData` moves it into
   the components when the stack loads (`LegacyItemDataInjector` on the `ItemStack` constructor, calling

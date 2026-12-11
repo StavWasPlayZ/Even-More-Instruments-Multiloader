@@ -40,7 +40,7 @@ public interface IModDataHelper {
 
     /**
      * Removes keys EMI saved before 6.2 from data the loader itself keeps saving: NeoForge's persistent data.
-     * Called as an EMI block entity loads, after reading them.
+     * Called as a block entity loads, after reading them.
      * @param tag The tag the block entity loads from
      */
     void dropLegacyData(BlockEntity blockEntity, CompoundTag tag, Collection<String> keys);
