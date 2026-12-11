@@ -9,10 +9,11 @@ import net.minecraft.world.item.ItemStack;
 import java.util.Arrays;
 
 class ViolinItem extends AccessoryInstrumentItem {
-    public ViolinItem() {
+    public ViolinItem(final Properties properties) {
         super((player) -> InstrumentPacketUtil.sendOpenPacket(
                 player, EMIMain.loc("violin")
             ),
+            properties,
             (InstrumentAccessoryItem) ModItems.VIOLIN_BOW.get(),
             "Philharmonia"
         );

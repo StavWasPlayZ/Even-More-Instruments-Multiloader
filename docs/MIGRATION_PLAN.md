@@ -288,3 +288,62 @@ mod id `evenmoreinstruments_gametest` is a Fabric mod id and can't take a namesp
 **Tests:** GameTests port to 1.21 (mock connections are `EmbeddedChannel`s, payloads arrive as Architectury's
 `BufCustomPacketPayload`) and gain `LegacyDataTests` and `RecipeTests` (69 tests). `tools/test-driver` has a NeoForge entry; its
 `build.sh` reads GI's driver through git from GI's branch of the same name, so GI's checkout can be elsewhere.
+
+## 1.21.11 port (branch `1.21.11`, from `1.21.1`)
+
+Ported unattended on 2026-12-06 against GI 1.21.11 5.2 from Maven Local (GI branch `1.21.11` @ `a3a39f3`),
+covering the vanilla steps 1.21.2 through 1.21.11. No donor goes past 1.21.1 (`git ls-remote`: Forge and
+Fabric stop at `1.21.1`, NeoForge has only `master`), so the vanilla primers, GI's own 1.21.11 diff and the
+game's sources were the map.
+
+**Versions** (matching GI 1.21.11 where they overlap): Java 21 (built with `temurin-21`), NeoForge 21.11.48
+(range `[21.11.48,)`), NeoForm 1.21.11-20251209.172050, FML 10.0.36, Fabric Loader 0.20.1, Fabric API
+0.141.7+1.21.11, Architectury 19.0.1, Forge Config API Port 21.11.1 (its Fabric API is now
+`fuzs.forgeconfigapiport.fabric.api.v5.ConfigRegistry`), Mod Menu 17.0.1, Parchment 1.21.11 / 2025.12.20,
+Loom 1.13.6, ModDevGradle 2.0.123, Gradle 8.14.3. Data pack format 34 to 94 (`min_format`/`max_format` too).
+
+**Save compatibility (decisions)**
+- Game rules became a registry in 1.21.11, with namespaced ids. `evenmoreinstruments_looperMaxNotes` is now
+  `evenmoreinstruments:looper_max_notes` (any integer; negative is uncapped). Vanilla's `GameRuleRegistryFix`
+  renames only its own rules, and the game drops unknown ones, so `LegacyGameRuleInjector` (on
+  `LevelSettings.parse`) hands the level data to `ModGameRules.migrateLegacyRules`, which renames the rule and
+  turns its string value into an int. Checked on NeoForge with a 1.21.1 world (128 carried over). The lang keys
+  are now `gamerule.evenmoreinstruments.looper_max_notes(.description)`.
+- `Item#verifyComponentsAfterLoad` is gone (1.21.5). `LegacyDataTests`' item migration now runs from
+  `LegacyItemDataInjector`, on the `ItemStack` constructor every loaded stack goes through, calling the item's
+  `ILegacyDataItem.migrateLegacyData` (records, looper adapters). Same timing as before.
+- The looper's record is raw NBT in its mod tag, which the game's data fixers never see. 1.21.1 records would
+  otherwise reach 1.21.11's codecs in the 1.21.1 format (e.g. a JSON-string `custom_name`). The looper now saves
+  `RecordDataVersion` next to `Record`, and `readRecord` fixes the record up from it: 1.21.1's version (3955)
+  when it is missing, 1.20.1's (3465) for the old item format, as before.
+- Block entities and entities save through `ValueInput`/`ValueOutput` (1.21.6). Fabric's NBT injectors store
+  the mod tag with `CompoundTag.CODEC` under the same keys; NeoForge still has `getPersistentData()`
+  (`NeoForgeData`), and `loadLegacyData(BlockEntity, ValueInput)` reads `ForgeData` and the donor attachment.
+- Removal hooks (1.21.5 split `onRemove`): the looper pops its record in `preRemoveSideEffects` (it isn't a
+  container that vanilla empties itself); double instruments remove their other half and the keyboard stand
+  drops its keyboard in `affectNeighborsAfterRemoval`. That runs only when the block changes, where
+  `onRemove` ran on any state change that replaced the block, which is all those blocks needed.
+
+**Other changes**
+- `InteractionResult` is one sealed type (1.21.2): `ItemInteractionResult`/`InteractionResultHolder` are gone,
+  `CONSUME_PARTIAL` became `CONSUME`, and "pass to the empty-hand interaction" is `TRY_WITH_EMPTY_HAND`.
+- Items and blocks take their id in `Properties.setId`; block items `useBlockDescriptionPrefix()`. The
+  instrument items lost their no-`Properties` constructors (GI's did too).
+- `BlockEntityType.Builder` is gone: the constructor is widened by the AT/access widener.
+- Item model definitions in `assets/evenmoreinstruments/items` (1.21.4); the saxophone and trombone switch to
+  their played models on GI's `genshinstrument:instrument_open` condition instead of model `overrides`.
+- Recipes take plain ids and `#tags` as ingredients (1.21.2). An ingredient list of tags isn't allowed any more,
+  so the bass instrument's logs/planks became the item tag `evenmoreinstruments:bass_base_blocks`. The basedrum
+  recipe referenced `evenmoreinstruments:basedrum_base_blocks`, which existed only as a block tag: on 1.21.1
+  the ingredient was silently empty (likely donor issue `#17`), on 1.21.11 the recipe fails to load, so the
+  item tag now exists with the same blocks.
+- Key mappings take a `KeyMapping.Category` (1.21.9): `evenmoreinstruments:keymaps`, registered by each loader
+  (`KeyMapping.Category.register` on Fabric, `RegisterKeyMappingsEvent.registerCategory` on NeoForge); its lang
+  key is `key.category.evenmoreinstruments.keymaps`. Screens get `KeyEvent`s.
+- `PROTOCOL_VERSION` stays 2.0: EMI's packets didn't change, and 1.21.1 and 1.21.11 can't connect anyway.
+
+**Tests:** GameTests move to Fabric's 1.21.5 API (`net.fabricmc.fabric.api.gametest.v1.GameTest`, empty
+structure by default, batches by test environment). `EMIGameTestUtil.check` throws a `GameTestAssertException`
+subclass so `succeedWhen` keeps retrying. 71 tests (new: a 1.21.1 looper record is data-fixed and resaved with
+its version). `tools/test-driver` builds against 1.21.11 (key input through `KeyboardHandler`'s private
+`keyPress`, `MouseButtonEvent`s, registry game rules).

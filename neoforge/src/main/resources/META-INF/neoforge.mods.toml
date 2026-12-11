@@ -15,6 +15,9 @@ description = '''${description}''' #mandatory (Supports multiline text)
 # Parrots dancing to loopers, see ParrotLooperDanceInjector
 [[mixins]]
 config = "mixins.${mod_id}.neoforge.json"
+# Save compatibility with older worlds, see LegacyGameRuleInjector and LegacyItemDataInjector
+[[mixins]]
+config = "mixins.${mod_id}.required.json"
 [[dependencies.${mod_id}]] #optional
 modId = "neoforge" #mandatory
 type = "required" #mandatory

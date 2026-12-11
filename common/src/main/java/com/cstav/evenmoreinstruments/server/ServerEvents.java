@@ -16,7 +16,7 @@ public class ServerEvents {
      */
     @SuppressWarnings("resource")
     public static void onInstrumentOpenStateChanged(final InstrumentOpenStateChangedEventArgs args) {
-        if (args.player().level().isClientSide)
+        if (args.player().level().isClientSide())
             return;
 
         if (!args.isOpen()) {

@@ -9,17 +9,18 @@ import com.mojang.logging.LogUtils;
 import com.mojang.serialization.JsonOps;
 import dev.architectury.registry.ReloadListenerRegistry;
 import dev.architectury.utils.GameInstance;
-import net.minecraft.FileUtil;
-import net.minecraft.ResourceLocationException;
+import net.minecraft.util.FileUtil;
+import net.minecraft.IdentifierException;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.resources.FileToIdConverter;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.server.packs.PathPackResources;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.SimpleJsonResourceReloadListener;
+import net.minecraft.util.ExtraCodecs;
 import net.minecraft.util.profiling.ProfilerFiller;
 import net.minecraft.world.level.storage.LevelResource;
 import org.jetbrains.annotations.NotNull;
@@ -36,22 +37,22 @@ import java.util.stream.Stream;
 
 public class RecordRepository {
     // idk if thread safety is important here, idk how minecraft handles data loading. better be safe than sorry.
-    private static final ConcurrentHashMap<ResourceLocation, CompoundTag> RECORDS = new ConcurrentHashMap<>();
+    private static final ConcurrentHashMap<Identifier, CompoundTag> RECORDS = new ConcurrentHashMap<>();
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final String RECORDS_DIR = "records";
     private static final String DATA_DIR = EMIMain.MODID+"/"+RECORDS_DIR;
     private static final List<String> DATA_DIR_PATH = List.of(EMIMain.MODID, RECORDS_DIR);
 
-    public static Optional<CompoundTag> getRecord(final ResourceLocation loc) {
+    public static Optional<CompoundTag> getRecord(final Identifier loc) {
         return RECORDS.containsKey(loc)
             ? Optional.of(RECORDS.get(loc).copy())
             : tryGetRecordFromGen(loc);
     }
-    public static Set<ResourceLocation> getRecords() {
+    public static Set<Identifier> getRecords() {
         return Collections.unmodifiableSet(RECORDS.keySet());
     }
 
-    private static Optional<CompoundTag> tryGetRecordFromGen(final ResourceLocation loc) {
+    private static Optional<CompoundTag> tryGetRecordFromGen(final Identifier loc) {
         try {
             final Path file = getRecordPath(loc, true);
 
@@ -68,17 +69,16 @@ public class RecordRepository {
     }
 
 
-    private static final Gson GSON = new Gson();
-    private static final ResourceLocation BURNED_RECORDS_ID = EMIMain.loc("burned_record_resources");
+    private static final Identifier BURNED_RECORDS_ID = EMIMain.loc("burned_record_resources");
 
     /**
      * Loads the burned records shipped in data packs, under {@code data/<namespace>/evenmoreinstruments/records},
      * as {@code <namespace>:<path(!.json)>}.
      */
     public static void register() {
-        ReloadListenerRegistry.register(PackType.SERVER_DATA, new SimpleJsonResourceReloadListener(GSON, DATA_DIR) {
+        ReloadListenerRegistry.register(PackType.SERVER_DATA, new SimpleJsonResourceReloadListener<>(ExtraCodecs.JSON, FileToIdConverter.json(DATA_DIR)) {
             @Override
-            protected void apply(@NotNull Map<ResourceLocation, JsonElement> records,
+            protected void apply(@NotNull Map<Identifier, JsonElement> records,
                                  @NotNull ResourceManager resourceManager,
                                  @NotNull ProfilerFiller profiler) {
                 reloadRecords(records);
@@ -91,11 +91,11 @@ public class RecordRepository {
         }, BURNED_RECORDS_ID);
     }
 
-    private static void reloadRecords(final Map<ResourceLocation, JsonElement> records) {
+    private static void reloadRecords(final Map<Identifier, JsonElement> records) {
         RECORDS.clear();
         records.forEach(RecordRepository::loadRecord);
     }
-    private static void loadRecord(final ResourceLocation loc, final JsonElement channelObj) {
+    private static void loadRecord(final Identifier loc, final JsonElement channelObj) {
         RECORDS.put(loc, (CompoundTag) JsonOps.INSTANCE.convertTo(NbtOps.INSTANCE, channelObj));
         LOGGER.info("Successfully loaded burned record {}", loc);
     }
@@ -105,9 +105,9 @@ public class RecordRepository {
      * @return The records saved in-game, under {@code generated/<namespace>/evenmoreinstruments/records},
      * with the same ids data-pack records get
      */
-    public static List<ResourceLocation> listGeneratedRecords() {
+    public static List<Identifier> listGeneratedRecords() {
         final FileToIdConverter converter = FileToIdConverter.json(DATA_DIR);
-        final List<ResourceLocation> records = new ArrayList<>();
+        final List<Identifier> records = new ArrayList<>();
 
         // Collected while the directory stream is open
         try (final Stream<Path> namespaces = Files.list(getGenPath())) {
@@ -126,25 +126,27 @@ public class RecordRepository {
         return records;
     }
 
-    public static void saveRecord(final ResourceLocation name, final CompoundTag channel) throws IOException {
+    public static void saveRecord(final Identifier name, final CompoundTag channel) throws IOException {
         final Path path = getRecordPath(name, false);
         Files.createDirectories(path.getParent());
 
         try (final FileWriter outStream = new FileWriter(path.toFile())) {
             final JsonElement jsonData = NbtOps.INSTANCE.convertTo(JsonOps.INSTANCE, channel);
 
-            final Gson gson = new GsonBuilder().setPrettyPrinting().create();
+            final Gson gson = new GsonBuilder()
+                .setPrettyPrinting()
+                .create();
             gson.toJson(jsonData, outStream);
         }
 
         RECORDS.put(name, channel.copy());
     }
 
-    public static void removeRecord(final ResourceLocation name) throws IOException {
+    public static void removeRecord(final Identifier name) throws IOException {
         final Path path = getRecordPath(name, true);
 
         if (!Files.isRegularFile(path))
-            throw new ResourceLocationException("Could not find resource "+name);
+            throw new IdentifierException("Could not find resource "+name);
 
         Files.delete(path);
         RECORDS.remove(name);
@@ -179,7 +181,7 @@ public class RecordRepository {
     /**
      * Queries the record path from the {@code generated} level directory
      */
-    private static Path getRecordPath(ResourceLocation name, boolean failIfNone) throws IOException {
+    private static Path getRecordPath(Identifier name, boolean failIfNone) throws IOException {
         final Path genPath = getGenPath(failIfNone)
             .resolve(name.getNamespace()).resolve(EMIMain.MODID).resolve(RECORDS_DIR);
 
@@ -187,11 +189,11 @@ public class RecordRepository {
 
         // Copied from StructureTemplateManager#createAndValidatePathToStructure
         if (!(path.startsWith(genPath) && FileUtil.isPathNormalized(path) && FileUtil.isPathPortable(path)))
-            throw new ResourceLocationException("Invalid resource path: " + path);
+            throw new IdentifierException("Invalid resource path: " + path);
 
         if (!Files.isRegularFile(path)) {
             if (failIfNone)
-                throw new ResourceLocationException("Could not find resource "+name);
+                throw new IdentifierException("Could not find resource "+name);
         }
 
         return path;

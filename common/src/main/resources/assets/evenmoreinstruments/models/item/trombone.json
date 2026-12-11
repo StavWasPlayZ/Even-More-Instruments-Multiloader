@@ -1,17 +1,9 @@
 {
 	"credit": "Made with Blockbench",
 	"textures": {
-		"1": "evenmoreinstruments:item/trombone"
+		"1": "evenmoreinstruments:item/trombone",
+		"particle": "evenmoreinstruments:item/trombone"
 	},
-
-	"overrides": [
-		{
-			"predicate": {
-				"genshinstrument:instrument_open": 1
-			},
-			"model": "evenmoreinstruments:item/trombone_played"
-		}
-	],
 
 	"elements": [
 		{

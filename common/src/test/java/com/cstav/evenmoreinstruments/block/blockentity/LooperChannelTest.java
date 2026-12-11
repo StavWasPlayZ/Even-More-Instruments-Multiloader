@@ -2,7 +2,7 @@ package com.cstav.evenmoreinstruments.block.blockentity;
 
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -56,8 +56,8 @@ class LooperChannelTest {
         channel.setWritable(true);
         channel.setRepeatTick(40);
 
-        assertTrue(tag.getBoolean(WRITABLE_TAG));
-        assertEquals(40, tag.getInt(REPEAT_TICK_TAG));
+        assertTrue(tag.getBooleanOr(WRITABLE_TAG, false));
+        assertEquals(40, tag.getIntOr(REPEAT_TICK_TAG, 0));
         assertSame(tag, channel.tag());
     }
 
@@ -77,7 +77,7 @@ class LooperChannelTest {
 
         channel.setWritable(true);
         channel.setRepeatTick(40);
-        channel.setInstrumentId(ResourceLocation.fromNamespaceAndPath("genshinstrument", "lyre"));
+        channel.setInstrumentId(Identifier.fromNamespaceAndPath("genshinstrument", "lyre"));
         channel.clearNotes();
 
         assertEquals(4, changes[0]);

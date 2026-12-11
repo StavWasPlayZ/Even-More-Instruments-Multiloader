@@ -7,12 +7,8 @@
     ],
 
     "key": {
-        "#": {
-            "item": "minecraft:string"
-        },
-        "N": {
-            "item": "minecraft:note_block"
-        }
+        "#": "minecraft:string",
+        "N": "minecraft:note_block"
     },
 
     "group": "evenmoreinstruments:noteblock_instruments",

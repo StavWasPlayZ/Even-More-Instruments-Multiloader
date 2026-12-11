@@ -2,6 +2,8 @@
     "pack": {
         "description": "${mod_name}",
         "pack_format": 34,
-        "supported_formats": [34, 48]
+        "supported_formats": [34, 94],
+        "min_format": 34,
+        "max_format": 94
     }
 }

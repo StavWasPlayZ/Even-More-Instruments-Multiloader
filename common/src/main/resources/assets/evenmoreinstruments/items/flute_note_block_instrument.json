@@ -1,0 +1,6 @@
+{
+    "model": {
+        "type": "minecraft:model",
+        "model": "evenmoreinstruments:item/flute_note_block_instrument"
+    }
+}

@@ -15,10 +15,10 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.commands.arguments.EntityArgument;
-import net.minecraft.commands.arguments.ResourceLocationArgument;
+import net.minecraft.commands.arguments.IdentifierArgument;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
@@ -35,7 +35,7 @@ public class EMIRecordCommand {
 
     // The errors below pass record ids as strings:
     // Chat can only send translation arguments that are components or primitives,
-    // and fails to encode a ResourceLocation.
+    // and fails to encode an Identifier.
     private static final DynamicCommandExceptionType ERROR_NO_ITEM = new DynamicCommandExceptionType((player) ->
         Component.translatable("commands.evenmoreinstruments.emirecord.failed.no_record", player)
     );
@@ -65,24 +65,24 @@ public class EMIRecordCommand {
     public static void register(CommandDispatcher<CommandSourceStack> pDispatcher) {
         pDispatcher.register(Commands.literal("emirecord")
             .then(Commands.literal("burn")
-                .then(Commands.argument("record", ResourceLocationArgument.id())
+                .then(Commands.argument("record", IdentifierArgument.id())
                     .suggests(SUGGEST_RECORDS)
                     .executes((stack) -> loadRecordToHand(stack, stack.getSource().getPlayerOrException()))
                     .then(Commands.argument("target", EntityArgument.player())
-                        .requires((stack) -> stack.hasPermission(2))
+                        .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                         .executes((stack) -> loadRecordToHand(stack, EntityArgument.getPlayer(stack,"target")))
                     )
                 )
             )
             .then(Commands.literal("save")
-                .requires((stack) -> stack.hasPermission(2))
-                .then(Commands.argument("record", ResourceLocationArgument.id())
+                .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                .then(Commands.argument("record", IdentifierArgument.id())
                     .executes(EMIRecordCommand::saveRecord)
                 )
             )
             .then(Commands.literal("remove")
-                .requires((stack) -> stack.hasPermission(2))
-                .then(Commands.argument("record", ResourceLocationArgument.id())
+                .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                .then(Commands.argument("record", IdentifierArgument.id())
                     .suggests(SUGGEST_RECORDS)
                     .executes(EMIRecordCommand::removeRecord)
                 )
@@ -93,7 +93,7 @@ public class EMIRecordCommand {
     private static int saveRecord(CommandContext<CommandSourceStack> stack) throws CommandSyntaxException {
         final Player target = stack.getSource().getPlayerOrException();
 
-        final ResourceLocation saveLoc = ResourceLocationArgument.getId(stack, "record");
+        final Identifier saveLoc = IdentifierArgument.getId(stack, "record");
 
         if (saveLoc.getNamespace().equals(EMIMain.MODID)) {
             throw ERROR_INVALID_NAMESPACE.create(saveLoc);
@@ -152,7 +152,7 @@ public class EMIRecordCommand {
         }
 
 
-        final ResourceLocation recordName = stack.getArgument("record", ResourceLocation.class);
+        final Identifier recordName = stack.getArgument("record", Identifier.class);
         final Optional<CompoundTag> recordChannel = RecordRepository.getRecord(recordName);
 
         if (recordChannel.isEmpty()) {
@@ -166,7 +166,7 @@ public class EMIRecordCommand {
     }
 
     private static int removeRecord(CommandContext<CommandSourceStack> stack) throws CommandSyntaxException {
-        final ResourceLocation name = ResourceLocationArgument.getId(stack, "record");
+        final Identifier name = IdentifierArgument.getId(stack, "record");
         if (name.getNamespace().equals(EMIMain.MODID))
             throw ERROR_INVALID_NAMESPACE.create(name);
 

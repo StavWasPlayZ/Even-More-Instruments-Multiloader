@@ -7,18 +7,14 @@
     ],
 
     "key": {
-        "#": {
-            "item": "minecraft:string"
-        },
-        "N": {
-            "item": "minecraft:note_block"
-        },
+        "#": "minecraft:string",
+        "N": "minecraft:note_block",
         "A": [
-            {"item": "glass"},
-            {"item": "glass_pane"},
-            {"item": "tinted_glass"},
-            {"item": "sea_lantern"},
-            {"item": "beacon"}
+            "glass",
+            "glass_pane",
+            "tinted_glass",
+            "sea_lantern",
+            "beacon"
         ]
     },
 

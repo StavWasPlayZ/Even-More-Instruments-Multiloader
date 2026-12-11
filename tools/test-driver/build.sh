@@ -7,7 +7,7 @@ set -e
 T=$(cd "$(dirname "$0")" && pwd); W=$(cd "$T/../.." && pwd)
 GI_REPO=${GI_DIR:-$W/../Genshin-Instruments-Multiloader}
 GI_REF=${GI_REF:-$(git -C "$W" rev-parse --abbrev-ref HEAD)}
-J=$HOME/.jdks/openjdk-23.0.2/bin
+J=$HOME/.jdks/temurin-21/bin
 cd "$T"
 rm -rf build/cls build/gi-src && mkdir -p build/cls/fabric build/cls/neoforge build/gi-src
 git -C "$GI_REPO" show "$GI_REF:tools/test-driver/core/gidriver/Driver.java" > build/gi-src/Driver.java \

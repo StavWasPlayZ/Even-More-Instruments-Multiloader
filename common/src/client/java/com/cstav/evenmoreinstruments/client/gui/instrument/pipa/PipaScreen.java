@@ -6,11 +6,11 @@ import com.cstav.evenmoreinstruments.client.gui.options.PipaOptionsScreen;
 import com.cstav.genshinstrument.client.gui.screen.options.instrument.partial.SoundTypeOptionsScreen;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 @Environment(EnvType.CLIENT)
 public class PipaScreen extends CyclableInstrumentScreen<PipaSoundType> {
-    public static final ResourceLocation INSTRUMENT_ID = EMIMain.loc("pipa");
+    public static final Identifier INSTRUMENT_ID = EMIMain.loc("pipa");
 
     public PipaScreen() {
         super(INSTRUMENT_ID);

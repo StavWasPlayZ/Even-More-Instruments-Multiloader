@@ -2,9 +2,10 @@ package com.cstav.evenmoreinstruments.mixins.required;
 
 import com.cstav.evenmoreinstruments.EMIMain;
 import com.cstav.evenmoreinstruments.mixins.util.InjectedBlockEntity;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -30,14 +31,14 @@ public class BlockEntityNBTInjector implements InjectedBlockEntity {
 
 
     @Inject(method = "saveAdditional", at = @At("TAIL"))
-    private void saveAdditionalInjector(CompoundTag tag, HolderLookup.Provider registries, CallbackInfo ci) {
+    private void saveAdditionalInjector(ValueOutput output, CallbackInfo ci) {
         if (!persistentData.isEmpty()) {
-            tag.put(EMIMain.MODID, persistentData.copy());
+            output.store(EMIMain.MODID, CompoundTag.CODEC, persistentData.copy());
         }
     }
     @Inject(method = "loadAdditional", at = @At("TAIL"))
-    private void loadInjector(CompoundTag tag, HolderLookup.Provider registries, CallbackInfo ci) {
-        persistentData = tag.getCompound(EMIMain.MODID).copy();
+    private void loadInjector(ValueInput input, CallbackInfo ci) {
+        persistentData = input.read(EMIMain.MODID, CompoundTag.CODEC).map(CompoundTag::copy).orElseGet(CompoundTag::new);
     }
 
 }

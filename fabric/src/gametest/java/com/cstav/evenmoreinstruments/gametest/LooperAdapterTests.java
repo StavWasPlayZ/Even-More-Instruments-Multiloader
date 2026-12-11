@@ -15,16 +15,15 @@ import com.cstav.evenmoreinstruments.util.LooperUtil;
 import com.cstav.genshinstrument.networking.packet.instrument.NoteSoundMetadata;
 import com.cstav.genshinstrument.networking.packet.instrument.util.NoteSoundPacketUtil;
 import com.cstav.genshinstrument.util.InstrumentEntityData;
-import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -46,12 +45,12 @@ import static com.cstav.evenmoreinstruments.gametest.EMIGameTestUtil.*;
  * Pairing block instruments to loopers with the looper adapter.
  */
 @SuppressWarnings("unused")
-public class LooperAdapterTests implements FabricGameTest {
+public class LooperAdapterTests {
     private static final BlockPos LOOPER = new BlockPos(5, 1, 5);
     private static final BlockPos KOTO_LEFT = new BlockPos(2, 1, 2);
     /** Right of a north-facing left half: its counter-clockwise side */
     private static final BlockPos KOTO_RIGHT = KOTO_LEFT.west();
-    private static final ResourceLocation KOTO_ID = EMIMain.loc("koto");
+    private static final Identifier KOTO_ID = EMIMain.loc("koto");
 
 
     //#region Helpers
@@ -109,7 +108,7 @@ public class LooperAdapterTests implements FabricGameTest {
         return () -> {
             for (final Packet<?> packet : drainSentPackets(player)) {
                 if ((packet instanceof ClientboundBlockEntityDataPacket update) && (update.getTag() != null)
-                        && tagCheck.test(update.getTag().getCompound(EMIMain.MODID))) {
+                        && tagCheck.test(update.getTag().getCompoundOrEmpty(EMIMain.MODID))) {
                     synced.add(update.getPos());
                 }
             }
@@ -129,13 +128,15 @@ public class LooperAdapterTests implements FabricGameTest {
         lbe.setItem(0, new ItemStack(ModItems.RECORD_WRITABLE.get()));
 
         final ItemStack adapter = new ItemStack(ModItems.LOOPER_ADAPTER.get());
-        check(useAdapterOn(helper, player, adapter, clickedHalf) == InteractionResult.SUCCESS, "selecting the koto failed");
+        check(useAdapterOn(helper, player, adapter, clickedHalf)
+            == InteractionResult.SUCCESS_SERVER, "selecting the koto failed");
 
-        check(useAdapterOn(helper, player, adapter, LOOPER) == InteractionResult.SUCCESS, "selecting the looper failed");
+        check(useAdapterOn(helper, player, adapter, LOOPER)
+            == InteractionResult.SUCCESS_SERVER, "selecting the looper failed");
 
         final BlockPos looperPos = helper.absolutePos(LOOPER);
         for (final BlockPos half : List.of(KOTO_LEFT, KOTO_RIGHT)) {
-            check(LooperUtil.isSameBlock(LooperUtil.looperTag(helper.getBlockEntity(half)), looperPos),
+            check(LooperUtil.isSameBlock(LooperUtil.looperTag(helper.getBlockEntity(half, BlockEntity.class)), looperPos),
                 "koto half at " + half + " not paired to the looper");
         }
 
@@ -145,7 +146,7 @@ public class LooperAdapterTests implements FabricGameTest {
     //#endregion
 
 
-    @GameTest(template = EMPTY_STRUCTURE)
+    @GameTest
     public void nullPlayerPasses(final GameTestHelper helper) {
         placeLooper(helper, LOOPER);
         final ItemStack adapter = new ItemStack(ModItems.LOOPER_ADAPTER.get());
@@ -159,17 +160,17 @@ public class LooperAdapterTests implements FabricGameTest {
         helper.succeed();
     }
 
-    @GameTest(template = EMPTY_STRUCTURE)
+    @GameTest
     public void pairsDoubleBlockThroughLeft(final GameTestHelper helper) {
         pairKotoThrough(helper, KOTO_LEFT);
     }
 
-    @GameTest(template = EMPTY_STRUCTURE)
+    @GameTest
     public void pairsDoubleBlockThroughRight(final GameTestHelper helper) {
         pairKotoThrough(helper, KOTO_RIGHT);
     }
 
-    @GameTest(template = EMPTY_STRUCTURE)
+    @GameTest
     public void pairingSendsBothHalvesToOtherPlayers(final GameTestHelper helper) {
         final ServerPlayer player = player(helper, 4, 2);
         final ServerPlayer bystander = trackingPlayer(helper, 1, 4);
@@ -188,7 +189,7 @@ public class LooperAdapterTests implements FabricGameTest {
             .thenSucceed();
     }
 
-    @GameTest(template = EMPTY_STRUCTURE)
+    @GameTest
     public void syncNeedsFootageInBothLoopers(final GameTestHelper helper) {
         final ServerPlayer player = player(helper, 4, 2);
         final BlockPos emptyLooper = LOOPER.north(3);
@@ -198,7 +199,8 @@ public class LooperAdapterTests implements FabricGameTest {
         empty.setItem(0, new ItemStack(ModItems.RECORD_WRITABLE.get()));
 
         final ItemStack adapter = new ItemStack(ModItems.LOOPER_ADAPTER.get());
-        check(useAdapterOn(helper, player, adapter, LOOPER) == InteractionResult.SUCCESS, "selecting the first looper failed");
+        check(useAdapterOn(helper, player, adapter, LOOPER)
+            == InteractionResult.SUCCESS_SERVER, "selecting the first looper failed");
         useAdapterOn(helper, player, adapter, emptyLooper);
 
         check(!empty.getChannel().orElseThrow().tag().contains(EMIRecordItem.REPEAT_TICK_TAG), "synced a looper without footage");
@@ -233,7 +235,7 @@ public class LooperAdapterTests implements FabricGameTest {
         return record;
     }
 
-    @GameTest(template = EMPTY_STRUCTURE)
+    @GameTest
     public void syncedRepeatTickIsSaved(final GameTestHelper helper) {
         final ServerPlayer player = player(helper, 4, 2);
         final BlockPos secondLooper = LOOPER.north(3);
@@ -243,11 +245,13 @@ public class LooperAdapterTests implements FabricGameTest {
         second.setItem(0, recordedRecord(60));
 
         final LevelChunk chunk = helper.getLevel().getChunkAt(second.getBlockPos());
-        chunk.setUnsaved(false);
+        chunk.tryMarkSaved();
 
         final ItemStack adapter = new ItemStack(ModItems.LOOPER_ADAPTER.get());
-        check(useAdapterOn(helper, player, adapter, LOOPER) == InteractionResult.SUCCESS, "selecting the first looper failed");
-        check(useAdapterOn(helper, player, adapter, secondLooper) == InteractionResult.SUCCESS, "syncing the loopers failed");
+        check(useAdapterOn(helper, player, adapter, LOOPER)
+            == InteractionResult.SUCCESS_SERVER, "selecting the first looper failed");
+        check(useAdapterOn(helper, player, adapter, secondLooper)
+            == InteractionResult.SUCCESS_SERVER, "syncing the loopers failed");
         check(second.getRepeatTick() == 20, "second looper not synced: RepeatTick " + second.getRepeatTick());
 
         final int saved = ((LooperBlockEntity) reload(second)).getRepeatTick();
@@ -258,7 +262,7 @@ public class LooperAdapterTests implements FabricGameTest {
         helper.succeed();
     }
 
-    @GameTest(template = EMPTY_STRUCTURE)
+    @GameTest
     public void stoppingARecordingUnpairsBothHalves(final GameTestHelper helper) {
         final ServerPlayer player = trackingPlayer(helper, 4, 2);
         final BlockPos looperPos = helper.absolutePos(LOOPER);
@@ -284,7 +288,7 @@ public class LooperAdapterTests implements FabricGameTest {
                 check(lbe[0].getChannel().orElseThrow().noteCount() == 1, "the koto's note was not recorded");
 
                 for (final BlockPos half : List.of(KOTO_LEFT, KOTO_RIGHT)) {
-                    final BlockEntity koto = helper.getBlockEntity(half);
+                    final BlockEntity koto = helper.getBlockEntity(half, BlockEntity.class);
                     check(!LooperUtil.hasLooperTag(koto), "koto half at " + half + " still paired after recording");
                     check(Services.modData().readModTag(koto).isEmpty(),
                         "koto half at " + half + " kept mod data: " + Services.modData().readModTag(koto));
@@ -295,14 +299,14 @@ public class LooperAdapterTests implements FabricGameTest {
             .thenSucceed();
     }
 
-    @GameTest(template = EMPTY_STRUCTURE)
+    @GameTest
     public void loneDoubleBlockHalfDropsItsStaleLooperTag(final GameTestHelper helper) {
         helper.setBlock(KOTO_LEFT, ModBlocks.KOTO.get().defaultBlockState()
             .setValue(DoubleInstrumentBlock.FACING, Direction.NORTH)
             .setValue(DoubleInstrumentBlock.PART, BlockPart.LEFT));
 
         // Paired to a looper that is gone
-        final BlockEntity koto = helper.getBlockEntity(KOTO_LEFT);
+        final BlockEntity koto = helper.getBlockEntity(KOTO_LEFT, BlockEntity.class);
         LooperUtil.createLooperTag(koto, helper.absolutePos(LOOPER));
 
         check(LooperUtil.getFromBlockInstrument(helper.getLevel(), koto) == null, "found a looper that is gone");

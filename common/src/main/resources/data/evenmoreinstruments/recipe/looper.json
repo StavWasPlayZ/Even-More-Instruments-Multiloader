@@ -5,15 +5,9 @@
         "JT"
     ],
     "key": {
-        "R": {
-            "item": "minecraft:redstone"
-        },
-        "J": {
-            "item": "minecraft:jukebox"
-        },
-        "T": {
-            "item": "minecraft:redstone_torch"
-        }
+        "R": "minecraft:redstone",
+        "J": "minecraft:jukebox",
+        "T": "minecraft:redstone_torch"
     },
     "result": {
         "id": "evenmoreinstruments:looper",

@@ -1,5 +1,5 @@
 {
-    "evenmoreinstruments.keymaps": "הגדרות המקשים של 'אפילו יותר כלי נגינה!'",
+    "key.category.evenmoreinstruments.keymaps": "הגדרות המקשים של 'אפילו יותר כלי נגינה!'",
     "evenmoreinstruments.keymaps.instrument_type_modifier": "החלף סוג צליל כלי הנגינה",
     "evenmoreinstruments.keymaps.record": "הקלט",
 
@@ -69,8 +69,8 @@
     "button.evenmoreinstruments.record": "הקלט",
     "button.evenmoreinstruments.stop": "עצור",
 
-    "gamerule.evenmoreinstruments_looperMaxNotes": "מגבלת התווים ללופר",
-    "gamerule.evenmoreinstruments_looperMaxNotes.description": "מספר התווים שלופר יכול להכיל. כל ערך מתחת ל- 0 יגרום ללופר להיות חסר כל מגבלות.",
+    "gamerule.evenmoreinstruments.looper_max_notes": "מגבלת התווים ללופר",
+    "gamerule.evenmoreinstruments.looper_max_notes.description": "מספר התווים שלופר יכול להכיל. כל ערך מתחת ל- 0 יגרום ללופר להיות חסר כל מגבלות.",
 
 
     "commands.evenmoreinstruments.emirecord.failed.record_already_burned": "התקליט המוחזק בידיו של %s כבר צרוב",

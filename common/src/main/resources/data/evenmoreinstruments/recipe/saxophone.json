@@ -2,18 +2,10 @@
     "type": "minecraft:crafting_shaped",
 
     "key": {
-        "#": {
-            "item": "minecraft:polished_blackstone_slab"
-        },
-        "X": {
-            "item": "minecraft:copper_ingot"
-        },
-        "O": {
-            "item": "minecraft:copper_block"
-        },
-        "b": {
-            "item": "minecraft:stone_button"
-        }
+        "#": "minecraft:polished_blackstone_slab",
+        "X": "minecraft:copper_ingot",
+        "O": "minecraft:copper_block",
+        "b": "minecraft:stone_button"
     },
 
     "pattern": [

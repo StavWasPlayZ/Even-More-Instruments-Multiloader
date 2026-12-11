@@ -18,7 +18,7 @@ Linux only, like GI's:
 | Part | Needs | Runs on |
 |---|---|---|
 | Driver mod (`EmiDriver.java` + GI's `Driver.java`) | A named pipe (FIFO) for its command input; the driver runs `mkfifo` itself | Linux, macOS (not Windows) |
-| `send.sh`, `fixture-w.sh`, `build.sh`, `launch-*.sh` | bash, `bc`, a JDK at `~/.jdks/openjdk-23.0.2` | Linux, macOS |
+| `send.sh`, `fixture-w.sh`, `build.sh`, `launch-*.sh` | bash, `bc`, a JDK at `~/.jdks/temurin-21` | Linux, macOS |
 | Capturing client argv | `/proc/<pid>/cmdline` | Linux |
 | `start-client.sh` | Hyprland (`hyprctl`) to open the game without focus on a given workspace; Omarchy (`omarchy`) to switch it to dwindle | Linux + Hyprland |
 | `start-server.sh` | `setsid`, `mkfifo`, `pgrep` | Linux |
@@ -45,7 +45,7 @@ reads GI's driver through git from the GI branch named like this one (the Minecr
 another), so GI's checkout can be on any branch. From the repo root:
 
 ```sh
-JAVA_HOME=$HOME/.jdks/openjdk-23.0.2 ./gradlew -I tools/test-driver/dump.init.gradle :fabric:emiDump :neoforge:emiDump
+JAVA_HOME=$HOME/.jdks/temurin-21 ./gradlew -I tools/test-driver/dump.init.gradle :fabric:emiDump :neoforge:emiDump
 tools/test-driver/build.sh
 pactl load-module module-null-sink sink_name=gi_test   # once, if missing; GI's driver uses the same sink
 ```

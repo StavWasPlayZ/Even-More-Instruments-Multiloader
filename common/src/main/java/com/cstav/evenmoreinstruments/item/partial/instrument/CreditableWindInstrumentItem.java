@@ -5,19 +5,16 @@ import com.cstav.genshinstrument.networking.OpenInstrumentPacketSender;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.component.TooltipDisplay;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.List;
+import java.util.function.Consumer;
 
 public class CreditableWindInstrumentItem extends WindInstrumentItem implements CreditableInstrument {
 
     private final String credit;
 
-    public CreditableWindInstrumentItem(OpenInstrumentPacketSender onOpenRequest, String credit) {
-        super(onOpenRequest);
-        this.credit = credit;
-    }
     public CreditableWindInstrumentItem(OpenInstrumentPacketSender onOpenRequest, Properties properties, String credit) {
         super(onOpenRequest, properties);
         this.credit = credit;
@@ -29,9 +26,11 @@ public class CreditableWindInstrumentItem extends WindInstrumentItem implements 
     }
 
     @Override
-    public void appendHoverText(@NotNull ItemStack pStack, @NotNull TooltipContext pContext, @NotNull List<Component> pTooltipComponents, @NotNull TooltipFlag pIsAdvanced) {
-        creditHoverText(pTooltipComponents);
-        super.appendHoverText(pStack, pContext, pTooltipComponents, pIsAdvanced);
+    @SuppressWarnings("deprecation")
+    public void appendHoverText(@NotNull ItemStack pStack, @NotNull TooltipContext pContext, @NotNull TooltipDisplay pTooltipDisplay,
+                                @NotNull Consumer<Component> pTooltipAdder, @NotNull TooltipFlag pIsAdvanced) {
+        creditHoverText(pTooltipAdder);
+        super.appendHoverText(pStack, pContext, pTooltipDisplay, pTooltipAdder, pIsAdvanced);
     }
 
 }

@@ -6,15 +6,9 @@
         "AA "
     ],
     "key": {
-        "/": {
-            "item": "minecraft:stick"
-        },
-        "A": {
-            "item": "minecraft:acacia_planks"
-        },
-        "S": {
-            "item": "minecraft:string"
-        }
+        "/": "minecraft:stick",
+        "A": "minecraft:acacia_planks",
+        "S": "minecraft:string"
     },
     "result": {
         "id": "evenmoreinstruments:violin",

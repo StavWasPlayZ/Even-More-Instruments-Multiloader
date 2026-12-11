@@ -16,6 +16,7 @@ import dev.architectury.hooks.client.screen.ScreenAccess;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -142,10 +143,10 @@ public class LooperOverlayInjector {
             .append(")");
     }
 
-    private static EventResult onKeyboardPress(Minecraft minecraft, Screen screen, int key, int scancode, int modifiers) {
-        if ((screen instanceof InstrumentScreen) && KeyMappings.RECORD.matches(key, scancode) && (recordBtn != null)) {
+    private static EventResult onKeyboardPress(Minecraft minecraft, Screen screen, KeyEvent event) {
+        if ((screen instanceof InstrumentScreen) && KeyMappings.RECORD.matches(event) && (recordBtn != null)) {
             recordBtn.playDownSound(minecraft.getSoundManager());
-            recordBtn.onPress();
+            recordBtn.onPress(event);
         }
 
         return EventResult.pass();

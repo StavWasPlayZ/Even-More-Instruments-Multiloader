@@ -7,7 +7,7 @@ import dev.architectury.registry.registries.RegistrySupplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.component.CustomData;
 
 import java.util.function.UnaryOperator;
@@ -30,9 +30,9 @@ public final class ModDataComponents {
     /**
      * A burned record's location in the {@link RecordRepository}
      */
-    public static final RegistrySupplier<DataComponentType<ResourceLocation>> BURNED_MEDIA = register(
+    public static final RegistrySupplier<DataComponentType<Identifier>> BURNED_MEDIA = register(
         "burned_media",
-        (builder) -> builder.persistent(ResourceLocation.CODEC).networkSynchronized(ResourceLocation.STREAM_CODEC)
+        (builder) -> builder.persistent(Identifier.CODEC).networkSynchronized(Identifier.STREAM_CODEC)
     );
     /**
      * A record's channel (footage): the notes a looper plays.

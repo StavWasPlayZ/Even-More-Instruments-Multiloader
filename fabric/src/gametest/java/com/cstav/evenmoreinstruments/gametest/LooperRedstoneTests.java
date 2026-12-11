@@ -4,10 +4,9 @@ import com.cstav.evenmoreinstruments.block.LooperBlock;
 import com.cstav.evenmoreinstruments.block.ModBlocks;
 import com.cstav.evenmoreinstruments.block.blockentity.LooperBlockEntity;
 import com.cstav.evenmoreinstruments.item.ModItems;
-import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
@@ -22,7 +21,7 @@ import static com.cstav.evenmoreinstruments.gametest.EMIGameTestUtil.*;
  * The looper's redstone behaviour: toggling by signal, its comparator output and wire connections.
  */
 @SuppressWarnings("unused")
-public class LooperRedstoneTests implements FabricGameTest {
+public class LooperRedstoneTests {
     private static final BlockPos LOOPER = new BlockPos(3, 1, 3);
 
 
@@ -39,7 +38,7 @@ public class LooperRedstoneTests implements FabricGameTest {
     }
 
 
-    @GameTest(template = EMPTY_STRUCTURE)
+    @GameTest
     public void pulseTogglesPlaying(final GameTestHelper helper) {
         placeLooper(helper, LOOPER).setItem(0, new ItemStack(ModItems.RECORD_JOHNNY.get()));
         check(isPlaying(helper), "a burned record did not start the looper");
@@ -63,7 +62,7 @@ public class LooperRedstoneTests implements FabricGameTest {
         helper.succeed();
     }
 
-    @GameTest(template = EMPTY_STRUCTURE)
+    @GameTest
     public void pulseDoesNotPlayAnEmptiedLooper(final GameTestHelper helper) {
         final LooperBlockEntity lbe = placeLooper(helper, LOOPER);
         lbe.setItem(0, new ItemStack(ModItems.RECORD_JOHNNY.get()));
@@ -75,7 +74,7 @@ public class LooperRedstoneTests implements FabricGameTest {
         helper.succeed();
     }
 
-    @GameTest(template = EMPTY_STRUCTURE)
+    @GameTest
     public void comparatorReadsPlaying(final GameTestHelper helper) {
         fillFloor(helper);
 
@@ -85,21 +84,21 @@ public class LooperRedstoneTests implements FabricGameTest {
 
         placeLooper(helper, LOOPER);
         final BlockState idle = helper.getBlockState(LOOPER);
-        check(idle.getAnalogOutputSignal(helper.getLevel(), helper.absolutePos(LOOPER)) == 0, "idle looper outputs a signal");
+        check(idle.getAnalogOutputSignal(helper.getLevel(), helper.absolutePos(LOOPER), Direction.EAST) == 0, "idle looper outputs a signal");
 
         looperAt(helper, LOOPER).setItem(0, new ItemStack(ModItems.RECORD_JOHNNY.get()));
         final BlockState playing = helper.getBlockState(LOOPER);
-        check(playing.getAnalogOutputSignal(helper.getLevel(), helper.absolutePos(LOOPER)) == 15,
+        check(playing.getAnalogOutputSignal(helper.getLevel(), helper.absolutePos(LOOPER), Direction.EAST) == 15,
             "playing looper does not output 15");
 
         helper.succeedWhen(() -> {
             //noinspection DataFlowIssue
-            final int output = ((ComparatorBlockEntity) helper.getBlockEntity(comparator)).getOutputSignal();
+            final int output = helper.getBlockEntity(comparator, ComparatorBlockEntity.class).getOutputSignal();
             check(output == 15, "comparator reads " + output + " from a playing looper");
         });
     }
 
-    @GameTest(template = EMPTY_STRUCTURE)
+    @GameTest
     public void wireConnectsOnPlaySideOnly(final GameTestHelper helper) {
         fillFloor(helper);
 

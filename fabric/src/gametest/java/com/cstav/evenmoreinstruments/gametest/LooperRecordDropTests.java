@@ -2,9 +2,8 @@ package com.cstav.evenmoreinstruments.gametest;
 
 import com.cstav.evenmoreinstruments.block.ModBlocks;
 import com.cstav.evenmoreinstruments.item.ModItems;
-import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
-import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Item;
@@ -17,7 +16,7 @@ import static com.cstav.evenmoreinstruments.gametest.EMIGameTestUtil.*;
  * A looper's record dropping when the looper is removed.
  */
 @SuppressWarnings("unused")
-public class LooperRecordDropTests implements FabricGameTest {
+public class LooperRecordDropTests {
     private static final BlockPos LOOPER = new BlockPos(3, 1, 3);
     private static final double DROP_RANGE = 2;
 
@@ -29,7 +28,7 @@ public class LooperRecordDropTests implements FabricGameTest {
     }
 
 
-    @GameTest(template = EMPTY_STRUCTURE)
+    @GameTest
     public void removalDropsTheRecord(final GameTestHelper helper) {
         final Item record = looperWithRecord(helper);
 
@@ -40,7 +39,7 @@ public class LooperRecordDropTests implements FabricGameTest {
         helper.succeed();
     }
 
-    @GameTest(template = EMPTY_STRUCTURE)
+    @GameTest
     public void breakingDropsTheRecordOnce(final GameTestHelper helper) {
         final Item record = looperWithRecord(helper);
         final ServerPlayer player = player(helper, 1, 1);

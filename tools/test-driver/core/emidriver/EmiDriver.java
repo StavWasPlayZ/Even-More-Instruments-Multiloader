@@ -9,8 +9,8 @@ import net.minecraft.client.particle.NoteParticle;
 import net.minecraft.client.particle.Particle;
 import net.minecraft.client.particle.ParticleEngine;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.entity.animal.Parrot;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.animal.parrot.Parrot;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.TooltipFlag;
@@ -25,18 +25,26 @@ import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.client.KeyboardHandler;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.core.Direction;
+import net.minecraft.util.ProblemReporter;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.permissions.LevelBasedPermissionSet;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.LevelSettings;
 import net.minecraft.world.level.WorldDataConfiguration;
@@ -65,10 +73,11 @@ import java.util.function.Consumer;
  * ({@code gidriver.Driver}, compiled into this jar from the GI repo), which shares the output file.
  */
 public final class EmiDriver {
-    private static final Minecraft MC = Minecraft.getInstance();
+    /** Null until Minecraft exists: NeoForge 21.11 constructs mods before it. Set by the waiter thread in start(). */
+    private static volatile Minecraft MC = Minecraft.getInstance();
 
     private static Method giHandle, giLog, giSample;
-    private static Field giSampling;
+    private static Field giSampling, giMc;
 
     /** Set by the NeoForge entrypoint: NeoForge keeps EMI's tags inside "NeoForgeData", Fabric at the top of the NBT */
     static boolean neoforge;
@@ -93,6 +102,25 @@ public final class EmiDriver {
         }
         log("emidriver started fifo=" + fifo);
 
+        // GI's driver waits for Minecraft in its own start(), which EMI doesn't call: set both drivers' MC here
+        final Thread waiter = new Thread(() -> {
+            while (MC == null) {
+                try { Thread.sleep(200); } catch (InterruptedException ignored) {}
+                MC = Minecraft.getInstance();
+            }
+            try {
+                giMc.set(null, MC);
+            } catch (IllegalAccessException e) {
+                throw new IllegalStateException("emidriver: cannot set GI's driver's Minecraft", e);
+            }
+            startThreads(fifo);
+        }, "emidriver-waiter");
+        waiter.setDaemon(true);
+        waiter.start();
+    }
+
+    /** Runs once Minecraft exists */
+    private static void startThreads(final String fifo) {
         // Unfocused test windows must not pause the integrated server (the looper ticks on it).
         // In memory only: options.txt keeps these unless something else saves the options.
         MC.execute(() -> {
@@ -149,8 +177,10 @@ public final class EmiDriver {
         giLog = gi.getDeclaredMethod("log", String.class);
         giSample = gi.getDeclaredMethod("sample");
         giSampling = gi.getDeclaredField("sampling");
+        giMc = gi.getDeclaredField("MC");
         for (var m : List.of(giHandle, giLog, giSample)) m.setAccessible(true);
         giSampling.setAccessible(true);
+        giMc.setAccessible(true);
     }
 
     private static boolean giSampling() {
@@ -206,7 +236,7 @@ public final class EmiDriver {
             case "hold" -> { // hold <slot> <item[nbt]> [count]
                 final int slot = Integer.parseInt(a[1]);
                 runCommand("item replace entity @s hotbar." + slot + " with " + line.split(" ", 3)[2]);
-                MC.player.getInventory().selected = slot;
+                MC.player.getInventory().setSelectedSlot(slot);
             }
             case "yaw" -> { // yaw <deg> [pitch]
                 MC.player.setYRot(Float.parseFloat(a[1]));
@@ -223,7 +253,7 @@ public final class EmiDriver {
                 final InteractionHand hand = a.length > 5 && a[5].equals("off") ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;
                 final Vec3 hit = Vec3.atCenterOf(p).add(face.getStepX() * 0.5, face.getStepY() * 0.5, face.getStepZ() * 0.5);
                 final var result = MC.gameMode.useItemOn(MC.player, hand, new BlockHitResult(hit, face, p, false));
-                if (result.shouldSwing()) MC.player.swing(hand);
+                if (result instanceof InteractionResult.Success success && success.swingSource() == InteractionResult.SwingSource.CLIENT) MC.player.swing(hand);
                 log("useon " + p.toShortString() + " " + face + " sneak=" + MC.player.isShiftKeyDown() + " -> " + result
                     + (MC.screen == null ? "" : " (screen " + MC.screen.getClass().getSimpleName() + " was open)"));
             }
@@ -248,7 +278,7 @@ public final class EmiDriver {
             case "be" -> onServer(lvl -> describeBlockEntity(lvl, pos(a, 1)));
             case "player" -> onServerPlayer(sp -> {
                 log("player " + sp.getName().getString() + " pos=" + sp.blockPosition().toShortString() + " sneaking=" + sp.isShiftKeyDown()
-                    + " slot=" + sp.getInventory().selected + " gamemode=" + sp.gameMode.getGameModeForPlayer());
+                    + " slot=" + sp.getInventory().getSelectedSlot() + " gamemode=" + sp.gameMode.getGameModeForPlayer());
                 log("  emi=" + savedEntityModTag(sp));
                 log("  gi=" + InstrumentEntityData.getModTag(sp) + " open=" + InstrumentEntityData.isOpen(sp));
                 log("  main=" + stack(sp.getMainHandItem()));
@@ -298,7 +328,7 @@ public final class EmiDriver {
                     log("recbtn none (screen=" + (s == null ? null : s.getClass().getSimpleName()) + ")");
                 } else if (a.length > 1 && a[1].equals("click")) {
                     final double x = btn.getX() + btn.getWidth() / 2.0, y = btn.getY() + btn.getHeight() / 2.0;
-                    log("recbtn click '" + btn.getMessage().getString() + "' -> " + s.mouseClicked(x, y, 0) + "/" + s.mouseReleased(x, y, 0));
+                    log("recbtn click '" + btn.getMessage().getString() + "' -> " + s.mouseClicked(mouse(x, y), false) + "/" + s.mouseReleased(mouse(x, y)));
                 } else {
                     log("recbtn '" + btn.getMessage().getString() + "' key=" + key(btn.getMessage()) + " " + btn.getX() + "," + btn.getY()
                         + " " + btn.getWidth() + "x" + btn.getHeight() + " active=" + btn.active + " visible=" + btn.visible);
@@ -322,7 +352,7 @@ public final class EmiDriver {
                 final Screen parent = MC.screen;
                 switch (a[1]) {
                     case "controls" -> MC.setScreen(new net.minecraft.client.gui.screens.options.controls.KeyBindsScreen(parent, MC.options));
-                    case "inventory" -> MC.setScreen(MC.gameMode.hasInfiniteItems()
+                    case "inventory" -> MC.setScreen(MC.gameMode.getPlayerMode().isCreative()
                         ? new net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen(MC.player, MC.player.connection.enabledFeatures(), MC.options.operatorItemsTab().get())
                         : new net.minecraft.client.gui.screens.inventory.InventoryScreen(MC.player));
                     case "modlist" -> MC.setScreen(modListScreen(parent));
@@ -472,14 +502,14 @@ public final class EmiDriver {
             for (CreativeModeTab t : tabs) {
                 Object page = "-";
                 try {
-                    page = t.getClass().getMethod("getPage").invoke(t); // Fabric API's FabricItemGroup
+                    page = t.getClass().getMethod("fabric_getPage").invoke(t); // Fabric API's FabricCreativeModeTabImpl (0.141+)
                 } catch (NoSuchMethodException ignored) {}
                 log("  tab" + i++ + " " + BuiltInRegistries.CREATIVE_MODE_TAB.getKey(t) + " '" + t.getDisplayName().getString() + "' page=" + page
                     + " row=" + t.row() + " column=" + t.column() + " type=" + t.getType() + " icon=" + t.getIconItem().getItem());
             }
             return;
         }
-        final CreativeModeTab t = BuiltInRegistries.CREATIVE_MODE_TAB.get(ResourceLocation.parse(id.contains(":") ? id : "minecraft:" + id));
+        final CreativeModeTab t = BuiltInRegistries.CREATIVE_MODE_TAB.getValue(Identifier.parse(id.contains(":") ? id : "minecraft:" + id));
         if (t == null) throw new IllegalArgumentException("no creative tab " + id);
         log("tab " + id + " '" + t.getDisplayName().getString() + "' items=" + t.getDisplayItems().size());
         int i = 0;
@@ -513,9 +543,9 @@ public final class EmiDriver {
         }
         log("creating flat creative world " + name);
         final LevelSettings settings = new LevelSettings(name, GameType.CREATIVE, false, Difficulty.PEACEFUL, true,
-            new GameRules(), WorldDataConfiguration.DEFAULT);
+            new GameRules(WorldDataConfiguration.DEFAULT.enabledFeatures()), WorldDataConfiguration.DEFAULT);
         MC.createWorldOpenFlows().createFreshLevel(name, settings, new WorldOptions(0, false, false),
-            ra -> ra.registryOrThrow(Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+            ra -> ra.lookupOrThrow(Registries.WORLD_PRESET).getOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
             MC.screen);
     }
 
@@ -537,11 +567,11 @@ public final class EmiDriver {
     }
 
     private static void onServer(Consumer<ServerLevel> action) {
-        onServerPlayer(sp -> action.accept(sp.serverLevel()));
+        onServerPlayer(sp -> action.accept(sp.level()));
     }
 
     private static void runCommand(String cmd) {
-        onServerPlayer(sp -> server().getCommands().performPrefixedCommand(sp.createCommandSourceStack().withPermission(4), cmd));
+        onServerPlayer(sp -> server().getCommands().performPrefixedCommand(sp.createCommandSourceStack().withPermission(LevelBasedPermissionSet.OWNER), cmd));
     }
 
     private static void setPower(BlockPos p, boolean on) {
@@ -564,7 +594,7 @@ public final class EmiDriver {
         final BlockState st = lvl.getBlockState(p);
         final StringBuilder props = new StringBuilder();
         st.getValues().forEach((k, v) -> props.append(k.getName()).append('=').append(v).append(' '));
-        log("looper " + p.toShortString() + " " + props.toString().trim() + " signal=" + st.getAnalogOutputSignal(lvl, p));
+        log("looper " + p.toShortString() + " " + props.toString().trim() + " signal=" + st.getAnalogOutputSignal(lvl, p, Direction.NORTH));
         log("  recordIn=" + lbe.isRecordIn() + " record=" + (lbe.isRecordIn() ? lbe.getItem(0).getItem() : "-") + " footage=" + lbe.hasFootage()
             + " writable=" + lbe.isWritable() + " recording=" + lbe.isRecording() + " locked=" + lbe.isLocked()
             + " ticks=" + lbe.getTicks() + " repeatTick=" + lbe.getChannel().map(c -> c.repeatTick().orElse(-1)).orElse(null));
@@ -590,24 +620,25 @@ public final class EmiDriver {
     /** @return The block entity's persistent data as saved, or null if it has none */
     private static CompoundTag savedPersistentData(CompoundTag nbt) {
         final String key = neoforge ? "NeoForgeData" : EMIMain.MODID; // on Fabric the persistent data is the EMI tag
-        return nbt.contains(key, net.minecraft.nbt.Tag.TAG_COMPOUND) ? nbt.getCompound(key) : null;
+        return nbt.getCompound(key).orElse(null);
     }
 
     /** @return The block entity's EMI tag as saved, or null if it has none */
     private static CompoundTag savedModTag(CompoundTag nbt) {
         final CompoundTag pd = savedPersistentData(nbt);
         if (!neoforge || pd == null) return pd;
-        return pd.contains(EMIMain.MODID, net.minecraft.nbt.Tag.TAG_COMPOUND) ? pd.getCompound(EMIMain.MODID) : null;
+        return pd.getCompound(EMIMain.MODID).orElse(null);
     }
 
     /** @return The entity's EMI tag as saved, or "absent" */
     private static String savedEntityModTag(ServerPlayer sp) {
-        final CompoundTag nbt = sp.saveWithoutId(new CompoundTag());
+        final TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, sp.registryAccess());
+        sp.saveWithoutId(output);
+        final CompoundTag nbt = output.buildResult();
         if (!neoforge) { // Fabric: EntityNBTInjector's root key
-            return orAbsent(nbt.contains(EMIMain.MODID + ":instrument_caps") ? nbt.getCompound(EMIMain.MODID + ":instrument_caps") : null);
+            return orAbsent(nbt.getCompound(EMIMain.MODID + ":instrument_caps").orElse(null));
         }
-        final CompoundTag fd = nbt.getCompound("NeoForgeData");
-        return orAbsent(fd.contains(EMIMain.MODID) ? fd.getCompound(EMIMain.MODID) : null);
+        return orAbsent(nbt.getCompoundOrEmpty("NeoForgeData").getCompound(EMIMain.MODID).orElse(null));
     }
 
     private static String orAbsent(CompoundTag tag) {
@@ -632,8 +663,20 @@ public final class EmiDriver {
     private static void realKey(String name, boolean down) {
         final int k = name.matches("\\d+") ? Integer.parseInt(name)
             : InputConstants.getKey(name.startsWith("key.") ? name : "key.keyboard." + name).getValue();
-        MC.keyboardHandler.keyPress(MC.getWindow().getWindow(), k, GLFW.glfwGetKeyScancode(k), down ? GLFW.GLFW_PRESS : GLFW.GLFW_RELEASE, 0);
+        try { // private
+            final Method keyPress = KeyboardHandler.class.getDeclaredMethod("keyPress", long.class, int.class, KeyEvent.class);
+            keyPress.setAccessible(true);
+            keyPress.invoke(MC.keyboardHandler, MC.getWindow().handle(), down ? GLFW.GLFW_PRESS : GLFW.GLFW_RELEASE,
+                new KeyEvent(k, GLFW.glfwGetKeyScancode(k), 0));
+        } catch (ReflectiveOperationException e) {
+            throw new RuntimeException(e);
+        }
         log("realKey " + name + "=" + k + (down ? " down" : " up") + " screen=" + (MC.screen == null ? null : MC.screen.getClass().getSimpleName()));
+    }
+
+    /** Left button (GLFW numbers mouse buttons from 0) */
+    private static MouseButtonEvent mouse(double x, double y) {
+        return new MouseButtonEvent(x, y, new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0));
     }
 
     private static <T> T field(Object o, String name) throws ReflectiveOperationException {

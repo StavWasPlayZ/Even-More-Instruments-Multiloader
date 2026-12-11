@@ -30,8 +30,10 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
-import net.minecraft.nbt.Tag;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.nbt.ByteTag;
+import net.minecraft.nbt.IntTag;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.datafix.DataFixers;
 import net.minecraft.util.datafix.fixes.References;
@@ -39,9 +41,10 @@ import net.minecraft.world.Container;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.ticks.ContainerSingleItem;
 import org.jetbrains.annotations.NotNull;
@@ -59,6 +62,7 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
 
     public static final String
         RECORD_TAG = "Record",
+        RECORD_DATA_VERSION_TAG = "RecordDataVersion",
         RECORDING_TAG = "Recording",
 
         TICKS_TAG = "Ticks"
@@ -72,6 +76,10 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
      * Minecraft 1.20.1's data version, the oldest EMI's records are read from
      */
     private static final int LEGACY_DATA_VERSION = 3465;
+    /**
+     * Minecraft 1.21.1's data version: loopers saved on it hold their record without {@link #RECORD_DATA_VERSION_TAG}
+     */
+    private static final int UNVERSIONED_DATA_VERSION = 3955;
 
     public static void register() {
         PlayerEvent.PLAYER_QUIT.register(LooperBlockEntity::onPlayerLeave);
@@ -135,14 +143,29 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
     }
 
     @Override
-    protected void saveAdditional(@NotNull CompoundTag pTag, @NotNull HolderLookup.Provider pRegistries) {
+    protected void saveAdditional(@NotNull ValueOutput output) {
         // The channel writes straight to recordIn, so the record is copied into the looper's data
-        // when the looper is saved.
+        // when the looper is saved. Before super, which saves that data on NeoForge.
         if (isRecordIn()) {
-            getLooperData().put(RECORD_TAG, recordIn.save(pRegistries));
+            getLooperData().put(RECORD_TAG, ItemStack.CODEC.encodeStart(
+                registryAccess().createSerializationContext(NbtOps.INSTANCE), recordIn
+            ).getOrThrow());
+            // The record is saved outside the item stacks the game's data fixers see
+            getLooperData().putInt(RECORD_DATA_VERSION_TAG, currentDataVersion());
         }
 
-        super.saveAdditional(pTag, pRegistries);
+        super.saveAdditional(output);
+    }
+
+    /**
+     * The registries to save the record with. A block entity saves with a level,
+     * except a looper item's data, which holds no record.
+     */
+    private HolderLookup.Provider registryAccess() {
+        if (level == null)
+            throw new IllegalStateException("Looper at " + getBlockPos() + " saved a record without a level");
+
+        return level.registryAccess();
     }
 
     public boolean hasFootage() {
@@ -161,12 +184,14 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
         return !recordIn.isEmpty();
     }
 
+    // The record is raw NBT inside the looper's data that may need data fixing first, so it is parsed with the lookup
+    @SuppressWarnings("deprecation")
     @Override
-    protected void loadAdditional(@NotNull CompoundTag pTag, @NotNull HolderLookup.Provider pRegistries) {
-        super.loadAdditional(pTag, pRegistries);
-        Services.modData().loadLegacyData(this, pTag);
+    protected void loadAdditional(@NotNull ValueInput input) {
+        super.loadAdditional(input);
+        Services.modData().loadLegacyData(this, input);
 
-        recordIn = readRecord(getLooperData().getCompound(RECORD_TAG), pRegistries);
+        recordIn = readRecord(getLooperData(), input.lookup());
         updateChannel();
 
         // Heals loopers saved recording after their record was taken out
@@ -176,29 +201,40 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
     }
 
     /**
-     * Reads the record the looper saved. Loopers saved before 1.20.5 hold it in the old item format,
-     * which the game's data fixers never see here, so it is fixed up from 1.20.1's data version.
+     * Reads the record the looper saved. The game's data fixers never see it there, so a record saved on an
+     * older version is fixed up here: from {@link #RECORD_DATA_VERSION_TAG}, from 1.21.1's data version for a
+     * looper saved on 1.21.1, or from 1.20.1's for a looper holding the pre-1.20.5 item format.
      * The record then moves its own pre-1.20.5 data into its components as it loads.
      */
-    private static ItemStack readRecord(final CompoundTag recordTag, final HolderLookup.Provider registries) {
-        if (recordTag.isEmpty())
+    private static ItemStack readRecord(final CompoundTag looperData, final HolderLookup.Provider registries) {
+        CompoundTag tag = looperData.getCompoundOrEmpty(RECORD_TAG);
+        if (tag.isEmpty())
             return ItemStack.EMPTY;
 
-        CompoundTag tag = recordTag;
         // "Count" (byte) became "count" (int) in 1.20.5: rely on that.
-        if (tag.contains(LEGACY_COUNT_TAG, Tag.TAG_BYTE)) {
-            tag = updateLegacyTagFormat(tag);
+        final int dataVersion = (tag.get(LEGACY_COUNT_TAG) instanceof ByteTag)
+            ? LEGACY_DATA_VERSION
+            : looperData.getIntOr(RECORD_DATA_VERSION_TAG, UNVERSIONED_DATA_VERSION);
+
+        if (dataVersion < currentDataVersion()) {
+            tag = updateTagFormat(tag, dataVersion);
         }
 
-        return ItemStack.parseOptional(registries, tag);
+        return ItemStack.OPTIONAL_CODEC.parse(registries.createSerializationContext(NbtOps.INSTANCE), tag)
+            .resultOrPartial((error) -> LOGGER.error("Looper failed to read its record: {}", error))
+            .orElse(ItemStack.EMPTY);
     }
 
-    private static CompoundTag updateLegacyTagFormat(CompoundTag tag) {
+    private static int currentDataVersion() {
+        return SharedConstants.getCurrentVersion().dataVersion().version();
+    }
+
+    private static CompoundTag updateTagFormat(CompoundTag tag, int fromDataVersion) {
         return (CompoundTag) DataFixers.getDataFixer().update(
             References.ITEM_STACK,
             new Dynamic<>(NbtOps.INSTANCE, tag),
-            LEGACY_DATA_VERSION,
-            SharedConstants.getCurrentVersion().getDataVersion().getVersion()
+            fromDataVersion,
+            currentDataVersion()
         ).getValue();
     }
 
@@ -253,6 +289,7 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
         }
 
         getLooperData().remove(RECORD_TAG);
+        getLooperData().remove(RECORD_DATA_VERSION_TAG);
         reset();
 
         return prev;
@@ -289,7 +326,7 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
 
         final CompoundTag data = getLooperData();
 
-        if (!data.contains(TICKS_TAG, CompoundTag.TAG_INT))
+        if (!(data.get(TICKS_TAG) instanceof IntTag))
             setTicks(0);
     }
 
@@ -383,7 +420,7 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
         return lockedByAnyone() || locked;
     }
     public boolean isRecording() {
-        return getLooperData().getBoolean(RECORDING_TAG);
+        return getLooperData().getBooleanOr(RECORDING_TAG, false);
     }
 
     public boolean isAllowedToRecord(final Player player) {
@@ -397,7 +434,7 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
     }
 
     public int getTicks() {
-        return getLooperData().getInt(TICKS_TAG);
+        return getLooperData().getIntOr(TICKS_TAG, 0);
     }
     /**
      * @return The tick at which the inserted record ends a cycle, or -1 if it was not set
@@ -418,7 +455,7 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
 
         // If it's the server;
         //noinspection DataFlowIssue
-        if (!getLevel().isClientSide) {
+        if (!getLevel().isClientSide()) {
             // Update the clients
             getLevel().players().forEach((player) ->
                 EMIPacketHandler.sendToClient(new LooperPlayStatePacket(isPlaying, getBlockPos()), (ServerPlayer)player)
@@ -431,7 +468,6 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
         return newState;
     }
 
-    @SuppressWarnings("DataFlowIssue")
     private void notifyHeldNotesPhase(final HeldSoundPhase phase) {
         cachedHeldNotes.forEach((bi) ->
             HeldNoteSoundPacketUtil.sendPlayNotePackets(
@@ -481,17 +517,17 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
             return;
 
         getChannel().ifPresent((channel) -> {
-            final ResourceLocation instrumentId = channel.instrumentId();
+            final Identifier instrumentId = channel.instrumentId();
             channel.notesAt(getTicks()).forEach((note) -> playNote(note, instrumentId));
 
             incrementTick();
         });
     }
-    private void playNote(final CompoundTag note, final ResourceLocation instrumentId) {
+    private void playNote(final CompoundTag note, final Identifier instrumentId) {
         try {
             // Acquire note type
             final WritableNoteType noteType;
-            final String rawNoteType = note.getString(NOTE_TYPE);
+            final String rawNoteType = note.getStringOr(NOTE_TYPE, "");
 
             // Support for older versions
             if (rawNoteType.isEmpty()) {
@@ -513,11 +549,11 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
         }
     }
 
-    protected void playNoteSound(final CompoundTag noteTag, final ResourceLocation instrumentId) {
+    protected void playNoteSound(final CompoundTag noteTag, final Identifier instrumentId) {
         final NoteSoundMetadata meta = metaFromNoteTag(noteTag, instrumentId);
 
-        final ResourceLocation soundLocation = ResourceLocation.parse(noteTag.getString(SOUND_TYPE_TAG));
-        final int soundIndex = noteTag.getInt(SOUND_INDEX_TAG);
+        final Identifier soundLocation = Identifier.parse(noteTag.getStringOr(SOUND_TYPE_TAG, ""));
+        final int soundIndex = noteTag.getIntOr(SOUND_INDEX_TAG, 0);
 
         //noinspection DataFlowIssue
         NoteSoundPacketUtil.sendPlayNotePackets(
@@ -528,16 +564,15 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
 
         triggerEmitNoteParticle(meta.pitch());
     }
-    protected void playHeldSound(final CompoundTag noteTag, final ResourceLocation instrumentId) {
+    protected void playHeldSound(final CompoundTag noteTag, final Identifier instrumentId) {
         final NoteSoundMetadata meta = metaFromNoteTag(noteTag, instrumentId);
 
-        final ResourceLocation soundLocation = ResourceLocation.parse(noteTag.getString(SOUND_TYPE_TAG));
-        final int soundIndex = noteTag.getInt(SOUND_INDEX_TAG);
+        final Identifier soundLocation = Identifier.parse(noteTag.getStringOr(SOUND_TYPE_TAG, ""));
+        final int soundIndex = noteTag.getIntOr(SOUND_INDEX_TAG, 0);
         final HeldNoteSound sound = HeldNoteSoundRegistrar.getSounds(soundLocation)[soundIndex];
 
-        final HeldSoundPhase phase = HeldSoundPhase.valueOf(noteTag.getString(HELD_PHASE));
+        final HeldSoundPhase phase = HeldSoundPhase.valueOf(noteTag.getStringOr(HELD_PHASE, ""));
 
-        //noinspection DataFlowIssue
         HeldNoteSoundPacketUtil.sendPlayNotePackets(
             level, sound,
             meta, phase, looperInitiatorID
@@ -552,11 +587,11 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
         }
     }
 
-    protected NoteSoundMetadata metaFromNoteTag(final CompoundTag noteTag, final ResourceLocation instrumentId) {
+    protected NoteSoundMetadata metaFromNoteTag(final CompoundTag noteTag, final Identifier instrumentId) {
         return new NoteSoundMetadata(
             getBlockPos(),
-            noteTag.getInt(PITCH_TAG),
-            LooperChannel.fromStoredVolume(noteTag.getFloat(VOLUME_TAG)),
+            noteTag.getIntOr(PITCH_TAG, 0),
+            LooperChannel.fromStoredVolume(noteTag.getFloatOr(VOLUME_TAG, 0)),
             instrumentId, Optional.empty()
         );
     }
@@ -594,6 +629,19 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
     }
 
 
+    /**
+     * Pops the record when the looper is replaced by another block, instead of the plain
+     * drop containers get
+     */
+    @Override
+    public void preRemoveSideEffects(@NotNull BlockPos pos, @NotNull BlockState state) {
+        if (isRecordIn()) {
+            popRecord();
+        }
+
+        super.preRemoveSideEffects(pos, state);
+    }
+
     @Override
     public void setRemoved() {
         super.setRemoved();
@@ -607,8 +655,8 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
      * Any negative will make the looper uncappable.
      * @return Whether this looper is capped
      */
-    public boolean isCapped(final Level level) {
-        final int cap = level.getGameRules().getInt(ModGameRules.RULE_LOOPER_MAX_NOTES);
+    public boolean isCapped(final ServerLevel level) {
+        final int cap = level.getGameRules().get(ModGameRules.RULE_LOOPER_MAX_NOTES.get());
         return (cap >= 0) && (requireChannel().noteCount() >= cap);
     }
 

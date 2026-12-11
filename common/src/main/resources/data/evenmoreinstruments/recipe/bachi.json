@@ -5,12 +5,8 @@
         "B"
     ],
     "key": {
-        "B": {
-            "item": "minecraft:stripped_birch_log"
-        },
-        "A": {
-            "item": "minecraft:black_dye"
-        }
+        "B": "minecraft:stripped_birch_log",
+        "A": "minecraft:black_dye"
     },
     "result": {
         "id": "evenmoreinstruments:bachi",

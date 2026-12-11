@@ -6,7 +6,9 @@ import com.cstav.genshinstrument.client.gui.screen.instrument.partial.grid.GridI
 import com.cstav.genshinstrument.client.gui.screen.options.instrument.partial.SoundTypeOptionsScreen;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.resources.Identifier;
+import org.jetbrains.annotations.NotNull;
 
 /**
  * A class defining the usage of cyclable sounds within this instrument.
@@ -16,7 +18,7 @@ import net.minecraft.resources.ResourceLocation;
 @Environment(EnvType.CLIENT)
 public abstract class CyclableInstrumentScreen<T extends CyclableSoundType<T>> extends GridInstrumentScreen {
 
-    protected CyclableInstrumentScreen(final ResourceLocation instrumentId) {
+    protected CyclableInstrumentScreen(final Identifier instrumentId) {
         super(instrumentId);
     }
 
@@ -43,23 +45,23 @@ public abstract class CyclableInstrumentScreen<T extends CyclableSoundType<T>> e
     
 
     @Override
-    public boolean keyPressed(int pKeyCode, int pScanCode, int pModifiers) {
-        return changeSoundType(pKeyCode, pScanCode, true) || super.keyPressed(pKeyCode, pScanCode, pModifiers);
+    public boolean keyPressed(@NotNull KeyEvent event) {
+        return changeSoundType(event, true) || super.keyPressed(event);
     }
     @Override
-    public boolean keyReleased(int pKeyCode, int pScanCode, int pModifiers) {
-        return changeSoundType(pKeyCode, pScanCode, false) || super.keyReleased(pKeyCode, pScanCode, pModifiers);
+    public boolean keyReleased(@NotNull KeyEvent event) {
+        return changeSoundType(event, false) || super.keyReleased(event);
     }
 
     @Override
-    public boolean isKeyConsumed(int keyCode, int scanCode) {
-        return super.isKeyConsumed(keyCode, scanCode) || checkSoundTypeKey(keyCode, scanCode);
+    public boolean isKeyConsumed(final KeyEvent event) {
+        return super.isKeyConsumed(event) || checkSoundTypeKey(event);
     }
 
 
     private boolean soundTypeChanged = false;
-    private boolean changeSoundType(int keyCode, int scanCode, boolean pressed) {
-        if (!checkSoundTypeKey(keyCode, scanCode))
+    private boolean changeSoundType(final KeyEvent event, final boolean pressed) {
+        if (!checkSoundTypeKey(event))
             return false;
 
         if (pressed) {
@@ -75,8 +77,8 @@ public abstract class CyclableInstrumentScreen<T extends CyclableSoundType<T>> e
 
         return true;
     }
-    private boolean checkSoundTypeKey(int keyCode, int scanCode) {
-        return KeyMappings.INSTRUMENT_TYPE_MODIFIER.matches(keyCode, scanCode);
+    private boolean checkSoundTypeKey(final KeyEvent event) {
+        return KeyMappings.INSTRUMENT_TYPE_MODIFIER.matches(event);
     }
 
 

@@ -3,11 +3,11 @@ package com.cstav.evenmoreinstruments.item.emirecord;
 import com.cstav.evenmoreinstruments.block.blockentity.LooperBlockEntity;
 import com.cstav.evenmoreinstruments.item.component.LegacyItemData;
 import com.cstav.evenmoreinstruments.item.component.ModDataComponents;
+import com.cstav.evenmoreinstruments.item.partial.ILegacyDataItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import org.jetbrains.annotations.NotNull;
 
-public abstract class EMIRecordItem extends Item {
+public abstract class EMIRecordItem extends Item implements ILegacyDataItem {
     public static final String
         // Where records saved before 1.20.5 kept their channel, now {@link ModDataComponents#CHANNEL}
         CHANNEL_TAG = "Channel",
@@ -38,7 +38,7 @@ public abstract class EMIRecordItem extends Item {
      * Moves the data of records saved before 1.20.5 into their components
      */
     @Override
-    public void verifyComponentsAfterLoad(@NotNull ItemStack stack) {
+    public void migrateLegacyData(final ItemStack stack) {
         LegacyItemData.migrateRecord(stack);
     }
 

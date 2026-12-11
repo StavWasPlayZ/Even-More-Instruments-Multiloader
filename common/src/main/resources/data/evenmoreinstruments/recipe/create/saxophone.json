@@ -15,18 +15,10 @@
     "type": "minecraft:crafting_shaped",
 
     "key": {
-        "#": {
-            "item": "minecraft:polished_blackstone_slab"
-        },
-        "X": {
-            "item": "create:brass_ingot"
-        },
-        "O": {
-            "item": "create:brass_block"
-        },
-        "b": {
-            "item": "minecraft:stone_button"
-        }
+        "#": "minecraft:polished_blackstone_slab",
+        "X": "create:brass_ingot",
+        "O": "create:brass_block",
+        "b": "minecraft:stone_button"
     },
 
     "group": "evenmoreinstruments:saxophone",

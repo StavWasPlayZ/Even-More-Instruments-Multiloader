@@ -15,21 +15,19 @@ import com.cstav.evenmoreinstruments.util.LooperRecordEntityData;
 import com.cstav.evenmoreinstruments.util.LooperUtil;
 import com.cstav.genshinstrument.networking.packet.instrument.util.NoteSoundPacketUtil;
 import com.cstav.genshinstrument.util.InstrumentEntityData;
-import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.Tag;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.nbt.IntTag;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
-import net.minecraft.world.level.GameRules;
 
 
 import static com.cstav.evenmoreinstruments.gametest.EMIGameTestUtil.*;
@@ -39,9 +37,9 @@ import static com.cstav.evenmoreinstruments.gametest.EMIGameTestUtil.*;
  * and notes played through Genshin Instruments' real note events.
  */
 @SuppressWarnings("unused")
-public class LooperRecordingTests implements FabricGameTest {
+public class LooperRecordingTests {
     private static final BlockPos LOOPER = new BlockPos(3, 1, 3);
-    private static final ResourceLocation GUITAR_ID = EMIMain.loc("guitar");
+    private static final Identifier GUITAR_ID = EMIMain.loc("guitar");
 
 
     //#region Helpers
@@ -51,8 +49,8 @@ public class LooperRecordingTests implements FabricGameTest {
      */
     private static LooperBlockEntity looperWithWritableRecord(final GameTestHelper helper, final ServerPlayer player) {
         final LooperBlockEntity lbe = placeLooper(helper, LOOPER);
-        check(useBlockWith(helper, LOOPER, player, new ItemStack(ModItems.RECORD_WRITABLE.get())) == InteractionResult.SUCCESS,
-            "inserting the writable record failed");
+        check(useBlockWith(helper, LOOPER, player, new ItemStack(ModItems.RECORD_WRITABLE.get()))
+            == InteractionResult.SUCCESS_SERVER, "inserting the writable record failed");
         check(lbe.isRecordIn() && lbe.isWritable(), "the inserted record is not writable");
         return lbe;
     }
@@ -62,7 +60,8 @@ public class LooperRecordingTests implements FabricGameTest {
      */
     private static ItemStack pairAndOpenGuitar(final GameTestHelper helper, final ServerPlayer player) {
         final ItemStack guitar = new ItemStack(ModItems.GUITAR.get());
-        check(useBlockWith(helper, LOOPER, player, guitar) == InteractionResult.SUCCESS, "pairing the guitar failed");
+        check(useBlockWith(helper, LOOPER, player, guitar)
+            == InteractionResult.SUCCESS_SERVER, "pairing the guitar failed");
         check(LooperUtil.isSameBlock(LooperUtil.looperTag(guitar), helper.absolutePos(LOOPER)), "guitar not paired to the looper");
 
         guitar.getItem().use(player.level(), player, InteractionHand.MAIN_HAND);
@@ -89,13 +88,12 @@ public class LooperRecordingTests implements FabricGameTest {
      * @return The amount of notes the record ended up with
      */
     private static int recordWithCap(final GameTestHelper helper, final int cap, final int played) {
-        final GameRules.IntegerValue rule = helper.getLevel().getGameRules().getRule(ModGameRules.RULE_LOOPER_MAX_NOTES);
-        final int prevCap = rule.get();
+        // The test's environment sets the cap, and resets it after the batch
+        final int setCap = helper.getLevel().getGameRules().get(ModGameRules.RULE_LOOPER_MAX_NOTES.get());
+        check(setCap == cap, "the environment set the looper max notes to " + setCap + ", not " + cap);
         final ServerPlayer player = player(helper, 1, 1);
 
         try {
-            rule.set(cap, helper.getLevel().getServer());
-
             final LooperBlockEntity lbe = looperWithWritableRecord(helper, player);
             pairAndOpenGuitar(helper, player);
             setRecording(player, true);
@@ -104,7 +102,6 @@ public class LooperRecordingTests implements FabricGameTest {
 
             return noteCount(lbe);
         } finally {
-            rule.set(prevCap, helper.getLevel().getServer());
             logout(player);
         }
     }
@@ -112,7 +109,7 @@ public class LooperRecordingTests implements FabricGameTest {
     //#endregion
 
 
-    @GameTest(template = EMPTY_STRUCTURE)
+    @GameTest
     public void recordEndToEnd(final GameTestHelper helper) {
         final ServerPlayer player = player(helper, 1, 1);
         final LooperBlockEntity lbe = looperWithWritableRecord(helper, player);
@@ -133,9 +130,9 @@ public class LooperRecordingTests implements FabricGameTest {
 
             final CompoundTag channel = lbe.getChannel().orElseThrow().tag();
             check(noteCount(lbe) == 5, "expected 5 recorded notes, got " + noteCount(lbe));
-            check(GUITAR_ID.toString().equals(channel.getString(EMIRecordItem.INSTRUMENT_ID_TAG)), "wrong InstrumentId");
-            check(!channel.getBoolean(EMIRecordItem.WRITABLE_TAG), "record still writable");
-            check(channel.contains(EMIRecordItem.REPEAT_TICK_TAG, Tag.TAG_INT) && lbe.getRepeatTick() > 0, "RepeatTick not set");
+            check(GUITAR_ID.toString().equals(channel.getStringOr(EMIRecordItem.INSTRUMENT_ID_TAG, "")), "wrong InstrumentId");
+            check(!channel.getBooleanOr(EMIRecordItem.WRITABLE_TAG, false), "record still writable");
+            check((channel.get(EMIRecordItem.REPEAT_TICK_TAG) instanceof IntTag) && lbe.getRepeatTick() > 0, "RepeatTick not set");
 
             final ItemStack record = lbe.getItem(0);
             check(((WritableRecordItem) record.getItem()).isBurned(record), "record not burned");
@@ -154,7 +151,7 @@ public class LooperRecordingTests implements FabricGameTest {
         });
     }
 
-    @GameTest(template = EMPTY_STRUCTURE)
+    @GameTest
     public void lockedLooperIgnoresOtherPlayers(final GameTestHelper helper) {
         final ServerPlayer a = player(helper, 1, 1);
         final ServerPlayer b = player(helper, 1, 5);
@@ -186,7 +183,7 @@ public class LooperRecordingTests implements FabricGameTest {
         helper.succeed();
     }
 
-    @GameTest(template = EMPTY_STRUCTURE)
+    @GameTest
     public void ejectingMidRecordingDiscardsTheNotes(final GameTestHelper helper) {
         final ServerPlayer player = player(helper, 1, 1);
         final LooperBlockEntity lbe = looperWithWritableRecord(helper, player);
@@ -204,7 +201,7 @@ public class LooperRecordingTests implements FabricGameTest {
         helper.succeed();
     }
 
-    @GameTest(template = EMPTY_STRUCTURE)
+    @GameTest
     public void unpairingKeepsOtherModData(final GameTestHelper helper) {
         final ItemStack guitar = new ItemStack(ModItems.GUITAR.get());
         check(!LooperUtil.hasLooperTag(guitar), "a fresh guitar is paired");
@@ -215,12 +212,12 @@ public class LooperRecordingTests implements FabricGameTest {
         LooperUtil.remLooperTag(guitar);
 
         check(!LooperUtil.hasLooperTag(guitar), "looper tag not removed");
-        check(guitar.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag().getBoolean("Other"),
+        check(guitar.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag().getBooleanOr("Other", false),
             "removing the looper tag dropped other item data");
         helper.succeed();
     }
 
-    @GameTest(template = EMPTY_STRUCTURE)
+    @GameTest
     public void ejectedRecordIsLeftAlone(final GameTestHelper helper) {
         final ServerPlayer player = player(helper, 1, 1);
         final LooperBlockEntity lbe = looperWithWritableRecord(helper, player);
@@ -249,14 +246,15 @@ public class LooperRecordingTests implements FabricGameTest {
         helper.succeed();
     }
 
-    @GameTest(template = EMPTY_STRUCTURE)
+    @GameTest
     public void leavingBeforeTheFirstNote(final GameTestHelper helper) {
         final ServerPlayer player = player(helper, 1, 1);
         final LooperBlockEntity lbe = looperWithWritableRecord(helper, player);
 
         // Pair without opening, so leaving doesn't close an instrument first
         final ItemStack guitar = new ItemStack(ModItems.GUITAR.get());
-        check(useBlockWith(helper, LOOPER, player, guitar) == InteractionResult.SUCCESS, "pairing the guitar failed");
+        check(useBlockWith(helper, LOOPER, player, guitar)
+            == InteractionResult.SUCCESS_SERVER, "pairing the guitar failed");
 
         setRecording(player, true);
         check(LooperRecordEntityData.isRecording(player) && !lbe.lockedByAnyone(), "expected a recording player and an unlocked looper");
@@ -266,7 +264,7 @@ public class LooperRecordingTests implements FabricGameTest {
         helper.succeed();
     }
 
-    @GameTest(template = EMPTY_STRUCTURE)
+    @GameTest
     public void stoppingBeforeTheFirstNote(final GameTestHelper helper) {
         final ServerPlayer player = player(helper, 1, 1);
         final LooperBlockEntity lbe = looperWithWritableRecord(helper, player);
@@ -287,7 +285,7 @@ public class LooperRecordingTests implements FabricGameTest {
         helper.succeed();
     }
 
-    @GameTest(template = EMPTY_STRUCTURE)
+    @GameTest
     public void instrumentLeavingTheHandStopsRecording(final GameTestHelper helper) {
         final ServerPlayer player = player(helper, 1, 1);
         final LooperBlockEntity lbe = looperWithWritableRecord(helper, player);
@@ -309,7 +307,7 @@ public class LooperRecordingTests implements FabricGameTest {
         });
     }
 
-    @GameTest(template = EMPTY_STRUCTURE)
+    @GameTest
     public void respawningReleasesTheLooper(final GameTestHelper helper) {
         final ServerPlayer player = player(helper, 1, 1);
         final LooperBlockEntity lbe = looperWithWritableRecord(helper, player);
@@ -338,7 +336,7 @@ public class LooperRecordingTests implements FabricGameTest {
         return loaded;
     }
 
-    @GameTest(template = EMPTY_STRUCTURE)
+    @GameTest
     public void notesSurviveAReloadMidRecording(final GameTestHelper helper) {
         final ServerPlayer player = player(helper, 1, 1);
         final LooperBlockEntity lbe = looperWithWritableRecord(helper, player);
@@ -359,14 +357,14 @@ public class LooperRecordingTests implements FabricGameTest {
         helper.succeed();
     }
 
-    @GameTest(template = EMPTY_STRUCTURE, batch = "emi_looper_max_notes_capped")
+    @GameTest(environment = "evenmoreinstruments_gametest:looper_max_notes_capped")
     public void maxNotesCapsRecording(final GameTestHelper helper) {
         final int recorded = recordWithCap(helper, 3, 5);
         check(recorded == 3, "expected the cap of 3 notes, got " + recorded);
         helper.succeed();
     }
 
-    @GameTest(template = EMPTY_STRUCTURE, batch = "emi_looper_max_notes_uncapped")
+    @GameTest(environment = "evenmoreinstruments_gametest:looper_max_notes_uncapped")
     public void negativeMaxNotesIsUncapped(final GameTestHelper helper) {
         final int recorded = recordWithCap(helper, -1, 300);
         check(recorded == 300, "expected all 300 notes uncapped, got " + recorded);

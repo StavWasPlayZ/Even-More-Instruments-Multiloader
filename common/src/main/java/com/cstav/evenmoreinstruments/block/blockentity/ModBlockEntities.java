@@ -5,16 +5,23 @@ import com.cstav.evenmoreinstruments.block.ModBlocks;
 import dev.architectury.registry.registries.DeferredRegister;
 import dev.architectury.registry.registries.RegistrySupplier;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 
+import java.util.Set;
 import java.util.function.Supplier;
 
-@SuppressWarnings("DataFlowIssue") // build(null): vanilla registers block entity types without a data fixer
 public class ModBlockEntities {
 
     private static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITIES =
         DeferredRegister.create(EMIMain.MODID, Registries.BLOCK_ENTITY_TYPE);
+
+    public static final Set<Block> INSTRUMENT_BLOCKS = Set.of(
+        ModBlocks.KEYBOARD.get(),
+        ModBlocks.KEYBOARD_STAND.get(),
+        ModBlocks.KOTO.get()
+    );
 
     public static void load() {
         BLOCK_ENTITIES.register();
@@ -22,19 +29,17 @@ public class ModBlockEntities {
 
 
     public static final RegistrySupplier<BlockEntityType<LooperBlockEntity>> LOOPER = register("looper", () ->
-        BlockEntityType.Builder.of(
+        new BlockEntityType<>(
             LooperBlockEntity::new,
-            ModBlocks.LOOPER.get()
-        ).build(null)
+            Set.of(ModBlocks.LOOPER.get())
+        )
     );
 
     public static final RegistrySupplier<BlockEntityType<ModInstrumentBlockEntity>> INSTRUMENT_BE = register("instrument_be", () ->
-        BlockEntityType.Builder.of(
+        new BlockEntityType<>(
             ModInstrumentBlockEntity::new,
-            ModBlocks.KEYBOARD.get(),
-            ModBlocks.KEYBOARD_STAND.get(),
-            ModBlocks.KOTO.get()
-        ).build(null)
+            INSTRUMENT_BLOCKS
+        )
     );
 
     private static <T extends BlockEntity> RegistrySupplier<BlockEntityType<T>> register(final String name,

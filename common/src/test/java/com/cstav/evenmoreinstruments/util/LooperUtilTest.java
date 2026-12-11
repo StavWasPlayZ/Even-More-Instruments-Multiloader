@@ -4,7 +4,6 @@ import com.cstav.evenmoreinstruments.block.blockentity.LooperBlockEntity;
 import com.cstav.evenmoreinstruments.item.emirecord.EMIRecordItem;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtUtils;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Field;
@@ -92,7 +91,7 @@ class LooperUtilTest {
 
     private static CompoundTag looperTagAt(final BlockPos pos) {
         final CompoundTag looperTag = new CompoundTag();
-        looperTag.put(LooperUtil.POS_TAG, NbtUtils.writeBlockPos(pos));
+        CommonUtil.writeBlockPos(looperTag, LooperUtil.POS_TAG, pos);
         return looperTag;
     }
 }

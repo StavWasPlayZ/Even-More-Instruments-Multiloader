@@ -4,15 +4,9 @@
         "abc"
     ],
     "key": {
-        "a": {
-            "item": "minecraft:gold_nugget"
-        },
-        "b": {
-            "item": "minecraft:gold_ingot"
-        },
-        "c": {
-            "item": "minecraft:gold_block"
-        }
+        "a": "minecraft:gold_nugget",
+        "b": "minecraft:gold_ingot",
+        "c": "minecraft:gold_block"
     },
 
     "group": "evenmoreinstruments:trombone",

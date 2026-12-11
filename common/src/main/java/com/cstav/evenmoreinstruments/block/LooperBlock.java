@@ -17,7 +17,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -33,7 +32,8 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition.Builder;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
-import net.minecraft.world.level.block.state.properties.DirectionProperty;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
+import net.minecraft.world.level.redstone.Orientation;
 import net.minecraft.world.level.redstone.Redstone;
 import net.minecraft.world.phys.BlockHitResult;
 import org.jetbrains.annotations.NotNull;
@@ -56,7 +56,7 @@ public class LooperBlock extends Block implements EntityBlock, IRedstoneWireConn
      */
     public static final int REDSTONE_PLAY_SIGNAL_TOGGLE = 10;
 
-    public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
+    public static final EnumProperty<Direction> FACING = HorizontalDirectionalBlock.FACING;
     public static final BooleanProperty PLAYING = BooleanProperty.create("playing");
     public static final BooleanProperty RECORD_IN = BooleanProperty.create("record_in");
     public static final BooleanProperty REDSTONE_TRIGGERED = BooleanProperty.create("redstone_triggered");
@@ -111,7 +111,7 @@ public class LooperBlock extends Block implements EntityBlock, IRedstoneWireConn
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level pLevel, @NotNull BlockState pState,
                                                                   @NotNull BlockEntityType<T> pBlockEntityType) {
 
-        return (!pLevel.isClientSide && pBlockEntityType == ModBlockEntities.LOOPER.get())
+        return (!pLevel.isClientSide() && pBlockEntityType == ModBlockEntities.LOOPER.get())
             ? (level, pos, state, be) -> ((LooperBlockEntity)(be)).tick(state)
             : null;
     }
@@ -125,28 +125,19 @@ public class LooperBlock extends Block implements EntityBlock, IRedstoneWireConn
 
     /**
      * Runs for every interaction, with or without an item.
-     * Returning a {@link ItemInteractionResult#FAIL} skips {@link #useWithoutItem} and lets the item act.
+     * Returning a {@link InteractionResult#FAIL} skips {@link #useWithoutItem} and lets the item act.
      */
     @Override
-    protected @NotNull ItemInteractionResult useItemOn(@NotNull ItemStack pStack, @NotNull BlockState pState, Level pLevel,
-                                                       @NotNull BlockPos pPos, @NotNull Player pPlayer,
-                                                       @NotNull InteractionHand pHand, @NotNull BlockHitResult pHit) {
-        return toItemInteractionResult(interact(pState, pLevel, pPos, pPlayer, pStack, pHit));
-    }
-
-    private static ItemInteractionResult toItemInteractionResult(final InteractionResult result) {
-        return switch (result) {
-            case SUCCESS, SUCCESS_NO_ITEM_USED -> ItemInteractionResult.SUCCESS;
-            case CONSUME -> ItemInteractionResult.CONSUME;
-            case CONSUME_PARTIAL -> ItemInteractionResult.CONSUME_PARTIAL;
-            case PASS -> ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
-            case FAIL -> ItemInteractionResult.FAIL;
-        };
+    protected @NotNull InteractionResult useItemOn(@NotNull ItemStack pStack, @NotNull BlockState pState, @NotNull Level pLevel,
+                                                   @NotNull BlockPos pPos, @NotNull Player pPlayer,
+                                                   @NotNull InteractionHand pHand, @NotNull BlockHitResult pHit) {
+        return interact(pState, pLevel, pPos, pPlayer, pStack, pHit);
     }
 
     protected InteractionResult interact(BlockState pState, Level pLevel, BlockPos pPos, Player pPlayer,
                                          ItemStack heldStack, BlockHitResult pHit) {
-        if (pLevel.isClientSide)
+        // The client only consumes the click, so the server swings the hand for everyone
+        if (pLevel.isClientSide())
             return InteractionResult.CONSUME;
 
         final BlockEntity be = pLevel.getBlockEntity(pPos);
@@ -176,7 +167,7 @@ public class LooperBlock extends Block implements EntityBlock, IRedstoneWireConn
                                                            Function<LooperInteractionRunnable, InteractionResult> performer) {
         for (LooperInteractionRunnable interaction : interactions) {
             final InteractionResult result = performer.apply(interaction);
-            if (result != InteractionResult.FAIL)
+            if (!(result instanceof InteractionResult.Fail))
                 return result;
         }
 
@@ -192,7 +183,7 @@ public class LooperBlock extends Block implements EntityBlock, IRedstoneWireConn
             return InteractionResult.FAIL;
 
         pLevel.setBlockAndUpdate(pPos, pState.cycle(LOOPING));
-        return InteractionResult.SUCCESS;
+        return InteractionResult.SUCCESS_SERVER;
     }
     /**
      * Assuming server-only call.
@@ -221,7 +212,7 @@ public class LooperBlock extends Block implements EntityBlock, IRedstoneWireConn
             );
         }
 
-        return InteractionResult.SUCCESS;
+        return InteractionResult.SUCCESS_SERVER;
     }
     protected InteractionResult validateRecordPresence(BlockState pState, Level pLevel, BlockPos pPos, Player pPlayer,
                                                        LooperBlockEntity lbe, ItemStack heldStack, BlockHitResult pHit) {
@@ -230,7 +221,7 @@ public class LooperBlock extends Block implements EntityBlock, IRedstoneWireConn
                 Component.translatable("evenmoreinstruments.looper.no_record").withStyle(ChatFormatting.RED),
                 true
             );
-            return InteractionResult.CONSUME_PARTIAL;
+            return InteractionResult.CONSUME;
         }
 
         return InteractionResult.FAIL;
@@ -246,7 +237,7 @@ public class LooperBlock extends Block implements EntityBlock, IRedstoneWireConn
 
         if (pPlayer.isShiftKeyDown() || !lbe.hasFootage()) {
             lbe.popRecord();
-            return InteractionResult.SUCCESS;
+            return InteractionResult.SUCCESS_SERVER;
         }
 
         return InteractionResult.FAIL;
@@ -265,7 +256,7 @@ public class LooperBlock extends Block implements EntityBlock, IRedstoneWireConn
         }
 
         return LooperUtil.performPair(lbe, () -> LooperUtil.createLooperTag(heldStack, pPos), pPlayer)
-            ? InteractionResult.SUCCESS
+            ? InteractionResult.SUCCESS_SERVER
             : InteractionResult.FAIL;
     }
     protected InteractionResult cyclePlaying(BlockState pState, Level pLevel, BlockPos pPos, Player pPlayer,
@@ -278,29 +269,17 @@ public class LooperBlock extends Block implements EntityBlock, IRedstoneWireConn
                 );
             }
 
-            return InteractionResult.CONSUME_PARTIAL;
+            return InteractionResult.CONSUME;
         }
 
         pLevel.setBlockAndUpdate(pPos,
             cyclePlaying(lbe, pState)
                 .setValue(REDSTONE_TRIGGERED, false)
         );
-        return InteractionResult.SUCCESS;
+        return InteractionResult.SUCCESS_SERVER;
     }
 
     //#endregion
-
-
-    @Override
-    @SuppressWarnings("deprecation")
-    public void onRemove(@NotNull BlockState pState, @NotNull Level pLevel, @NotNull BlockPos pPos, @NotNull BlockState pNewState,
-                         boolean pMovedByPiston) {
-        if (!pState.is(pNewState.getBlock()) && (pLevel.getBlockEntity(pPos) instanceof LooperBlockEntity lbe) && lbe.isRecordIn()) {
-            lbe.popRecord();
-        }
-
-        super.onRemove(pState, pLevel, pPos, pNewState, pMovedByPiston);
-    }
 
 
     //#region redstone impl
@@ -313,10 +292,9 @@ public class LooperBlock extends Block implements EntityBlock, IRedstoneWireConn
     }
 
     @Override
-    @SuppressWarnings("deprecation")
-    public void neighborChanged(@NotNull BlockState pState, Level pLevel, @NotNull BlockPos pPos, @NotNull Block pNeighborBlock,
-                                @NotNull BlockPos pNeighborPos, boolean pMovedByPiston) {
-        if (pLevel.isClientSide)
+    protected void neighborChanged(@NotNull BlockState pState, Level pLevel, @NotNull BlockPos pPos, @NotNull Block pNeighborBlock,
+                                   @Nullable Orientation pOrientation, boolean pMovedByPiston) {
+        if (pLevel.isClientSide())
             return;
         if (!(pLevel.getBlockEntity(pPos) instanceof LooperBlockEntity lbe))
             return;
@@ -355,16 +333,14 @@ public class LooperBlock extends Block implements EntityBlock, IRedstoneWireConn
 
 
     @Override
-    @SuppressWarnings("deprecation")
-    public boolean hasAnalogOutputSignal(@NotNull BlockState pState) {
+    protected boolean hasAnalogOutputSignal(@NotNull BlockState pState) {
         return true;
     }
     /**
      * @return A signal of 15 if this looper is activated. 0 otherwise.
      */
     @Override
-    @SuppressWarnings("deprecation")
-    public int getAnalogOutputSignal(BlockState pState, @NotNull Level pLevel, @NotNull BlockPos pPos) {
+    protected int getAnalogOutputSignal(BlockState pState, @NotNull Level pLevel, @NotNull BlockPos pPos, @NotNull Direction pDirection) {
         return (pState.getValue(PLAYING) ? 1 : 0) * Redstone.SIGNAL_MAX;
     }
 
@@ -372,8 +348,7 @@ public class LooperBlock extends Block implements EntityBlock, IRedstoneWireConn
 
 
     @Override
-    @SuppressWarnings("deprecation")
-    public boolean triggerEvent(@NotNull BlockState pState, @NotNull Level pLevel, @NotNull BlockPos pPos, int pId, int pParam) {
+    protected boolean triggerEvent(@NotNull BlockState pState, @NotNull Level pLevel, @NotNull BlockPos pPos, int pId, int pParam) {
         return switch (pId) {
             case 42 -> emitNoteParticle(pLevel, pPos, pParam);
             default -> false;

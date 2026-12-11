@@ -7,14 +7,17 @@ import com.cstav.evenmoreinstruments.item.ModItems;
 import com.cstav.evenmoreinstruments.item.component.ModDataComponents;
 import com.cstav.evenmoreinstruments.item.emirecord.EMIRecordItem;
 import com.cstav.evenmoreinstruments.util.LooperUtil;
-import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.Tag;
+import net.minecraft.resources.RegistryOps;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
@@ -27,7 +30,7 @@ import static com.cstav.evenmoreinstruments.gametest.EMIGameTestUtil.*;
  * data fixer moves into {@code minecraft:custom_data}; block positions were {@code {X, Y, Z}} compounds.
  */
 @SuppressWarnings("unused")
-public class LegacyDataTests implements FabricGameTest {
+public class LegacyDataTests {
     private static final BlockPos LOOPER = new BlockPos(3, 1, 3);
     private static final int REPEAT_TICK = 20;
 
@@ -62,13 +65,14 @@ public class LegacyDataTests implements FabricGameTest {
         stack.putInt("count", 1);
         stack.put("components", components);
 
-        return ItemStack.parseOptional(helper.getLevel().registryAccess(), stack);
+        final RegistryOps<Tag> ops = helper.getLevel().registryAccess().createSerializationContext(NbtOps.INSTANCE);
+        return ItemStack.OPTIONAL_CODEC.parse(ops, stack).getOrThrow();
     }
 
     //#endregion
 
 
-    @GameTest(template = EMPTY_STRUCTURE)
+    @GameTest
     public void legacyRecordMovesIntoComponents(final GameTestHelper helper) {
         final CompoundTag nbt = new CompoundTag();
         nbt.put(EMIRecordItem.CHANNEL_TAG, recordedChannel());
@@ -77,16 +81,16 @@ public class LegacyDataTests implements FabricGameTest {
         final ItemStack record = fixedLegacyStack(helper, ModItems.RECORD_WRITABLE.get(), nbt);
 
         final CustomData channel = record.get(ModDataComponents.CHANNEL.get());
-        check(channel != null && channel.copyTag().getInt(EMIRecordItem.REPEAT_TICK_TAG) == REPEAT_TICK,
+        check(channel != null && channel.copyTag().getIntOr(EMIRecordItem.REPEAT_TICK_TAG, 0) == REPEAT_TICK,
             "channel not moved into its component: " + record.getComponentsPatch());
 
         final CustomData customData = record.get(DataComponents.CUSTOM_DATA);
-        check(customData != null && !customData.contains(EMIRecordItem.CHANNEL_TAG), "channel left in custom_data");
-        check(customData.copyTag().getString("Other").equals("kept"), "other custom data dropped");
+        check(customData != null && !customData.copyTag().contains(EMIRecordItem.CHANNEL_TAG), "channel left in custom_data");
+        check(customData.copyTag().getStringOr("Other", "").equals("kept"), "other custom data dropped");
         helper.succeed();
     }
 
-    @GameTest(template = EMPTY_STRUCTURE)
+    @GameTest
     public void legacyBurnedRecordMovesIntoComponents(final GameTestHelper helper) {
         final CompoundTag nbt = new CompoundTag();
         nbt.putString("BurnedMedia", EMIMain.loc("johnny").toString());
@@ -99,7 +103,7 @@ public class LegacyDataTests implements FabricGameTest {
         helper.succeed();
     }
 
-    @GameTest(template = EMPTY_STRUCTURE)
+    @GameTest
     public void legacyAdapterSelectionMovesIntoComponents(final GameTestHelper helper) {
         final BlockPos looper = new BlockPos(10, -20, 30), instrument = new BlockPos(-1, 2, -3);
 
@@ -119,7 +123,7 @@ public class LegacyDataTests implements FabricGameTest {
         helper.succeed();
     }
 
-    @GameTest(template = EMPTY_STRUCTURE)
+    @GameTest
     public void legacyInstrumentLooperTagIsRead(final GameTestHelper helper) {
         final BlockPos looperPos = helper.absolutePos(LOOPER);
 
@@ -141,7 +145,7 @@ public class LegacyDataTests implements FabricGameTest {
         helper.succeed();
     }
 
-    @GameTest(template = EMPTY_STRUCTURE)
+    @GameTest
     public void legacyLooperRecordIsFixed(final GameTestHelper helper) {
         final LooperBlockEntity lbe = placeLooper(helper, LOOPER);
         final HolderLookup.Provider registries = helper.getLevel().registryAccess();
@@ -171,13 +175,51 @@ public class LegacyDataTests implements FabricGameTest {
         helper.succeed();
     }
 
-    @GameTest(template = EMPTY_STRUCTURE)
+    @GameTest
+    public void unversionedLooperRecordIsFixed(final GameTestHelper helper) {
+        final LooperBlockEntity lbe = placeLooper(helper, LOOPER);
+        final HolderLookup.Provider registries = helper.getLevel().registryAccess();
+        final CompoundTag saved = lbe.saveWithFullMetadata(registries);
+
+        // The 1.21.1 item format: a name as a JSON string
+        final CompoundTag components = new CompoundTag();
+        components.putString("minecraft:custom_name", "\"Old name\"");
+        components.put(BuiltInRegistries.DATA_COMPONENT_TYPE.getKey(ModDataComponents.CHANNEL.get()).toString(), recordedChannel());
+        final CompoundTag record = new CompoundTag();
+        record.putString("id", BuiltInRegistries.ITEM.getKey(ModItems.RECORD_WRITABLE.get()).toString());
+        record.putInt("count", 1);
+        record.put("components", components);
+
+        // Saved on 1.21.1, so without a record data version
+        final CompoundTag looperData = new CompoundTag();
+        looperData.put(LooperBlockEntity.RECORD_TAG, record);
+        saved.put(EMIMain.MODID, looperData);
+
+        final LooperBlockEntity loaded = (LooperBlockEntity) BlockEntity.loadStatic(
+            lbe.getBlockPos(), lbe.getBlockState(), saved, registries
+        );
+        check(loaded != null, "looper did not load");
+
+        final ItemStack recordIn = loaded.getItem(0);
+        check(recordIn.is(ModItems.RECORD_WRITABLE.get()), "1.21.1 record not read: " + recordIn);
+        check("Old name".equals(recordIn.getHoverName().getString()), "1.21.1 record's name not fixed: " + recordIn.getHoverName());
+        check(loaded.getRepeatTick() == REPEAT_TICK, "1.21.1 record's channel not loaded");
+
+        // Saving needs the level
+        helper.getLevel().setBlockEntity(loaded);
+        final CompoundTag resaved = loaded.saveWithFullMetadata(registries).getCompoundOrEmpty(EMIMain.MODID);
+        check(resaved.getIntOr(LooperBlockEntity.RECORD_DATA_VERSION_TAG, 0) == SharedConstants.getCurrentVersion().dataVersion().version(),
+            "record saved without the current data version: " + resaved);
+        helper.succeed();
+    }
+
+    @GameTest
     public void legacyInstrumentBlockLooperTagIsRead(final GameTestHelper helper) {
         final BlockPos instrument = new BlockPos(1, 1, 1);
         helper.setBlock(instrument, ModBlocks.KEYBOARD_STAND.get());
         final BlockPos looperPos = helper.absolutePos(LOOPER);
 
-        final BlockEntity be = helper.getBlockEntity(instrument);
+        final BlockEntity be = helper.getBlockEntity(instrument, BlockEntity.class);
         final CompoundTag looperTag = new CompoundTag();
         looperTag.put(LooperUtil.POS_TAG, legacyPos(looperPos));
         //noinspection DataFlowIssue

@@ -2,12 +2,8 @@
     "type": "minecraft:crafting_shaped",
 
     "key": {
-        "#": {
-            "item": "minecraft:stripped_birch_log"
-        },
-        "X": {
-            "item": "minecraft:string"
-        }
+        "#": "minecraft:stripped_birch_log",
+        "X": "minecraft:string"
     },
 
     "pattern": [

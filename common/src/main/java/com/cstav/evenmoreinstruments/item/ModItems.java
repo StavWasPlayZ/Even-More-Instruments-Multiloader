@@ -14,7 +14,8 @@ import dev.architectury.registry.registries.DeferredRegister;
 import dev.architectury.registry.registries.RegistrySupplier;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
@@ -26,6 +27,7 @@ import net.minecraft.world.level.block.state.properties.NoteBlockInstrument;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.function.BiConsumer;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 import static com.cstav.genshinstrument.GICreativeModeTabs.addToTab;
@@ -54,35 +56,38 @@ public class ModItems {
 
     public static final RegistrySupplier<Item>
         VIOLIN_BOW = register("violin_bow",
-            () -> new InstrumentAccessoryItem(
-                new Properties().stacksTo(1).durability(InstrumentAccessoryItem.MAX_DURABILITY)
+            (properties) -> new InstrumentAccessoryItem(
+                properties.stacksTo(1).durability(InstrumentAccessoryItem.MAX_DURABILITY)
             )
         ),
         VIOLIN = register("violin", ViolinItem::new, ModItems::toDefaultInstrumentTabs, VIOLIN_BOW),
 
-        GUITAR = register("guitar", () -> new CreditableInstrumentItem(
+        GUITAR = register("guitar", (properties) -> new CreditableInstrumentItem(
             (player) -> InstrumentPacketUtil.sendOpenPacket(
                 player, loc("guitar")
             ),
+            properties,
             "Philharmonia"
         )),
-        PIPA = register("pipa", () -> new CreditableInstrumentItem(
+        PIPA = register("pipa", (properties) -> new CreditableInstrumentItem(
             (player) -> InstrumentPacketUtil.sendOpenPacket(
                 player, loc("pipa")
             ),
+            properties,
             "DSK Asian DreamZ"
         )),
 
         BACHI = register("bachi",
-            () -> new InstrumentAccessoryItem(
-                new Properties().stacksTo(1).durability(InstrumentAccessoryItem.MAX_DURABILITY)
+            (properties) -> new InstrumentAccessoryItem(
+                properties.stacksTo(1).durability(InstrumentAccessoryItem.MAX_DURABILITY)
             )
         ),
         SHAMISEN = register("shamisen",
-            () -> new AccessoryInstrumentItem(
+            (properties) -> new AccessoryInstrumentItem(
                 (player) -> InstrumentPacketUtil.sendOpenPacket(
                     player, loc("shamisen")
                 ),
+                properties,
                 (InstrumentAccessoryItem) BACHI.get(),
                 "Roland SC-88"
             ),
@@ -90,29 +95,31 @@ public class ModItems {
             BACHI
         ),
 
-        KOTO = register("koto", () ->
+        KOTO = register("koto", (properties) ->
                 new CreditableBlockInstrumentItem(
-                    ModBlocks.KOTO.get(), new Properties().stacksTo(1),
+                    ModBlocks.KOTO.get(), properties.stacksTo(1).useBlockDescriptionPrefix(),
                     "DSK Asian DreamZ"
                 ),
             ModItems::toDefaultBlockInstrumentTabs
         ),
 
-        TROMBONE = register("trombone", () -> new CreditableWindInstrumentItem(
+        TROMBONE = register("trombone", (properties) -> new CreditableWindInstrumentItem(
             (player) -> InstrumentPacketUtil.sendOpenPacket(
                 player, loc("trombone")
             ),
+            properties,
             "Philharmonia"
         )),
-        SAXOPHONE = register("saxophone", () -> new CreditableWindInstrumentItem(
+        SAXOPHONE = register("saxophone", (properties) -> new CreditableWindInstrumentItem(
             (player) -> InstrumentPacketUtil.sendOpenPacket(
                 player, loc("saxophone")
             ),
+            properties,
             "Philharmonia"
         )),
-        KEYBOARD = register("keyboard", () ->
+        KEYBOARD = register("keyboard", (properties) ->
                 new KeyboardBlockItem(
-                    ModBlocks.KEYBOARD.get(), new Properties().stacksTo(1),
+                    ModBlocks.KEYBOARD.get(), properties.stacksTo(1).useBlockDescriptionPrefix(),
                     null
                 ),
             ModItems::toDefaultBlockInstrumentTabs
@@ -128,56 +135,55 @@ public class ModItems {
             addToTab(1, CreativeModeTabs.REDSTONE_BLOCKS, item, appearsBefore);
         }),
         LOOPER_ADAPTER = register("looper_adapter",
-            () -> new LooperAdapterItem(new Properties().stacksTo(1)),
+            (properties) -> new LooperAdapterItem(properties.stacksTo(1)),
             (item, appearsBefore) -> {
                  addToTab(1, CreativeModeTabs.REDSTONE_BLOCKS, item, appearsBefore);
                  addToTab(1, EMIModCreativeModeTabs.MUSIC_PRODUCTION_TAB, item, appearsBefore);
             }
         ),
 
-        RECORD_WRITABLE = register("record_writable", () ->
-                new WritableRecordItem(new Properties()),
+        RECORD_WRITABLE = register("record_writable", WritableRecordItem::new,
             ModItems::toRecordTabs
         ),
-        RECORD_JOHNNY = register("record_johnny", () ->
+        RECORD_JOHNNY = register("record_johnny", (properties) ->
                 new BurnedRecordItem(
-                    new Properties().stacksTo(1).rarity(Rarity.RARE),
+                    properties.stacksTo(1).rarity(Rarity.RARE),
                     EMIMain.loc("johnny"),
                     "Hänschen klein - Franz Wiedemann",
                     null
                 ),
             ModItems::toRecordTabs
         ),
-        RECORD_SUPER_IDOL = register("record_super_idol", () ->
+        RECORD_SUPER_IDOL = register("record_super_idol", (properties) ->
                 new BurnedRecordItem(
-                    new Properties().stacksTo(1).rarity(Rarity.RARE),
+                    properties.stacksTo(1).rarity(Rarity.RARE),
                     EMIMain.loc("super_idol"),
                     "Super Idol - De Xian Rong",
                     "Saxophy"
                 ),
             ModItems::toRecordTabs
         ),
-        RECORD_OVEN_KID = register("record_oven_kid", () ->
+        RECORD_OVEN_KID = register("record_oven_kid", (properties) ->
                 new BurnedRecordItem(
-                    new Properties().stacksTo(1).rarity(Rarity.RARE),
+                    properties.stacksTo(1).rarity(Rarity.RARE),
                     EMIMain.loc("oven_kid"),
                     "Timmy Trumpet & Savage - Freaks",
                     "StavWasPlayZ"
                 ),
             ModItems::toRecordTabs
         ),
-        RECORD_SAD_VIOLIN = register("record_sad_violin", () ->
+        RECORD_SAD_VIOLIN = register("record_sad_violin", (properties) ->
                 new BurnedRecordItem(
-                    new Properties().stacksTo(1).rarity(Rarity.RARE),
+                    properties.stacksTo(1).rarity(Rarity.RARE),
                     EMIMain.loc("sad_violin"),
                     "Sad Romance - Ji Pyeongkeyon",
                     "StavWasPlayZ"
                 ),
             ModItems::toRecordTabs
         ),
-        RECORD_RICKROLL = register("record_rickroll", () ->
+        RECORD_RICKROLL = register("record_rickroll", (properties) ->
                 new BurnedRecordItem(
-                    new Properties().stacksTo(1).rarity(Rarity.EPIC),
+                    properties.stacksTo(1).rarity(Rarity.EPIC),
                     EMIMain.loc("rickroll"),
                     null,
                     "StavWasPlayZ",
@@ -199,7 +205,7 @@ public class ModItems {
 
             result.put(instrument,
                 register(NoteBlockInstrumentItem.getId(instrument),
-                    () -> new NoteBlockInstrumentItem(instrument)
+                    (properties) -> new NoteBlockInstrumentItem(instrument, properties)
                 )
             );
         }
@@ -208,7 +214,7 @@ public class ModItems {
     }
 
 
-    private static ResourceLocation loc(final String path) {
+    private static Identifier loc(final String path) {
         return EMIMain.loc(path);
     }
 
@@ -218,7 +224,7 @@ public class ModItems {
                                                             Supplier<Item> appearsBefore) {
         return register(
             block.getId().getPath(),
-            () -> new BlockItem(block.get(), new Properties()),
+            (properties) -> new BlockItem(block.get(), properties.useBlockDescriptionPrefix()),
             tabConsumer, appearsBefore
         );
     }
@@ -227,19 +233,23 @@ public class ModItems {
         return registerBlockItem(block, tabConsumer, null);
     }
 
-    private static RegistrySupplier<Item> register(String name, Supplier<Item> supplier,
+    /**
+     * @param supplier Creates the item from its properties, which already carry its id
+     */
+    private static RegistrySupplier<Item> register(String name, Function<Properties, Item> supplier,
                                                    BiConsumer<Supplier<Item>, Supplier<Item>> tabConsumer,
                                                    Supplier<Item> appearsBefore) {
-        final RegistrySupplier<Item> item = ITEMS.register(name, supplier);
+        final ResourceKey<Item> key = ResourceKey.create(Registries.ITEM, loc(name));
+        final RegistrySupplier<Item> item = ITEMS.register(name, () -> supplier.apply(new Properties().setId(key)));
         tabConsumer.accept(item, appearsBefore);
 
         return item;
     }
-    private static RegistrySupplier<Item> register(String name, Supplier<Item> supplier,
+    private static RegistrySupplier<Item> register(String name, Function<Properties, Item> supplier,
                                                    BiConsumer<Supplier<Item>, Supplier<Item>> tabConsumer) {
         return register(name, supplier, tabConsumer, null);
     }
-    private static RegistrySupplier<Item> register(String name, Supplier<Item> supplier) {
+    private static RegistrySupplier<Item> register(String name, Function<Properties, Item> supplier) {
         return register(name, supplier, ModItems::toDefaultInstrumentTabs);
     }
 

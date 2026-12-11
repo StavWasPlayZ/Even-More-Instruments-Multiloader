@@ -4,11 +4,10 @@ import com.cstav.evenmoreinstruments.EMIMain;
 import com.cstav.evenmoreinstruments.item.ModItems;
 import com.cstav.evenmoreinstruments.item.component.ModDataComponents;
 import com.cstav.evenmoreinstruments.item.crafting.RecordCloningRecipe;
-import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.NonNullList;
-import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
@@ -29,7 +28,7 @@ import static com.cstav.evenmoreinstruments.gametest.EMIGameTestUtil.*;
  * Record items: the advancements for inserting them, cloning burned records, and stack sizes.
  */
 @SuppressWarnings("unused")
-public class RecordItemTests implements FabricGameTest {
+public class RecordItemTests {
 
     //#region Helpers
 
@@ -51,13 +50,14 @@ public class RecordItemTests implements FabricGameTest {
     }
 
     private static Optional<CraftingRecipe> recipeFor(final GameTestHelper helper, final CraftingInput grid) {
-        return helper.getLevel().getRecipeManager()
+        return helper.getLevel().recipeAccess()
             .getRecipeFor(RecipeType.CRAFTING, grid, helper.getLevel())
             .map(RecipeHolder::value);
     }
 
     private static boolean isDone(final ServerPlayer player, final String advancement) {
-        final AdvancementHolder adv = player.server.getAdvancements()
+        //noinspection resource
+        final AdvancementHolder adv = player.level().getServer().getAdvancements()
             .get(EMIMain.loc("genshin_instruments/" + advancement));
         check(adv != null, "advancement " + advancement + " not loaded");
         return player.getAdvancements().getOrStartProgress(adv).isDone();
@@ -66,7 +66,7 @@ public class RecordItemTests implements FabricGameTest {
     //#endregion
 
 
-    @GameTest(template = EMPTY_STRUCTURE)
+    @GameTest
     public void insertingRecordsTriggersAdvancements(final GameTestHelper helper) {
         final ServerPlayer player = player(helper, 1, 1);
         final BlockPos looper = new BlockPos(3, 1, 3);
@@ -84,7 +84,7 @@ public class RecordItemTests implements FabricGameTest {
         helper.succeed();
     }
 
-    @GameTest(template = EMPTY_STRUCTURE)
+    @GameTest
     public void cloningRecipeMatchesOneOfEach(final GameTestHelper helper) {
         final ItemStack burned = burnedWritable();
 
@@ -106,7 +106,7 @@ public class RecordItemTests implements FabricGameTest {
         helper.succeed();
     }
 
-    @GameTest(template = EMPTY_STRUCTURE)
+    @GameTest
     public void cloningRecipeNeedsOneOfEach(final GameTestHelper helper) {
         check(recipeFor(helper, grid(burnedWritable())).isEmpty(), "matched a lone burned record");
         check(recipeFor(helper, grid(new ItemStack(ModItems.RECORD_WRITABLE.get()))).isEmpty(), "matched a lone writable record");
@@ -117,7 +117,7 @@ public class RecordItemTests implements FabricGameTest {
         helper.succeed();
     }
 
-    @GameTest(template = EMPTY_STRUCTURE)
+    @GameTest
     public void cloningRecipeRejectsExtraItems(final GameTestHelper helper) {
         check(recipeFor(helper, grid(
             new ItemStack(ModItems.RECORD_WRITABLE.get()), burnedWritable(), new ItemStack(Items.DIRT)
@@ -131,14 +131,14 @@ public class RecordItemTests implements FabricGameTest {
         helper.succeed();
     }
 
-    @GameTest(template = EMPTY_STRUCTURE)
+    @GameTest
     public void writableRecordStackSize(final GameTestHelper helper) {
         check(new ItemStack(ModItems.RECORD_WRITABLE.get()).getMaxStackSize() == 16, "empty writable records don't stack to 16");
         check(burnedWritable().getMaxStackSize() == 1, "burned records stack");
         helper.succeed();
     }
 
-    @GameTest(template = EMPTY_STRUCTURE)
+    @GameTest
     public void inspectingWritableRecordsAddsNoComponents(final GameTestHelper helper) {
         final ItemStack record = new ItemStack(ModItems.RECORD_WRITABLE.get());
         record.hasFoil();

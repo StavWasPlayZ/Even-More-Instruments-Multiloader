@@ -7,9 +7,7 @@ import com.cstav.evenmoreinstruments.item.emirecord.EMIRecordItem;
 import com.cstav.evenmoreinstruments.item.emirecord.RecordRepository;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.serialization.DataResult;
-import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
-import net.minecraft.gametest.framework.GameTest;
-import net.minecraft.gametest.framework.GameTestAssertException;
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
@@ -18,8 +16,9 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ComponentSerialization;
 import net.minecraft.network.chat.ComponentUtils;
 import net.minecraft.network.chat.contents.TranslatableContents;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.permissions.LevelBasedPermissionSet;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
@@ -37,8 +36,12 @@ import static com.cstav.evenmoreinstruments.gametest.EMIGameTestUtil.*;
  * {@code /emirecord}, run through the server's command dispatcher as an operator.
  */
 @SuppressWarnings("unused")
-public class RecordCommandTests implements FabricGameTest {
-    private static final String BATCH = "emi_record_command";
+public class RecordCommandTests {
+    /**
+     * {@code /emirecord} writes the shared burned record files, so these tests run apart from the rest.
+     * An environment that changes nothing: tests run in batches by environment.
+     */
+    private static final String ENVIRONMENT = "evenmoreinstruments_gametest:record_command";
     private static final String ERROR_PREFIX = "commands.evenmoreinstruments.emirecord.failed.";
     private static final String BUILT_IN = EMIMain.MODID + ":johnny";
 
@@ -46,8 +49,9 @@ public class RecordCommandTests implements FabricGameTest {
     //#region Helpers
 
     private static void run(final ServerPlayer player, final String command) throws CommandSyntaxException {
-        player.server.getCommands().getDispatcher().execute(
-            command, player.createCommandSourceStack().withPermission(2).withSuppressedOutput()
+        //noinspection resource
+        player.level().getServer().getCommands().getDispatcher().execute(
+            command, player.createCommandSourceStack().withPermission(LevelBasedPermissionSet.GAMEMASTER).withSuppressedOutput()
         );
     }
 
@@ -75,7 +79,7 @@ public class RecordCommandTests implements FabricGameTest {
                 + encoded.error().map(DataResult.Error::message).orElse(""));
             return;
         }
-        throw new GameTestAssertException("/" + command + " did not fail");
+        throw new CheckFailedException("/" + command + " did not fail");
     }
 
     private static void hold(final ServerPlayer player, final ItemStack stack) {
@@ -86,7 +90,7 @@ public class RecordCommandTests implements FabricGameTest {
      * @return The record's burned media id as a string, or null if not burned
      */
     private static String burnedMedia(final ItemStack record) {
-        final ResourceLocation media = record.get(ModDataComponents.BURNED_MEDIA.get());
+        final Identifier media = record.get(ModDataComponents.BURNED_MEDIA.get());
         return (media == null) ? null : media.toString();
     }
 
@@ -102,7 +106,7 @@ public class RecordCommandTests implements FabricGameTest {
     //#endregion
 
 
-    @GameTest(template = EMPTY_STRUCTURE, batch = BATCH)
+    @GameTest(environment = ENVIRONMENT)
     public void burnSetsBurnedMedia(final GameTestHelper helper) throws CommandSyntaxException {
         final ServerPlayer player = player(helper, 1, 1);
         final ItemStack record = new ItemStack(ModItems.RECORD_WRITABLE.get());
@@ -117,7 +121,7 @@ public class RecordCommandTests implements FabricGameTest {
         helper.succeed();
     }
 
-    @GameTest(template = EMPTY_STRUCTURE, batch = BATCH)
+    @GameTest(environment = ENVIRONMENT)
     public void burnFindsRecordInOffHand(final GameTestHelper helper) throws CommandSyntaxException {
         final ServerPlayer player = player(helper, 1, 1);
         final ItemStack record = new ItemStack(ModItems.RECORD_WRITABLE.get());
@@ -132,7 +136,7 @@ public class RecordCommandTests implements FabricGameTest {
         helper.succeed();
     }
 
-    @GameTest(template = EMPTY_STRUCTURE, batch = BATCH)
+    @GameTest(environment = ENVIRONMENT)
     public void saveStoresACopy(final GameTestHelper helper) throws CommandSyntaxException {
         final ServerPlayer player = player(helper, 1, 1);
         final ItemStack record = new ItemStack(ModItems.RECORD_WRITABLE.get());
@@ -143,18 +147,18 @@ public class RecordCommandTests implements FabricGameTest {
         run(player, "emirecord save gametest:detached");
         setInstrumentId(record, "gametest:after");
 
-        final Optional<CompoundTag> saved = RecordRepository.getRecord(ResourceLocation.fromNamespaceAndPath("gametest", "detached"));
+        final Optional<CompoundTag> saved = RecordRepository.getRecord(Identifier.fromNamespaceAndPath("gametest", "detached"));
         run(player, "emirecord remove gametest:detached");
 
         check(saved.isPresent(), "saved record not found");
-        check("gametest:before".equals(saved.get().getString(EMIRecordItem.INSTRUMENT_ID_TAG)),
+        check("gametest:before".equals(saved.get().getStringOr(EMIRecordItem.INSTRUMENT_ID_TAG, "")),
             "changing the record's item changed the saved record");
 
         logout(player);
         helper.succeed();
     }
 
-    @GameTest(template = EMPTY_STRUCTURE, batch = BATCH)
+    @GameTest(environment = ENVIRONMENT)
     public void burnErrors(final GameTestHelper helper) {
         final ServerPlayer player = player(helper, 1, 1);
 
@@ -165,7 +169,7 @@ public class RecordCommandTests implements FabricGameTest {
         checkFails(player, "emirecord burn " + BUILT_IN, "too_many");
 
         final ItemStack burned = new ItemStack(ModItems.RECORD_WRITABLE.get());
-        burned.set(ModDataComponents.BURNED_MEDIA.get(), ResourceLocation.parse(BUILT_IN));
+        burned.set(ModDataComponents.BURNED_MEDIA.get(), Identifier.parse(BUILT_IN));
         hold(player, burned);
         checkFails(player, "emirecord burn " + BUILT_IN, "record_already_burned");
 
@@ -178,7 +182,7 @@ public class RecordCommandTests implements FabricGameTest {
         helper.succeed();
     }
 
-    @GameTest(template = EMPTY_STRUCTURE, batch = BATCH)
+    @GameTest(environment = ENVIRONMENT)
     public void saveRejectsIllegalNames(final GameTestHelper helper) {
         final ServerPlayer player = player(helper, 1, 1);
         hold(player, ItemStack.EMPTY);
@@ -190,12 +194,13 @@ public class RecordCommandTests implements FabricGameTest {
         helper.succeed();
     }
 
-    @GameTest(template = EMPTY_STRUCTURE, batch = BATCH)
+    @GameTest(environment = ENVIRONMENT)
     public void removeRejectsPathTraversal(final GameTestHelper helper) {
         final ServerPlayer player = player(helper, 1, 1);
 
         // Where gametest:../../sentinel points from gametest's records directory
-        final Path sentinel = player.server.getWorldPath(LevelResource.GENERATED_DIR)
+        //noinspection resource
+        final Path sentinel = player.level().getServer().getWorldPath(LevelResource.GENERATED_DIR)
             .resolve("gametest").resolve("sentinel.json");
 
         try {

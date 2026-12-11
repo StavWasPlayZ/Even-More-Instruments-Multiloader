@@ -6,15 +6,9 @@
         "A  "
     ],
     "key": {
-        "/": {
-            "item": "minecraft:stick"
-        },
-        "A": {
-            "tag": "minecraft:planks"
-        },
-        "S": {
-            "item": "minecraft:string"
-        }
+        "/": "minecraft:stick",
+        "A": "#minecraft:planks",
+        "S": "minecraft:string"
     },
     "result": {
         "id": "evenmoreinstruments:violin_bow",

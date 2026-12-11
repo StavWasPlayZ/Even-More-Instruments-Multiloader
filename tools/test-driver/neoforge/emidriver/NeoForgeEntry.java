@@ -7,7 +7,7 @@ import net.neoforged.fml.loading.FMLEnvironment;
 @Mod("emidriver")
 public class NeoForgeEntry {
     public NeoForgeEntry() {
-        if (FMLEnvironment.dist.isClient()) {
+        if (FMLEnvironment.getDist().isClient()) {
             EmiDriver.neoforge = true;
             EmiDriver.modsLoaded = () -> !ModLoader.hasErrors();
             EmiDriver.start();

@@ -6,10 +6,9 @@ import com.cstav.evenmoreinstruments.block.partial.DoubleInstrumentBlock;
 import com.cstav.evenmoreinstruments.block.partial.DoubleInstrumentBlock.BlockPart;
 import com.cstav.evenmoreinstruments.item.ModItems;
 import com.cstav.genshinstrument.util.InstrumentEntityData;
-import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -30,7 +29,7 @@ import static com.cstav.evenmoreinstruments.gametest.EMIGameTestUtil.*;
  * Placing and breaking EMI's block instruments, and the instruments' open conditions.
  */
 @SuppressWarnings("unused")
-public class InstrumentTests implements FabricGameTest {
+public class InstrumentTests {
     private static final BlockPos FLOOR = new BlockPos(3, 0, 3);
     private static final BlockPos KOTO = FLOOR.above();
 
@@ -89,7 +88,7 @@ public class InstrumentTests implements FabricGameTest {
     //#endregion
 
 
-    @GameTest(template = EMPTY_STRUCTURE)
+    @GameTest
     public void doubleBlockPlacesBothHalves(final GameTestHelper helper) {
         final ServerPlayer player = player(helper, 3.5, 1.5);
         helper.setBlock(FLOOR, Blocks.STONE);
@@ -108,7 +107,7 @@ public class InstrumentTests implements FabricGameTest {
         helper.succeed();
     }
 
-    @GameTest(template = EMPTY_STRUCTURE)
+    @GameTest
     public void doubleBlockNeedsFloor(final GameTestHelper helper) {
         final ServerPlayer player = player(helper, 3.5, 1.5);
         // Something to click on, without anything under either half
@@ -121,7 +120,7 @@ public class InstrumentTests implements FabricGameTest {
         helper.succeed();
     }
 
-    @GameTest(template = EMPTY_STRUCTURE)
+    @GameTest
     public void doubleBlockNeedsFreeSide(final GameTestHelper helper) {
         final ServerPlayer player = player(helper, 3.5, 1.5);
         helper.setBlock(FLOOR, Blocks.STONE);
@@ -134,17 +133,17 @@ public class InstrumentTests implements FabricGameTest {
         helper.succeed();
     }
 
-    @GameTest(template = EMPTY_STRUCTURE)
+    @GameTest
     public void breakingLeftHalfRemovesBoth(final GameTestHelper helper) {
         breakKotoHalf(helper, KOTO);
     }
 
-    @GameTest(template = EMPTY_STRUCTURE)
+    @GameTest
     public void breakingRightHalfRemovesBoth(final GameTestHelper helper) {
         breakKotoHalf(helper, KOTO.west());
     }
 
-    @GameTest(template = EMPTY_STRUCTURE)
+    @GameTest
     public void keyboardStand(final GameTestHelper helper) {
         final ServerPlayer player = player(helper, 3.5, 1.5);
         final BlockPos stand = new BlockPos(3, 1, 3);
@@ -162,14 +161,14 @@ public class InstrumentTests implements FabricGameTest {
         check(keyboard.getCount() == 1, "a creative player's keyboard was taken from the hand");
 
         player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
-        check(useBlock(helper, stand, player) == InteractionResult.SUCCESS, "the stand with a keyboard did not open");
+        check(useBlock(helper, stand, player).consumesAction(), "the stand with a keyboard did not open");
         check(InstrumentEntityData.isOpen(player) && !InstrumentEntityData.isItem(player), "the stand's keyboard is not open");
 
         logout(player);
         helper.succeed();
     }
 
-    @GameTest(template = EMPTY_STRUCTURE)
+    @GameTest
     public void keyboardStandTakesSurvivalKeyboard(final GameTestHelper helper) {
         final ServerPlayer player = player(helper, 3.5, 1.5);
         player.setGameMode(GameType.SURVIVAL);
@@ -186,7 +185,7 @@ public class InstrumentTests implements FabricGameTest {
         helper.succeed();
     }
 
-    @GameTest(template = EMPTY_STRUCTURE)
+    @GameTest
     public void keyboardStandDropsKeyboardOnlyWhenRemoved(final GameTestHelper helper) {
         final BlockState withKeyboard = ModBlocks.KEYBOARD_STAND.get().defaultBlockState()
             .setValue(KeyboardStandBlock.HAS_KEYBOARD, true);
@@ -204,13 +203,13 @@ public class InstrumentTests implements FabricGameTest {
         helper.succeed();
     }
 
-    @GameTest(template = EMPTY_STRUCTURE)
+    @GameTest
     public void violinNeedsBow(final GameTestHelper helper) {
         final ServerPlayer player = player(helper, 1, 1);
         final Item violin = ModItems.VIOLIN.get();
 
         player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(violin));
-        check(!violin.use(player.level(), player, InteractionHand.MAIN_HAND).getResult().consumesAction(),
+        check(!violin.use(player.level(), player, InteractionHand.MAIN_HAND).consumesAction(),
             "violin used without a bow");
         check(!InstrumentEntityData.isOpen(player), "violin opened without a bow");
 

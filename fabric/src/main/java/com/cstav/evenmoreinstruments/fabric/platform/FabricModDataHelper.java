@@ -6,6 +6,7 @@ import com.cstav.evenmoreinstruments.platform.services.IModDataHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.storage.ValueInput;
 
 /**
  * Backed by {@code EntityNBTInjector} and {@code BlockEntityNBTInjector}. As in the Fabric donor,
@@ -48,6 +49,6 @@ public class FabricModDataHelper implements IModDataHelper {
      * Fabric has saved under the same key since the Fabric donor
      */
     @Override
-    public void loadLegacyData(final BlockEntity blockEntity, final CompoundTag tag) {}
+    public void loadLegacyData(final BlockEntity blockEntity, final ValueInput input) {}
 
 }

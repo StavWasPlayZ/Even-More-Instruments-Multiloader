@@ -16,7 +16,7 @@ import com.cstav.genshinstrument.client.gui.screen.instrument.partial.Instrument
 import com.cstav.genshinstrument.util.CommonUtil;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import java.util.Map;
 import java.util.function.Supplier;
@@ -31,7 +31,7 @@ public class ClientInitiator {
         NoteBlockInstrumentScreen.class
     };
 
-    private static final Map<ResourceLocation, Supplier<? extends InstrumentScreen>> INSTRUMENTS = Map.of(
+    private static final Map<Identifier, Supplier<? extends InstrumentScreen>> INSTRUMENTS = Map.of(
         KeyboardScreen.INSTRUMENT_ID, KeyboardScreen::new,
         ViolinScreen.INSTRUMENT_ID, ViolinScreen::new,
         TromboneScreen.INSTRUMENT_ID, TromboneScreen::new,

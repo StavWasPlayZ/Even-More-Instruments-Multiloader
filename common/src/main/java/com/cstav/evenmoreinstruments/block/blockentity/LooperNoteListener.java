@@ -7,8 +7,8 @@ import com.cstav.genshinstrument.event.InstrumentPlayedEvent.InstrumentPlayedEve
 import com.cstav.genshinstrument.event.NoteSoundPlayedEvent;
 import com.cstav.genshinstrument.event.NoteSoundPlayedEvent.NoteSoundPlayedEventArgs;
 import dev.architectury.event.EventResult;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.level.Level;
 
 import java.util.Optional;
 
@@ -50,11 +50,9 @@ public class LooperNoteListener {
         //noinspection OptionalGetWithoutIsPresent
         final Player player = (Player) event.entityInfo().get().entity;
 
-        if (event.level().isClientSide || !LooperUtil.isRecording(player))
+        if (!(event.level() instanceof ServerLevel level) || !LooperUtil.isRecording(player))
             return Optional.empty();
 
-
-        final Level level = player.level();
 
         final LooperBlockEntity looperBE = LooperUtil.getFromEvent(event);
         // Omit if record is not writable

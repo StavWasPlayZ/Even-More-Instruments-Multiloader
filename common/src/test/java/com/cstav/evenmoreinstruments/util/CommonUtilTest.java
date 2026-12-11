@@ -5,7 +5,6 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.IntArrayTag;
 import net.minecraft.nbt.IntTag;
 import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.NbtUtils;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
 import org.junit.jupiter.api.Test;
@@ -32,8 +31,8 @@ class CommonUtilTest {
         final CompoundTag result = CommonUtil.deepConvertCompound(source, MAPPER);
 
         assertEquals(2, result.size());
-        assertEquals(4, result.getInt("New"));
-        assertEquals("text", result.getString("Value"));
+        assertEquals(4, result.getIntOr("New", 0));
+        assertEquals("text", result.getStringOr("Value", ""));
     }
 
     @Test
@@ -50,9 +49,9 @@ class CommonUtilTest {
 
         final CompoundTag result = CommonUtil.deepConvertCompound(source, MAPPER);
 
-        final CompoundTag convertedChild = result.getCompound("Child");
-        assertEquals(1, convertedChild.getInt("New"));
-        assertEquals(2, convertedChild.getCompound("Child").getInt("New"));
+        final CompoundTag convertedChild = result.getCompoundOrEmpty("Child");
+        assertEquals(1, convertedChild.getIntOr("New", 0));
+        assertEquals(2, convertedChild.getCompoundOrEmpty("Child").getIntOr("New", 0));
         assertFalse(convertedChild.contains("old"));
     }
 
@@ -68,12 +67,12 @@ class CommonUtilTest {
         final CompoundTag source = new CompoundTag();
         source.put("list", list);
 
-        final ListTag result = CommonUtil.deepConvertCompound(source, MAPPER).getList("List", Tag.TAG_COMPOUND);
+        final ListTag result = CommonUtil.deepConvertCompound(source, MAPPER).getListOrEmpty("List");
 
         assertEquals(3, result.size());
         for (int i = 0; i < 3; i++) {
-            assertEquals(i, result.getCompound(i).getInt("New"));
-            assertFalse(result.getCompound(i).contains("old"));
+            assertEquals(i, result.getCompoundOrEmpty(i).getIntOr("New", 0));
+            assertFalse(result.getCompoundOrEmpty(i).contains("old"));
         }
     }
 
@@ -90,7 +89,7 @@ class CommonUtilTest {
         final ListTag result = CommonUtil.deepConvertList(outer, MAPPER);
 
         final ListTag convertedInner = (ListTag) result.get(0);
-        assertEquals(7, convertedInner.getCompound(0).getInt("New"));
+        assertEquals(7, convertedInner.getCompoundOrEmpty(0).getIntOr("New", 0));
     }
 
     @Test
@@ -118,8 +117,8 @@ class CommonUtilTest {
         final CompoundTag result = CommonUtil.deepConvertCompound(source, MAPPER);
 
         assertEquals(1, result.size());
-        assertEquals(1, result.getCompound("Child").size());
-        assertEquals(2, result.getCompound("Child").getInt("New"));
+        assertEquals(1, result.getCompoundOrEmpty("Child").size());
+        assertEquals(2, result.getCompoundOrEmpty("Child").getIntOr("New", 0));
     }
 
     @Test
@@ -137,11 +136,11 @@ class CommonUtilTest {
 
         child.putInt("old", 1);
         list.add(IntTag.valueOf(1));
-        array.set(0, IntTag.valueOf(5));
+        array.getAsIntArray()[0] = 5;
 
-        assertTrue(result.getCompound("Child").isEmpty());
+        assertTrue(result.getCompoundOrEmpty("Child").isEmpty());
         assertTrue(assertInstanceOf(ListTag.class, result.get("List")).isEmpty());
-        assertArrayEquals(new int[] {1, 2}, result.getIntArray("Value"));
+        assertArrayEquals(new int[] {1, 2}, result.getIntArray("Value").orElseThrow());
         assertTrue(source.contains("child"), "The source is left as it was");
     }
 
@@ -167,7 +166,7 @@ class CommonUtilTest {
 
         CommonUtil.moveTags(source, dest, "key");
 
-        assertEquals(2, dest.getInt("key"));
+        assertEquals(2, dest.getIntOr("key", 0));
     }
 
     @Test
@@ -181,7 +180,7 @@ class CommonUtilTest {
 
         assertEquals(1, source.size());
         assertEquals(1, dest.size());
-        assertEquals(3, dest.getInt("key"));
+        assertEquals(3, dest.getIntOr("key", 0));
     }
 
     @Test
@@ -220,15 +219,15 @@ class CommonUtilTest {
 
         final StringTag created = CommonUtil.getOrCreateTag(parent, "key", Tag.TAG_STRING, () -> StringTag.valueOf("default"));
 
-        assertEquals("default", created.getAsString());
-        assertEquals("default", parent.getString("key"));
+        assertEquals("default", created.value());
+        assertEquals("default", parent.getStringOr("key", ""));
     }
 
     @Test
     void readBlockPosReadsTheIntArrayFormat() {
         final BlockPos pos = new BlockPos(12, -40, 300);
         final CompoundTag parent = new CompoundTag();
-        parent.put("pos", NbtUtils.writeBlockPos(pos));
+        parent.putIntArray("pos", new int[] {pos.getX(), pos.getY(), pos.getZ()});
 
         assertEquals(Optional.of(pos), CommonUtil.readBlockPos(parent, "pos"));
     }
