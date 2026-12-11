@@ -1,10 +1,11 @@
 package com.cstav.evenmoreinstruments.gamerule;
 
 import com.cstav.evenmoreinstruments.EMIMain;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.serialization.Codec;
 import dev.architectury.registry.registries.DeferredRegister;
 import dev.architectury.registry.registries.RegistrySupplier;
+import net.minecraft.advancements.predicates.MinMaxBounds;
+import net.minecraft.commands.arguments.IntegerArgument;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.util.datafix.DataFixTypes;
@@ -35,7 +36,7 @@ public final class ModGameRules {
     public static final RegistrySupplier<GameRule<Integer>> RULE_LOOPER_MAX_NOTES =
         GAME_RULES.register("looper_max_notes", () -> new GameRule<>(
             GameRuleCategory.MISC, GameRuleType.INT,
-            IntegerArgumentType.integer(), GameRuleTypeVisitor::visitInteger,
+            new IntegerArgument(MinMaxBounds.Bounds.any()), GameRuleTypeVisitor::visitInteger,
             Codec.INT, (value) -> value,
             255, FeatureFlagSet.of()
         ));

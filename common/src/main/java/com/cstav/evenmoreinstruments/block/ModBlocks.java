@@ -7,7 +7,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.sounds.BlockSoundSets;
 import net.minecraft.world.level.block.state.BlockBehaviour.Properties;
 
 import java.util.function.Function;
@@ -29,7 +29,7 @@ public class ModBlocks {
             () -> Properties.of().noOcclusion().strength(.3f)
         ),
         KOTO = register("koto", KotoBlock::new,
-            () -> Properties.of().noOcclusion().strength(.3f).sound(SoundType.WOOD)
+            () -> Properties.of().noOcclusion().strength(.3f).sound(BlockSoundSets.WOOD)
         ),
 
         LOOPER = register("looper", LooperBlock::new, () -> Properties.ofFullCopy(Blocks.NOTE_BLOCK))

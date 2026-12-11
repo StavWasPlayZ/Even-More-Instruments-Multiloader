@@ -52,7 +52,7 @@ tasks.named('compileJava', JavaCompile) {
 dependencies {
     compileOnly project(":common")
     implementation "dev.architectury:architectury-neoforge:${architectury_version}"
-    implementation "com.cstav:genshinstrument-neoforge-26.3:${genshinstrument_version}"
+    implementation "com.cstav:genshinstrument-neoforge-26.4:${genshinstrument_version}"
 
     // common keeps its @Environment annotations, and this module recompiles common's
     // sources under source inclusion - so the annotation has to resolve here too.
