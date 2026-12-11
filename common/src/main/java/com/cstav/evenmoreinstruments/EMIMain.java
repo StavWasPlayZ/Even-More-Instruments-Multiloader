@@ -8,6 +8,7 @@ import com.cstav.evenmoreinstruments.criteria.ModCriteria;
 import com.cstav.evenmoreinstruments.gamerule.ModGameRules;
 import com.cstav.evenmoreinstruments.item.AccessoryInstrumentItem;
 import com.cstav.evenmoreinstruments.item.ModItems;
+import com.cstav.evenmoreinstruments.item.component.ModDataComponents;
 import com.cstav.evenmoreinstruments.item.crafting.ModRecipeSerializers;
 import com.cstav.evenmoreinstruments.item.emirecord.RecordRepository;
 import com.cstav.evenmoreinstruments.item.loot.ModLootTables;
@@ -17,7 +18,7 @@ import com.cstav.evenmoreinstruments.server.ServerEvents;
 import com.cstav.evenmoreinstruments.server.command.ModCommands;
 import com.cstav.evenmoreinstruments.sound.ModSounds;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.world.item.ItemStack;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -29,9 +30,10 @@ public class EMIMain {
     public static final String MODID = "evenmoreinstruments";
     public static final Logger LOGGER = LoggerFactory.getLogger(MODID);
 
-    public static CompoundTag modTag(final ItemStack item) {
-        return item.getOrCreateTagElement(MODID);
+    public static ResourceLocation loc(final String path) {
+        return ResourceLocation.fromNamespaceAndPath(MODID, path);
     }
+
     public static CompoundTag modTag(final BlockEntity be) {
         return Services.modData().getModTag(be);
     }
@@ -39,7 +41,6 @@ public class EMIMain {
 
     /**
      * Initializes the mod on both sides. Called from each loader's entrypoint.
-     * On Forge, EMI's mod event bus must be registered with Architectury first.
      */
     public static void init() {
         EMIPacketHandler.register();
@@ -49,6 +50,7 @@ public class EMIMain {
 
         ModGameRules.load();
         ModCriteria.load();
+        ModDataComponents.load();
 
         ModBlocks.load();
         ModBlockEntities.load();

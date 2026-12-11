@@ -2,12 +2,11 @@ package com.cstav.evenmoreinstruments.item.crafting;
 
 import com.cstav.evenmoreinstruments.item.ModItems;
 import com.cstav.evenmoreinstruments.item.emirecord.WritableRecordItem;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
-import net.minecraft.core.RegistryAccess;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.inventory.CraftingContainer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingBookCategory;
+import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.CustomRecipe;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.level.Level;
@@ -16,15 +15,15 @@ import org.jetbrains.annotations.NotNull;
 import java.util.Optional;
 
 public class RecordCloningRecipe extends CustomRecipe {
-    public RecordCloningRecipe(ResourceLocation pId, CraftingBookCategory pCategory) {
-        super(pId, pCategory);
+    public RecordCloningRecipe(CraftingBookCategory pCategory) {
+        super(pCategory);
     }
 
     /**
      * Used to check if a recipe matches current crafting inventory
      */
     @Override
-    public boolean matches(@NotNull CraftingContainer pInv, @NotNull Level pLevel) {
+    public boolean matches(@NotNull CraftingInput pInv, @NotNull Level pLevel) {
         return getIngredientsFromContainer(pInv).isPresent();
     }
     private static boolean isWritableRecord(final ItemStack stack) {
@@ -35,15 +34,15 @@ public class RecordCloningRecipe extends CustomRecipe {
     }
 
     @Override
-    public @NotNull ItemStack assemble(@NotNull CraftingContainer pContainer, @NotNull RegistryAccess pRegistryAccess) {
+    public @NotNull ItemStack assemble(@NotNull CraftingInput pContainer, @NotNull HolderLookup.Provider pRegistries) {
         return getIngredientsFromContainer(pContainer)
             .map((ingredients) -> ingredients[1].copyWithCount(1))
             .orElse(ItemStack.EMPTY);
     }
 
     @Override
-    public @NotNull NonNullList<ItemStack> getRemainingItems(CraftingContainer pInv) {
-        final NonNullList<ItemStack> result = NonNullList.withSize(pInv.getContainerSize(), ItemStack.EMPTY);
+    public @NotNull NonNullList<ItemStack> getRemainingItems(@NotNull CraftingInput pInv) {
+        final NonNullList<ItemStack> result = NonNullList.withSize(pInv.size(), ItemStack.EMPTY);
 
         for (int i = 0; i < result.size(); ++i) {
             ItemStack stack = pInv.getItem(i);
@@ -66,11 +65,11 @@ public class RecordCloningRecipe extends CustomRecipe {
      * </ol>
      * Or none if the container holds anything other than exactly one of each.
      */
-    private Optional<ItemStack[]> getIngredientsFromContainer(CraftingContainer pInv) {
+    private Optional<ItemStack[]> getIngredientsFromContainer(CraftingInput pInv) {
         ItemStack burnedRecord = ItemStack.EMPTY;
         ItemStack writableRecord = ItemStack.EMPTY;
 
-        for (int i = 0; i < pInv.getContainerSize(); ++i) {
+        for (int i = 0; i < pInv.size(); ++i) {
             ItemStack stack = pInv.getItem(i);
             if (stack.isEmpty())
                 continue;

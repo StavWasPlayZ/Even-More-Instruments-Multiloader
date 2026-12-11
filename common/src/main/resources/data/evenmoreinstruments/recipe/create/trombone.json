@@ -1,0 +1,37 @@
+{
+    "neoforge:conditions": [
+        {
+            "type": "neoforge:mod_loaded",
+            "modid": "create"
+        }
+    ],
+    "fabric:load_conditions": [
+        {
+            "condition": "fabric:all_mods_loaded",
+            "values": ["create"]
+        }
+    ],
+
+    "type": "minecraft:crafting_shaped",
+    "pattern": [
+        "abc"
+    ],
+    "key": {
+        "a": {
+            "item": "create:brass_nugget"
+        },
+        "b": {
+            "item": "create:brass_ingot"
+        },
+        "c": {
+            "item": "create:brass_block"
+        }
+    },
+
+    "group": "evenmoreinstruments:trombone",
+
+    "result": {
+        "id": "evenmoreinstruments:trombone",
+        "count": 1
+    }
+}

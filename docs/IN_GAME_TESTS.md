@@ -1,11 +1,12 @@
-# In-game tests - 1.20.1 multiloader
+# In-game tests - 1.21.1 multiloader
 
 ## Automated system tests (Fabric GameTest)
 
 `fabric/src/gametest/` is a test-only mod (`evenmoreinstruments_gametest`, not shipped, not on the
 `runClient`/`runServer` classpath). It uses real `ServerPlayer` mock players
 (`GameTestHelper.makeMockServerPlayerInLevel`, always in creative); packets sent to them are read back
-from their connection's queue by channel id (`evenmoreinstruments:<packet class name, lowercased>`).
+from their connection's outbound buffer (an `EmbeddedChannel` since 1.20.2; Architectury wraps each payload in
+its `BufCustomPacketPayload`) by channel id (`evenmoreinstruments:<packet class name, lowercased>`).
 Client-to-server packets are driven through `handle(player)`, and notes are played through Genshin
 Instruments' `NoteSoundPacketUtil`, so the real note events reach the looper.
 
@@ -15,25 +16,27 @@ Run headless (no window):
 JAVA_HOME=$HOME/.jdks/openjdk-23.0.2 ./gradlew :fabric:runGametest
 ```
 
-Exit code 0 and `All 59 required tests passed :)` in the log; JUnit report at
+Exit code 0 and `All 70 required tests passed :)` in the log; JUnit report at
 `fabric/build/gametest/report.xml`. The world is created in `fabric/build/gametest/`.
 Tests changing shared state (game rules, `/emirecord`) run in their own batches.
 The log must show no `Parsing error` lines: the Create recipes and their advancement load only with Create
-(`fabric:load_conditions` here, `conditions` on Forge).
+(`fabric:load_conditions` here, `neoforge:conditions` on NeoForge).
 
 | Class | Covers |
 |---|---|
-| `LooperRecordingTests` | Recording end to end: writable record, pairing a guitar on the looper, record packet, notes, stop (notes, `InstrumentId`, `Writable`, `RepeatTick`, burned record, playing, player flag cleared, guitar tag removed with its emptied mod tag; removing the looper tag keeps other mod data); a looper locked by one player ignores another's notes and refuses their record press; `evenmoreinstruments_looperMaxNotes` caps notes, and -1 uncaps them; a record ejected mid-recording loses its partial notes, and the emptied looper drops its channel and recording state (also after a reload, healing loopers saved that way); leaving or stopping after pressing record but before the first note; the instrument leaving the hand stops the recording; respawning releases the looper; a looper reloaded mid-recording keeps its notes |
+| `LooperRecordingTests` | Recording end to end: writable record, pairing a guitar on the looper, record packet, notes, stop (notes, `InstrumentId`, `Writable`, `RepeatTick`, burned record, playing, player flag cleared, guitar left with no data; removing the looper tag keeps the item's other custom data); a looper locked by one player ignores another's notes and refuses their record press; `evenmoreinstruments_looperMaxNotes` caps notes, and -1 uncaps them; a record ejected mid-recording loses its partial notes, and the emptied looper drops its channel and recording state (also after a reload, healing loopers saved that way); leaving or stopping after pressing record but before the first note; the instrument leaving the hand stops the recording; respawning releases the looper; a looper reloaded mid-recording keeps its notes |
 | `BurnedRecordTests` | The 5 built-in records load; every note's sound type and index exist in Genshin Instruments' registrars; each burned record item resolves and plays in a looper |
 | `LooperAdapterTests` | Use without a player (dispenser) passes; pairing either koto half tags both halves and syncs both, also to another player tracking the chunk (block entity update); stopping a recording on the koto unpairs both halves, leaves no mod data and syncs both; syncing loopers needs footage in both, and the synced `RepeatTick` is saved (chunk marked for saving); a lone koto half paired to a looper that is gone loses its tag |
 | `LooperRedstoneTests` | A pulse toggles playing, a held signal doesn't toggle again, and doesn't play a looper whose record was ejected; comparator reads 15 while playing; wire connects only on the play side |
 | `LooperRecordDropTests` | The record drops when the looper is removed without a player, and once when a player breaks it |
 | `InstrumentTests` | Koto placement (both halves, facing, part; needs a floor and a free side); breaking either half removes both and drops one koto; keyboard stand gets a keyboard (taken only from a survival player's hand) and only opens with it, keeps it when turned and drops it when broken; the violin needs its bow |
 | `NbtRoundTripTests` | Looper (record, ticks, channel), instrument looper tag and player recording flag survive save and load; an instrument's update tag carries its looper tag to a client copy, and its removal too; block entities' and players' EMI data is copied on save and on load, not shared with the saved tag; a legacy looper migrates into an unwritable channel and burns into an inserted writable record |
-| `RecordCommandTests` | `/emirecord burn` sets `BurnedMedia`, also on a record in the off hand, and its errors (no record, stack of 2, already burned, unknown id); `save` rejects EMI's namespace and dots, and stores a copy of the record's channel; `remove` refuses `../` paths |
-| `RecordItemTests` | Record insertion advancements; record cloning recipe (one of each, burned record given back, nothing else in the grid); writable record stack sizes; inspecting a writable record (glint, name, stack size) adds no tag |
+| `RecordCommandTests` | `/emirecord burn` sets `BurnedMedia`, also on a record in the off hand, and its errors (no record, stack of 2, already burned, unknown id); `save` rejects EMI's namespace and dots, and stores a copy of the record's channel; `remove` refuses `../` paths; every error message encodes with the component codec, as system chat sends it to a remote player |
+| `LegacyDataTests` | Data saved on 1.20.1, as 1.20.5's data fixer hands it over: a record's `Channel` and `BurnedMedia` move from `custom_data` into components (other custom data kept, empty `custom_data` dropped, the burned record stops stacking); a looper adapter's selection moves with its `{X, Y, Z}` positions; an instrument's legacy looper tag is read and removed; a looper saved with a 1.20.1 item record (byte `Count`, `tag`) loads it through the data fixer with its channel; an instrument block's `{X, Y, Z}` looper position is read |
+| `RecordItemTests` | Record insertion advancements; record cloning recipe (one of each, burned record given back, nothing else in the grid); writable record stack sizes; inspecting a writable record (glint, name, stack size) adds no component |
+| `RecipeTests` | Every EMI recipe loads from `data/evenmoreinstruments/recipe/` by id, and each crafting recipe makes one of its item (the expected id-to-item table is written out in the test); the record cloning recipe is a `RecordCloningRecipe`; the Create recipes don't load without Create; EMI loads no recipe the table doesn't list; every ingredient of every loaded EMI recipe matches at least one item (a tag that exists only as a block tag matches none) |
 
-Not covered: Forge, client-side packet handling, rendering, sounds.
+Not covered: NeoForge (no GameTests there; the agentic rows cover it), client-side packet handling, rendering, sounds.
 
 ## Agentic in-game tests (driver)
 
@@ -48,7 +51,7 @@ only the client's side.
 **AUTO-PARTIAL** = the driver covers the state and visuals, a human judges the rest (usually sound);
 **MANUAL** = needs Stav (sound by ear, old jars, third-party mods, production jars, real multiplayer feel).
 
-**Loaders:** F = Fabric, Fo = Forge. **Result** columns: PASS / FAIL / PASS* (passes, with a note) /
+**Loaders:** F = Fabric, Fo = Forge (NeoForge on 1.21.1, see [1.21.1 port notes](#1211-port-notes)). **Result** columns: PASS / FAIL / PASS* (passes, with a note) /
 - (not run) / n/a / BLOCKED (could not be run; the cell says why). Failures point to [Findings](#findings-from-the-agentic-run).
 
 Steps use GI's driver commands (`world`, `join`, `disconnect`, `slot`, `use [off]`, `cmd`, `kd`/`ku`, `nmd`/`nmu`,
@@ -193,6 +196,79 @@ doesn't work, so items come from `item replace` on the console (or Alice's `cmd`
 | E9.2 | Worlds saved by the old 6.1.4 Forge and Fabric jars load on both loaders (looper NBT, records, paired instruments) | MANUAL | Needs the old jars and worlds made with them | PASS - Stav |
 | E9.3 | Production `-server` jars on both loaders, full-jar clients join | MANUAL | Needs production loader installs | PASS - Stav |
 | E9.4 | Recipes and tags in a recipe viewer (JEI/REI/EMI) | MANUAL | Third-party mods, judged by eye | PASS - Stav |
+
+### 1.21.1 port notes
+
+The result columns above are 1.20.1's. On this branch the Fo column is NeoForge; every row needs a re-run on
+both loaders. What the port changed, and where a row should look harder:
+
+- **Item data is data components** (`evenmoreinstruments:channel`, `burned_media`, `looper_pos`,
+  `block_instrument_pos`, `looper_tag`). Rows reading item NBT (`hand`, `stack`, tooltips) now see a
+  component patch. Items from a 1.20.1 world migrate when they load (`LegacyDataTests` checks the data side;
+  E5 should check it on a real 1.20.1 world copy where one is at hand, MANUAL otherwise).
+- **NeoForge mod data** is saved under `NeoForgeData` (1.20.1 Forge: `ForgeData`, read once on load). The
+  driver's `be`/`betag` read `NeoForgeData` on NeoForge.
+- **Looper interaction** now runs from `useItemOn` (vanilla 1.20.5 split `use`): with an empty hand the
+  chain still runs; sneaking with an item still skips the block.
+- **NeoForge protocol refusal** (E6) is a required `evenmoreinstruments:protocol` payload instead of
+  Forge's empty `SimpleChannel`.
+- **Parrot mixin** on NeoForge is declared in `neoforge.mods.toml` (E4.4).
+- **Key conflict context** now comes from GI's `com.cstav.genshinstrument.neoforge.client.InstrumentKeyConflictContext` (E8).
+- **Configs:** NeoForge registers `evenmore_instrument_configs.toml` through `ModContainer.registerConfig`;
+  Fabric through Forge Config API Port's `NeoForgeConfigRegistry`. Same file name as before.
+- **Advancement trigger id** is now `evenmoreinstruments:record_injected` (was `evenmoreinstruments_record_injected`
+  under `minecraft:`). Data packs naming the old id break; EMI's own advancements are updated.
+- **Recipes** moved to `data/evenmoreinstruments/recipe/` (1.21 renamed `recipes/`) and their results take
+  `"id"` instead of `"item"`. `RecipeTests` (GameTest) looks up every recipe by id on the server and checks
+  its result item, so recipe loading needs no client row; a recipe viewer (E9.4) is still checked by hand.
+- The dev NeoForge server needs no `advertiseDedicatedServerToLan` workaround; `start-server.sh neoforge` boots
+  it with `nogui` (checked: `Done`, `evenmoreinstruments_looperMaxNotes` = 255).
+
+### 1.21.1 results
+
+Run 2026-12-06 (automated, no human) with `tools/test-driver` on Fabric (loader 0.20.1, API 0.116.19) and
+NeoForge 21.1.268, GI 5.2 from Maven local, Architectury 13.0.12. Clients on workspace 9 with game audio on the
+`gi_test` null sink; servers with `nogui`. Legacy data: copies of the 1.20.1 Fabric and Forge `EMI Test` worlds.
+
+| Check | Fabric | NeoForge |
+|---|---|---|
+| E1.1 launch, clean log | PASS - dev noise only | PASS* - dev noise; GI's and EMI's update checks 404 (`updates.json` not published) |
+| E1.3/E1.4 creative tabs | PASS - same order and contents as 1.20.1 | PASS - re-run against GI 172fdcf after GI's insertAfter fix (first run FAIL: GI's `GICreativeModeTabs` filled tabs through `insertAfter(EMPTY)`, which threw "Itemstack 0 minecraft:air does not exist in tab's list" and left Functional, Redstone, Tools and later tabs empty): vanilla tabs on page 1, Instruments then Music Production on page 2; Instruments (34) and Music Production (8) identical to Fabric (diffed); Tools & Utilities, Functional and Redstone hold as many items as on Fabric (153, 228, 70), ending with GI's and EMI's items in E1.4's order |
+| E2.1/E2.4 every instrument opens and plays | PASS - 6 item instruments, 16 note block instruments, `evenmoreinstruments:` sounds | PASS |
+| E2.6 sound type config persists | PASS - re-run after the fix ("fix: save the violin and pipa sound type config"; first run FAIL: `ModConfigSpec` `set()` no longer saves and EMI never called `save()`): Violin Note Length to Full Note writes `violin_sound_type = "FULL_NOTE"` when options close, notes play `violin_full_note`; after a restart the file, `emicfg` and the button still read Full Note; pipa to Tremolo writes `TREMOLO` and plays `pipa_tremolo` | PASS - re-run after the fix: as Fabric (violin; Full Note survives the restart) |
+| E2.7 Cycle Instrument Sound (Right Alt) | PASS | PASS |
+| E2.10/E2.11 koto, keyboard, keyboard stand | PASS - opens with empty hand, stick, dirt, guitar (`useWithoutItem`); closes on distance; break under the options screen is clean | PASS |
+| E2.12 block instrument pose | PASS* - arms forward, for a human | PASS* - as Fabric |
+| E3.2/E3.3 record by button and key, play back | PASS | PASS |
+| E4.1 looper interaction split | PASS - empty hand/stick/dirt toggle playback (dirt not placed), north face toggles looping, sneak-eject | PASS |
+| E4.3/E4.5 redstone hook, record stacking | (control not run) | PASS - wire only on the play side, pulses toggle; 16 + 4 |
+| E4.4 parrots | PASS | PASS - NeoForge mixin config loaded |
+| `record_injected` advancements | PASS - Composer, Interesting Record, Holan'i | PASS |
+| E5.1/E5.2 save and reload | PASS | PASS - tags under `NeoForgeData` |
+| E5 1.20.1 world | PASS - burned and writable records in loopers load; guitar's legacy `custom_data` looper tag `{X,Y,Z}` pairs, records, is removed; legacy keyboard halves record | PASS - `ForgeData` read into `NeoForgeData`; as Fabric (legacy looper `Ticks` reset to 0) |
+| E6.1-E6.5, E6.9 dedicated server, two clients | PASS - B hears and sees A's looper, parrot dances; B gets the block instrument tag | PASS - also unpair reaches A's client |
+| E6.7 protocol refusal | n/a | PASS - client with the protocol payload patched to 9.9 refused: `evenmoreinstruments:protocol` ... client 9.9, server 2.0 |
+| E7.1 without Create | PASS (GameTests, no `Parsing error`) | PASS - no `Parsing error` |
+| E7.2 with Create | n/a - no Fabric Create for 1.21.1 | PASS - Create 6.0.10 (Flywheel 1.0.6, Ponder 1.0.82 bundled): recipes suggested, brass ingot unlocks both |
+| E8.1 keys in Controls | PASS* - both Right Alt marked red (cosmetic) | PASS* - as Fabric |
+| E9 | HUMAN | HUMAN |
+
+`start-client.sh` on NeoForge: one launch without the OpenAL flag and with `earlyWindowControl = true` started
+the sound engine, played notes and opened on the chosen workspace with no dialog; the workarounds look unneeded
+but are kept (one run only).
+
+PORT_TESTING section 3 rows applied to 1.21.1:
+- Networking (1.20.5 payloads, NeoForge payload registrar): E3, E6 (both loaders), NeoForge protocol refusal.
+- Item NBT to data components: E3, E5 with real 1.20.1 worlds (records, instrument looper tags, adapter).
+- Data-pack renames (`recipe/`, `advancement/`, `"id"` results, `neoforge:conditions`, pack format 34, trigger
+  `evenmoreinstruments:record_injected`): E7, the record advancements; recipes also by `RecipeTests`.
+- `ResourceLocation` construction: sounds per namespace (E2), packets (E3, E6).
+- Keybinds / key conflict API (GI's NeoForge `InstrumentKeyConflictContext`): E2.7, E3.3, E8.
+- Creative tab API: E1.3/E1.4.
+- New loader (NeoForge replacing Forge): every row on NeoForge, incl. the parrot mixin, redstone and stack-size
+  hooks, configs (`ModConfigSpec`), mod data (`NeoForgeData`), dedicated server.
+- Not applied: GUI rendering, entity render states, item models, sound engine (unchanged in 1.21.1).
+- Also: the 1.20.5 block interaction split (`useItemOn`/`useWithoutItem`) on koto, keyboard, keyboard stand, looper.
 
 ### Findings from the agentic run
 

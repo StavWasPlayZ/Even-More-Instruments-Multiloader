@@ -6,8 +6,9 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 
 /**
  * Persistent NBT that EMI attaches to vanilla entities and block entities.
- * Forge backs it with Forge's own persistent data; Fabric with NBT mixins.
- * Each loader keeps its donor's storage layout, so existing worlds load as before.
+ * NeoForge backs it with NeoForge's own persistent data; Fabric with NBT mixins.
+ *
+ * @apiNote NeoForge reads the older layouts through {@link #loadLegacyData}.
  */
 public interface IModDataHelper {
 
@@ -36,5 +37,12 @@ public interface IModDataHelper {
     void removeModTagIfEmpty(BlockEntity blockEntity);
 
     void setModTag(BlockEntity blockEntity, CompoundTag tag);
+
+    /**
+     * Moves data an EMI block entity saved in an older layout into its current place.
+     * Called as the block entity loads, after its own data.
+     * @param tag The tag the block entity loads from
+     */
+    void loadLegacyData(BlockEntity blockEntity, CompoundTag tag);
 
 }

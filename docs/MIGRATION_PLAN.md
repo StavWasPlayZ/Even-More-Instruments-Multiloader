@@ -1,4 +1,4 @@
-# Even More Instruments — 1.20.1 Multiloader Migration Plan
+# Even More Instruments — Multiloader Migration Plan (1.20.1; 1.21.1 port at the end)
 
 > **Status:** Phases 0–1 committed. Phase 2 done and **uncommitted, for review**: both loaders build
 > (`./gradlew build`, incl. server jars). Nothing launched in-game.
@@ -223,3 +223,68 @@ Found in code review on 2026-12-05 and settled the same day:
 - **`LooperUtil` is now `final`** with a private constructor (`19e04d7`); the changelog lists the API break.
 - **Release: GI still resolves from Maven Local** (`buildSrc/.../multiloader-common.gradle`); switch to
   Cursemaven before release (see [Consuming Genshin Instruments](#consuming-genshin-instruments)).
+
+## 1.21.1 port (branch `1.21.1`, from `1.20.1`)
+
+Ported unattended on 2026-12-05/06 against GI 1.21.1 5.2 from Maven Local (GI branch `1.21.1` @ `507def0`).
+Loaders: Fabric and NeoForge; Forge is dropped (the `forge` module became `neoforge` in a pure-renames commit).
+
+**Versions** (matching GI 1.21.1 where they overlap): Java 21, NeoForge 21.1.268 (range `[21.1.194,)`),
+NeoForm 1.21.1-20240808.144430, FML 4.0.45, Fabric Loader 0.20.1, Fabric API 0.116.19+1.21.1, Architectury
+13.0.12, Forge Config API Port 21.1.6, Mod Menu 11.0.5, Parchment 1.21.1 / 2024.11.17, ModDevGradle (as GI),
+Loom 1.9. Data pack format 34 (`supported_formats` 34-48).
+
+**Seams and wiring**
+- `EMINeoForge(IEventBus, ModContainer)`: Architectury 13 needs no `EventBuses`; the client init registers the
+  config through `ModContainer.registerConfig` and sets the keys' conflict context to GI's
+  `neoforge.client.InstrumentKeyConflictContext`. Fabric registers the config through FCAP's
+  `NeoForgeConfigRegistry`, same file name.
+- Protocol refusal: Architectury payloads carry no version, so `neoforge/ProtocolPayload` is a required,
+  never-sent `evenmoreinstruments:protocol` payload registered under `PROTOCOL_VERSION` (GI's pattern).
+  `PROTOCOL_VERSION` stays 2.0: EMI's packets didn't change, and 1.20.1 and 1.21.1 can't connect anyway.
+- `IModDataHelper` on NeoForge keeps `getPersistentData()` (still on block entities and entities, saved as
+  `NeoForgeData`). New `loadLegacyData(BlockEntity, CompoundTag)` copies what the block entity doesn't hold
+  yet from `ForgeData` (1.20.1 Forge; the NeoForge donor's looper) and from the NeoForge donor's
+  `evenmoreinstruments:mod_tag` attachment. No AT for `customPersistentData`. Fabric's is a no-op: its key
+  didn't change. Player data from Forge isn't carried over: it is recording state, cleared on logout.
+- The parrot mixin now ships on NeoForge too, declared in `neoforge.mods.toml` (no refmap on Mojang names).
+- The AT is in Mojang names (NeoForge validates it); the `CriteriaTriggers.register` entry is gone.
+
+**Save compatibility (decisions)**
+- Item data moved to data components with the 1.21.1 donors' ids (`burned_media`, `channel`, `looper_pos`,
+  `block_instrument_pos`, `looper_tag`), so donor 1.21.1 worlds keep their items.
+- 1.20.5's data fixer leaves EMI's old item NBT in `minecraft:custom_data`. `LegacyItemData` moves it into the
+  components from `verifyComponentsAfterLoad` (records, looper adapters), so it happens once, whenever a stack
+  loads. An instrument's looper tag can sit on any mod's item, so EMI only reads it there (fallback in
+  `LooperUtil.looperTag`) and drops it on unpairing.
+- A 1.20.1 looper stores its record as a 1.20.1 item compound; vanilla's fixer doesn't know that tag, so
+  `LooperBlockEntity.readRecord` runs it through the data fixer (`ITEM_STACK`, from data version 3465).
+- 1.20.1 block positions are `{X, Y, Z}` compounds; 1.20.5 writes int arrays. `CommonUtil.readBlockPos` reads
+  both; EMI writes the new form.
+- `LooperChannel` is now a view over a copy of the record's `channel` component and writes each change back
+  (`CustomData` is immutable), instead of mutating the item's tag in place.
+- Not carried over: the Forge donor's 1.21.1 worlds (Forge is no longer a target), Forge-era player recording
+  state.
+
+**Interaction:** vanilla split `Block#use` into `useItemOn` / `useWithoutItem`. The looper runs its whole
+1.20.1 chain from `useItemOn` (empty hand included) and maps the result, so behaviour is unchanged; the
+keyboard stand overrides `useWithoutItem`. The blocks with block entities got their `MapCodec`s.
+
+**Namespaced ids (Stav's decision):** where 1.21.1 newly takes a namespaced id, EMI's moved into its
+namespace. The trigger `evenmoreinstruments_record_injected` is now `evenmoreinstruments:record_injected`
+(registered in `Registries.TRIGGER_TYPE`). Game rules are still plain strings on 1.21.1 (`GameRules.register`
+takes a `String`; the primers list no change), so `evenmoreinstruments_looperMaxNotes` stays. The gametest
+mod id `evenmoreinstruments_gametest` is a Fabric mod id and can't take a namespace.
+
+**Donor findings (1.20.1 -> 1.21.1 branches)**
+- Forge donor: same component ids (its `CHANNNEL` field is a typo, the id is `channel`); looper data under
+  `ForgeData`; writable record `stacksTo(16)` in properties; mutates `CustomData` through `getUnsafe()`.
+- Fabric donor: `KotoBlock`'s codec builds a `KeyboardBlock`; `KeyboardStandBlock` overrides `useItemOn`
+  where `useWithoutItem` was meant; keeps `tags/items` and `minecraft/tags/blocks` folders that 1.21 no longer
+  loads; also uses `getUnsafe()`. None of these were copied.
+- NeoForge donor: instrument block mod tag in the `evenmoreinstruments:mod_tag` attachment, player recording
+  state in `evenmoreinstruments:recording`; looper data under `ForgeData`. Read by `loadLegacyData` above.
+
+**Tests:** GameTests port to 1.21 (mock connections are `EmbeddedChannel`s, payloads arrive as Architectury's
+`BufCustomPacketPayload`) and gain `LegacyDataTests` and `RecipeTests` (69 tests). `tools/test-driver` has a NeoForge entry; its
+`build.sh` reads GI's driver through git from GI's branch of the same name, so GI's checkout can be elsewhere.

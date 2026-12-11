@@ -6,8 +6,8 @@ configurations {
     commonJava{
         canBeResolved = true
     }
-    // Not compiled here: each loader feeds it to the source set that suits it - Forge folds it
-    // into main, Fabric into its split client source set.
+    // Not compiled here: each loader feeds it to the source set that suits it - NeoForge folds
+    // it into main, Fabric into its split client source set.
     commonClientJava{
         canBeResolved = true
     }
@@ -66,10 +66,10 @@ def serverJar = tasks.register('serverJar', Zip) {
     exclude 'assets/**'
 }
 
-// The shipped jar is the remapped one: Loom's remapJar on Fabric, ModDevGradle's reobfJar on
-// Forge. Looked up after evaluation, since those plugins are applied after this one.
+// The shipped jar is Loom's remapJar on Fabric, and the plain jar on NeoForge, which runs on
+// Mojang names. Looked up after evaluation, since Loom is applied after this plugin.
 afterEvaluate {
-    def shippedJarName = ['remapJar', 'reobfJar'].find { tasks.names.contains(it) } ?: 'jar'
+    def shippedJarName = tasks.names.contains('remapJar') ? 'remapJar' : 'jar'
     def shippedJarFile = tasks.named(shippedJarName, AbstractArchiveTask)
             .flatMap { it.archiveFile }
 

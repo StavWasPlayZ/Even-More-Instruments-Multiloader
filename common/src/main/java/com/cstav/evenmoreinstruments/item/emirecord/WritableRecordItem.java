@@ -1,13 +1,14 @@
 package com.cstav.evenmoreinstruments.item.emirecord;
 
 import com.cstav.evenmoreinstruments.block.blockentity.LooperBlockEntity;
+import com.cstav.evenmoreinstruments.item.component.ModDataComponents;
 import com.cstav.evenmoreinstruments.item.partial.IDynamicStackSize;
-import com.cstav.evenmoreinstruments.util.CommonUtil;
 import com.cstav.evenmoreinstruments.util.LooperUtil;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.CustomData;
 import org.jetbrains.annotations.NotNull;
 
 public class WritableRecordItem extends EMIRecordItem implements IDynamicStackSize {
@@ -16,13 +17,11 @@ public class WritableRecordItem extends EMIRecordItem implements IDynamicStackSi
     }
 
     public boolean isBurned(final ItemStack stack) {
-        final CompoundTag tag = stack.getTag();
-        if (tag == null)
-            return false;
+        final CustomData channel = stack.get(ModDataComponents.CHANNEL.get());
 
-        return (tag.contains(CHANNEL_TAG, Tag.TAG_COMPOUND) && !tag.getCompound(CHANNEL_TAG).getBoolean(WRITABLE_TAG))
+        return ((channel != null) && !channel.copyTag().getBoolean(WRITABLE_TAG))
                 // May also be media burned
-                || tag.contains(BurnedRecordItem.BURNED_MEDIA_TAG);
+                || stack.has(ModDataComponents.BURNED_MEDIA.get());
     }
 
     @Override
@@ -32,18 +31,20 @@ public class WritableRecordItem extends EMIRecordItem implements IDynamicStackSi
 
     @Override
     public void onInsert(final ItemStack stack, final LooperBlockEntity lbe) {
-        if (stack.getOrCreateTag().contains(BurnedRecordItem.BURNED_MEDIA_TAG))
+        if (stack.has(ModDataComponents.BURNED_MEDIA.get()))
             return;
 
-        final CompoundTag channel = CommonUtil.getOrCreateElementTag(stack.getOrCreateTag(), CHANNEL_TAG);
+        final CustomData channelData = stack.get(ModDataComponents.CHANNEL.get());
+        final CompoundTag channel = (channelData == null) ? new CompoundTag() : channelData.copyTag();
 
         if (!channel.getBoolean(WRITABLE_TAG) && !channel.contains(NOTES_TAG, Tag.TAG_LIST)) {
             // Record is empty; check if is legacy looper
-            LooperUtil.migrateLegacyLooper(lbe).ifPresentOrElse(
-                (recordData) -> stack.getOrCreateTag().put(CHANNEL_TAG, recordData),
+            final CompoundTag newChannel = LooperUtil.migrateLegacyLooper(lbe).orElseGet(() -> {
                 // 100% empty
-                () -> channel.putBoolean(WRITABLE_TAG, true)
-            );
+                channel.putBoolean(WRITABLE_TAG, true);
+                return channel;
+            });
+            stack.set(ModDataComponents.CHANNEL.get(), CustomData.of(newChannel));
         }
     }
 

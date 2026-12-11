@@ -13,7 +13,7 @@ import net.minecraft.resources.ResourceLocation;
 
 @Environment(EnvType.CLIENT)
 public class KotoScreen extends GridInstrumentScreen {
-    public static final ResourceLocation INSTRUMENT_ID = new ResourceLocation(EMIMain.MODID, "koto");
+    public static final ResourceLocation INSTRUMENT_ID = EMIMain.loc("koto");
 
     public KotoScreen() {
         super(INSTRUMENT_ID);

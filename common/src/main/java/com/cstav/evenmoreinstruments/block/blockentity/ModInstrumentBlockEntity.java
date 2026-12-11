@@ -5,6 +5,7 @@ import com.cstav.evenmoreinstruments.platform.Services;
 import com.cstav.genshinstrument.block.partial.InstrumentBlockEntity;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
@@ -40,7 +41,7 @@ public class ModInstrumentBlockEntity extends InstrumentBlockEntity {
      * so clearing the link reaches the client: an empty update tag is not sent at all.
      */
     @Override
-    public @NotNull CompoundTag getUpdateTag() {
+    public @NotNull CompoundTag getUpdateTag(@NotNull HolderLookup.Provider pRegistries) {
         final CompoundTag tag = new CompoundTag();
         tag.put(EMIMain.MODID, Services.modData().readModTag(this).copy());
         return tag;
@@ -52,13 +53,14 @@ public class ModInstrumentBlockEntity extends InstrumentBlockEntity {
     }
 
     /**
-     * Also reads the EMI tag of {@link #getUpdateTag()}.
+     * Also reads the EMI tag of {@link #getUpdateTag(HolderLookup.Provider)}.
      * Fabric's mixin already reads that key, as it is where Fabric saves the tag;
-     * Forge saves it under {@code ForgeData}, so there this key only comes from update tags.
+     * NeoForge saves it under {@code NeoForgeData}, so there this key only comes from update tags.
      */
     @Override
-    public void load(final @NotNull CompoundTag tag) {
-        super.load(tag);
+    protected void loadAdditional(final @NotNull CompoundTag tag, final @NotNull HolderLookup.Provider pRegistries) {
+        super.loadAdditional(tag, pRegistries);
+        Services.modData().loadLegacyData(this, tag);
 
         if (tag.contains(EMIMain.MODID, Tag.TAG_COMPOUND)) {
             Services.modData().setModTag(this, tag.getCompound(EMIMain.MODID).copy());

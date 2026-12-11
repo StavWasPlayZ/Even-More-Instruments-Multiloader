@@ -11,8 +11,8 @@ import java.util.List;
 public class EMIPacketHandler {
 
     /**
-     * Network protocol version. Architectury negotiates none, so the Forge module registers
-     * an empty channel carrying it, which refuses mismatched EMI versions at login.
+     * Network protocol version. Architectury negotiates none, so the NeoForge module registers
+     * a required payload carrying it, which refuses mismatched EMI versions at login.
      * <p>
      * Bump this whenever a packet's wire format, or the packet list itself, changes.
      *

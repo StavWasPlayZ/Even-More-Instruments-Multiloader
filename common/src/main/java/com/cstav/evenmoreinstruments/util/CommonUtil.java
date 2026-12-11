@@ -1,8 +1,9 @@
 package com.cstav.evenmoreinstruments.util;
 
-import com.cstav.evenmoreinstruments.EMIMain;
+import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NbtUtils;
 import net.minecraft.nbt.Tag;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
@@ -14,9 +15,6 @@ import java.util.Optional;
 import java.util.function.Supplier;
 
 public class CommonUtil {
-    public static CompoundTag getOrCreateElementTag(final ItemStack item, final String key) {
-        return getOrCreateElementTag(EMIMain.modTag(item), key);
-    }
     public static CompoundTag getOrCreateElementTag(final CompoundTag parent, final String key) {
         return getOrCreateTag(parent, key, CompoundTag.TAG_COMPOUND, CompoundTag::new);
     }
@@ -25,9 +23,6 @@ public class CommonUtil {
         return getOrCreateTag(parent, key, CompoundTag.TAG_LIST, ListTag::new);
     }
 
-    public static <T extends Tag> T getOrCreateTag(ItemStack item, String key, int type, Supplier<T> orElse) {
-        return getOrCreateTag(EMIMain.modTag(item), key, type, orElse);
-    }
     @SuppressWarnings("unchecked")
     public static <T extends Tag> T getOrCreateTag(CompoundTag parent, String key, int type, Supplier<T> orElse) {
         if (parent.contains(key, type))
@@ -36,6 +31,19 @@ public class CommonUtil {
         final T tag = orElse.get();
         parent.put(key, tag);
         return tag;
+    }
+
+    /**
+     * Reads a block position in either old or new format.
+     * @return The position under {@code key} if there is one.
+     */
+    public static Optional<BlockPos> readBlockPos(final CompoundTag parent, final String key) {
+        if (parent.contains(key, Tag.TAG_COMPOUND)) {
+            final CompoundTag legacy = parent.getCompound(key);
+            return Optional.of(new BlockPos(legacy.getInt("X"), legacy.getInt("Y"), legacy.getInt("Z")));
+        }
+
+        return NbtUtils.readBlockPos(parent, key);
     }
 
     public static InteractionHand getOffhand(final InteractionHand hand) {

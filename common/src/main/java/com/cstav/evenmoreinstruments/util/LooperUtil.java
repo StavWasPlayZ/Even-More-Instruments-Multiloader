@@ -4,6 +4,8 @@ import com.cstav.evenmoreinstruments.EMIMain;
 import com.cstav.evenmoreinstruments.block.blockentity.LooperBlockEntity;
 import com.cstav.evenmoreinstruments.block.blockentity.ModInstrumentBlockEntity;
 import com.cstav.evenmoreinstruments.block.partial.IDoubleBlock;
+import com.cstav.evenmoreinstruments.item.component.LegacyItemData;
+import com.cstav.evenmoreinstruments.item.component.ModDataComponents;
 import com.cstav.evenmoreinstruments.item.emirecord.EMIRecordItem;
 import com.cstav.evenmoreinstruments.networking.EMIPacketHandler;
 import com.cstav.evenmoreinstruments.networking.packet.SyncModTagPacket;
@@ -18,6 +20,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import org.jetbrains.annotations.Nullable;
@@ -43,17 +46,11 @@ public final class LooperUtil {
     }
 
     /**
-     * Removes the looper tag, and the mod tag with it if nothing else lives in it
+     * Removes the looper tag, and a looper tag saved before 1.20.5 with it
      */
     public static void remLooperTag(final ItemStack instrument) {
-        final CompoundTag modTag = instrument.getTagElement(EMIMain.MODID);
-        if (modTag == null)
-            return;
-
-        modTag.remove(LOOPER_TAG);
-        if (modTag.isEmpty()) {
-            instrument.removeTagKey(EMIMain.MODID);
-        }
+        instrument.remove(ModDataComponents.LOOPER_TAG.get());
+        LegacyItemData.removeInstrumentLooperTag(instrument);
     }
     /**
      * Removes the looper tag from the instrument and, for an {@link IDoubleBlock}, from its other half.
@@ -102,8 +99,11 @@ public final class LooperUtil {
     }
 
     public static void createLooperTag(final ItemStack instrument, final BlockPos looperPos) {
-        EMIMain.modTag(instrument).put(LOOPER_TAG, new CompoundTag());
-        constructLooperTag(looperTag(instrument), looperPos);
+        final CompoundTag looperTag = new CompoundTag();
+        constructLooperTag(looperTag, looperPos);
+
+        LegacyItemData.removeInstrumentLooperTag(instrument);
+        instrument.set(ModDataComponents.LOOPER_TAG.get(), CustomData.of(looperTag));
     }
     /**
      * Pairs the instrument and, for an {@link IDoubleBlock}, its other half to the looper at {@code looperPos}
@@ -121,11 +121,16 @@ public final class LooperUtil {
     }
 
     /**
-     * Reading doesn't create the mod tag, as {@code instrument} may be any item, even {@link ItemStack#EMPTY}
+     * Reading doesn't change the item, as {@code instrument} may be any item, even {@link ItemStack#EMPTY}.
+     * Reads a looper tag saved before 1.20.5 too, which instruments of any mod may carry.
+     * @return A copy of the instrument's looper tag; empty if it has none
      */
     public static CompoundTag looperTag(final ItemStack instrument) {
-        final CompoundTag modTag = instrument.getTagElement(EMIMain.MODID);
-        return (modTag == null) ? new CompoundTag() : looperTag(modTag);
+        final CustomData looperTag = instrument.get(ModDataComponents.LOOPER_TAG.get());
+        if (looperTag != null)
+            return looperTag.copyTag();
+
+        return LegacyItemData.readInstrumentLooperTag(instrument).orElseGet(CompoundTag::new);
     }
     public static CompoundTag looperTag(final BlockEntity instrument) {
         return looperTag(Services.modData().readModTag(instrument));
@@ -215,14 +220,16 @@ public final class LooperUtil {
      * @return Whether {@code looperTag} contains any position, and if it's equal to {@code pos}
      */
     public static boolean isSameBlock(final CompoundTag looperTag, final BlockPos pos) {
-        return looperTag.contains(POS_TAG, Tag.TAG_COMPOUND) && getLooperPos(looperTag).equals(pos);
+        return CommonUtil.readBlockPos(looperTag, POS_TAG).filter(pos::equals).isPresent();
     }
 
     /**
+     * Reads both the 1.20.5+ and the older position format, as block entity and player data
+     * saved before 1.20.5 still hold the older one.
      * @return The looper position in {@code looperTag}; the origin if it holds none
      */
     public static BlockPos getLooperPos(final CompoundTag looperTag) {
-        return NbtUtils.readBlockPos(looperTag.getCompound(POS_TAG));
+        return CommonUtil.readBlockPos(looperTag, POS_TAG).orElse(BlockPos.ZERO);
     }
 
     public static void setRecording(final Player player, final BlockPos looperPos) {

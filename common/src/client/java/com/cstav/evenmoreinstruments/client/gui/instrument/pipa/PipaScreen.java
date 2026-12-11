@@ -10,7 +10,7 @@ import net.minecraft.resources.ResourceLocation;
 
 @Environment(EnvType.CLIENT)
 public class PipaScreen extends CyclableInstrumentScreen<PipaSoundType> {
-    public static final ResourceLocation INSTRUMENT_ID = new ResourceLocation(EMIMain.MODID, "pipa");
+    public static final ResourceLocation INSTRUMENT_ID = EMIMain.loc("pipa");
 
     public PipaScreen() {
         super(INSTRUMENT_ID);

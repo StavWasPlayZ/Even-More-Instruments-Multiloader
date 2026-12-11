@@ -5,7 +5,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## What this is
 
 Even More Instruments (mod id `evenmoreinstruments`, EMI) is a plugin mod for Genshin Instruments (GI, sibling repo
-`../Genshin-Instruments-Multiloader`) for Minecraft, built for Forge and Fabric from one codebase (MultiLoader
+`../Genshin-Instruments-Multiloader`) for Minecraft, built for Fabric and a Forge-family loader (Forge on 1.20.1, NeoForge from 1.21.1) from one codebase (MultiLoader
 template + Architectury API). It is a **porting-only** repo: one branch per Minecraft version (`1.20.1` is the
 default), no new features. Releases ("AIP versions") continue from v6.1.4 of the archived loader-specific repos
 (`Even-More-Instruments`, `-Fabric`, `-NeoForge`). Versioning follows GI's rule: API breaks bump the second
@@ -13,21 +13,21 @@ number (6.2), not the major. `docs/MIGRATION_PLAN.md` records how the port was d
 
 ## Commands
 
-JDK 17 runs the game on 1.20.1 (check `java_version` in `gradle.properties` on other branches); builds here use
-`JAVA_HOME=$HOME/.jdks/openjdk-23.0.2`.
+This branch targets Minecraft 1.21.1, on Fabric and NeoForge. The game runs on Java 21 (`java_version` in
+`gradle.properties`; 1.20.1 is on 17); builds here use `JAVA_HOME=$HOME/.jdks/openjdk-23.0.2`.
 
 ```sh
 ./gradlew build                                   # all modules + unit tests (common/src/test, JUnit 5)
 ./gradlew :common:test --tests '*LooperUtilTest'  # single test class
 ./gradlew :fabric:runGametest                     # headless Fabric GameTests (fabric/src/gametest)
-./gradlew :fabric:runClient / :forge:runClient    # dev clients
-./gradlew :fabric:runServer / :forge:runServer    # dev servers
+./gradlew :fabric:runClient / :neoforge:runClient # dev clients
+./gradlew :fabric:runServer / :neoforge:runServer # dev servers (start them with nogui, see tools/test-driver)
 ```
 
 **GI comes from Maven Local**: after any GI change EMI depends on, run `./gradlew publishToMavenLocal` in the
 GI repo first. It resolves through an `exclusiveContent` `mavenLocal()` repo limited to group `com.cstav`
 (`buildSrc/.../multiloader-common.gradle`). Before release this switches to Cursemaven. EMI's own Maven group is
-`com.cstav.evenmoreinstruments` so its `common`/`fabric`/`forge` projects don't clash with GI's capabilities.
+`com.cstav.evenmoreinstruments` so its `common`/`fabric`/`neoforge` projects don't clash with GI's capabilities.
 
 GameTests pass with exit code 0 and `All N required tests passed :)`; the log must also have no `Parsing error`
 lines. `docs/IN_GAME_TESTS.md` lists what each GameTest class covers and keeps the test count. The GameTest
@@ -36,7 +36,7 @@ world in `fabric/build/gametest/` is reused between runs; tests that change shar
 
 ## Architecture
 
-- **Modules:** `common` holds nearly all code; `forge` and `fabric` only do loader wiring (`EMIForge` /
+- **Modules:** `common` holds nearly all code; `neoforge` and `fabric` only do loader wiring (`EMINeoForge` /
   `EMIFabric`, `platform` service impls, Fabric mixins). `common/src/main` is server-safe; client code is in
   `common/src/client`. Server code reaches client behaviour through `util/ClientBridge` (impl
   `client/ClientBridgeImpl`), mirroring GI.
@@ -45,20 +45,28 @@ world in `fabric/build/gametest/` is reused between runs; tests that change shar
   a GI `ModPacketHandler` with EMI's namespace. GI's published common jar includes its client classes. EMI
   listens to GI's events (e.g. notes played) rather than patching GI.
 - **Architectury everywhere:** `DeferredRegister`/`RegistrySupplier` registries, `PlayerEvent`,
-  `CommandRegistrationEvent`, `ReloadListenerRegistry`, `ClientGuiEvent`, `KeyMappingRegistry`. On Forge, EMI's
-  constructor calls `EventBuses.registerModEventBus` before anything registers.
+  `CommandRegistrationEvent`, `ReloadListenerRegistry`, `ClientGuiEvent`, `KeyMappingRegistry`. Architectury 13 finds
+  NeoForge's mod bus itself (no `EventBuses`).
 - **Two platform seams** (`platform/Services`, loaded with `ServiceLoader`): `IModDataHelper` (a mod NBT tag on
-  players and block entities) and `ICreativeTabHelper`. Forge backs mod data with `getPersistentData()`; Fabric
-  with the `EntityNBTInjector` / `BlockEntityNBTInjector` mixins, which must copy NBT on save and load.
-- **Forge hooks without Forge mixins:** common classes declare Forge-signature methods
-  (`getMaxStackSize(ItemStack)`, `canConnectRedstone(...)`). They override `IForgeItem`/`IForgeBlock` defaults
-  on Forge, and Fabric mixins call the same methods. Access goes through the access widener
-  (`evenmoreinstruments.accesswidener`) / AT instead of invoker mixins. Forge has no mixin setup, so the
-  parrot-dances-to-looper mixin is Fabric-only. Mixins only fire events or call one method.
+  players and block entities) and `ICreativeTabHelper`. NeoForge backs mod data with `getPersistentData()`
+  (saved under `NeoForgeData`; `loadLegacyData` reads Forge's `ForgeData` and the NeoForge donor's attachment);
+  Fabric with the `EntityNBTInjector` / `BlockEntityNBTInjector` mixins, which must copy NBT on save and load.
+- **NeoForge hooks without NeoForge mixins:** common classes declare NeoForge-signature methods
+  (`getMaxStackSize(ItemStack)`, `canConnectRedstone(...)`). They override `IItemExtension`/`IBlockExtension`
+  defaults on NeoForge, and Fabric mixins call the same methods. Access goes through the access widener
+  (`evenmoreinstruments.accesswidener`) / AT instead of invoker mixins. The only NeoForge mixin is the
+  parrot-dances-to-looper one, shared with Fabric (`neoforge.mods.toml` lists its config). Mixins only fire
+  events or call one method.
+- **Item data is data components** (`item/component/ModDataComponents`, ids shared with the 1.21.1 donors).
+  Items saved on 1.20.1 arrive with EMI's old NBT in `minecraft:custom_data`; `LegacyItemData` moves it into
+  the components when the stack loads (`verifyComponentsAfterLoad`), or only reads it for instruments, which
+  may be any mod's items. Old `{X, Y, Z}` block positions are read through `CommonUtil.readBlockPos`.
 - **The looper** is most of EMI's logic:
   - `LooperBlockEntity` stores the inserted record and its ticks in its mod tag (`getLooperData()`). The
     channel (notes, `InstrumentId`, `Writable`, `RepeatTick`) lives on the record and is read and written
-    through `LooperChannel`, a live view over that tag that indexes notes by tick: change notes only through it.
+    through `LooperChannel`, a live view over a copy of the record's `channel` component that writes every
+    change back to the record and indexes notes by tick: change notes only through it. A looper saved on
+    1.20.1 holds its record in the old item format, which `readRecord` runs through the data fixer.
   - A record is written by a player whose instrument is paired to the looper (`LooperUtil`, the looper tag on
     the instrument). The player's recording state lives in `LooperRecordEntityData`.
   - `LooperRecordStateUtil` starts and stops recording. `LooperNoteListener` writes notes, capped by the
@@ -66,10 +74,10 @@ world in `fabric/build/gametest/` is reused between runs; tests that change shar
   - Redstone pulses toggle playback.
   - Burned (pre-recorded) records load from data packs through `RecordRepository`; `/emirecord` records them.
   - The record button inside GI's screens is injected by `LooperOverlayInjector`.
-- **Networking protocol:** `PROTOCOL_VERSION` 2.0. On Forge, an empty `SimpleChannel` carries it so mismatched
-  EMI versions are refused at login.
+- **Networking protocol:** `PROTOCOL_VERSION` 2.0. On NeoForge, a required, never-sent `ProtocolPayload`
+  registered under it refuses mismatched EMI versions at login.
 - **Optional Create integration:** the Create recipes and their advancement need load conditions for both
-  loaders (`forge:mod_loaded` `conditions` + `fabric:load_conditions`).
+  loaders (`neoforge:mod_loaded` in `neoforge:conditions` + `fabric:load_conditions`).
 
 ## Conventions
 

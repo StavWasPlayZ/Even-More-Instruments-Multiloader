@@ -28,7 +28,7 @@ public class KeyMappings {
     ;
 
     /**
-     * On Forge, the keys' conflict context is set by the Forge module afterwards
+     * On NeoForge, the keys' conflict context is set by the NeoForge module afterwards
      */
     public static void load() {
         KeyMappingRegistry.register(INSTRUMENT_TYPE_MODIFIER);

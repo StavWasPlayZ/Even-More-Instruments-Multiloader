@@ -8,7 +8,6 @@ import dev.architectury.registry.registries.DeferredRegister;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.ItemStack;
 
@@ -34,7 +33,7 @@ public final class EMIModCreativeModeTabs {
 
     /**
      * Registers a tab, returning its key. The key is derived rather than read back from
-     * the registry, since on Forge the tab does not exist until the registry event runs.
+     * the registry, since on NeoForge the tab does not exist until the registry event runs.
      */
     @SuppressWarnings("SameParameterValue")
     private static ResourceKey<CreativeModeTab> register(final String name, final Supplier<CreativeModeTab> tab) {
@@ -42,7 +41,7 @@ public final class EMIModCreativeModeTabs {
 
         return ResourceKey.create(
             Registries.CREATIVE_MODE_TAB,
-            new ResourceLocation(EMIMain.MODID, name)
+            EMIMain.loc(name)
         );
     }
 

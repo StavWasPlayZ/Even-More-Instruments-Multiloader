@@ -2,6 +2,7 @@ package com.cstav.evenmoreinstruments.mixins.required;
 
 import com.cstav.evenmoreinstruments.EMIMain;
 import com.cstav.evenmoreinstruments.mixins.util.InjectedBlockEntity;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import org.spongepowered.asm.mixin.Mixin;
@@ -29,13 +30,13 @@ public class BlockEntityNBTInjector implements InjectedBlockEntity {
 
 
     @Inject(method = "saveAdditional", at = @At("TAIL"))
-    private void saveAdditionalInjector(CompoundTag tag, CallbackInfo ci) {
+    private void saveAdditionalInjector(CompoundTag tag, HolderLookup.Provider registries, CallbackInfo ci) {
         if (!persistentData.isEmpty()) {
             tag.put(EMIMain.MODID, persistentData.copy());
         }
     }
-    @Inject(method = "load", at = @At("TAIL"))
-    private void loadInjector(CompoundTag tag, CallbackInfo ci) {
+    @Inject(method = "loadAdditional", at = @At("TAIL"))
+    private void loadInjector(CompoundTag tag, HolderLookup.Provider registries, CallbackInfo ci) {
         persistentData = tag.getCompound(EMIMain.MODID).copy();
     }
 

@@ -1,0 +1,24 @@
+package com.cstav.evenmoreinstruments.neoforge;
+
+import com.cstav.evenmoreinstruments.EMIMain;
+import com.cstav.evenmoreinstruments.neoforge.client.NeoForgeClientInit;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModContainer;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.loading.FMLEnvironment;
+
+@Mod(EMIMain.MODID)
+public class EMINeoForge {
+
+    public EMINeoForge(final IEventBus modBus, final ModContainer container) {
+        modBus.addListener(ProtocolPayload::register);
+
+        EMIMain.init();
+
+        if (FMLEnvironment.dist == Dist.CLIENT) {
+            NeoForgeClientInit.init(container);
+        }
+    }
+
+}

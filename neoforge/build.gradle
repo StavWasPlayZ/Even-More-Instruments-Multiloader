@@ -1,0 +1,63 @@
+plugins {
+    id 'multiloader-loader'
+    id 'net.neoforged.moddev'
+}
+
+// One mixin: parrots dancing to loopers (common's ParrotLooperDanceInjector). NeoForge has no
+// event for a parrot's jukebox check, and the NeoForge donor shipped the same mixin.
+// NeoForge runs on Mojang names, so the mixin needs no refmap; neoforge.mods.toml lists its config.
+
+neoForge {
+    version = neoforge_version
+
+    // The AT lives in common so that both modules pick it up, so its path is resolved
+    // against common, not this project.
+    def at = project(':common').file('src/main/resources/META-INF/accesstransformer.cfg')
+    if (at.exists()) {
+        accessTransformers.from(at.absolutePath)
+    }
+    validateAccessTransformers = true
+    parchment {
+        minecraftVersion = parchment_minecraft
+        mappingsVersion = parchment_version
+    }
+    runs {
+        client {
+            client()
+        }
+        data {
+            data()
+            programArguments.addAll '--mod', project.mod_id, '--all', '--output', file('src/generated/resources/').getAbsolutePath(), '--existing', file('src/main/resources/').getAbsolutePath()
+        }
+        server {
+            server()
+        }
+    }
+
+    mods {
+        "${mod_id}" {
+            sourceSet sourceSets.main
+        }
+    }
+}
+
+sourceSets.main.resources.srcDir 'src/generated/resources'
+
+// NeoForge has no client source set, so common's client code joins main.
+tasks.named('compileJava', JavaCompile) {
+    dependsOn(configurations.commonClientJava)
+    source(configurations.commonClientJava)
+}
+
+dependencies {
+    compileOnly project(":common")
+    implementation "dev.architectury:architectury-neoforge:${architectury_version}"
+    implementation "com.cstav:genshinstrument-neoforge-1.21.1:${genshinstrument_version}"
+
+    // common keeps its @Environment annotations, and this module recompiles common's
+    // sources under source inclusion - so the annotation has to resolve here too.
+    // compileOnly, so fabric-loader never reaches the jar; @Environment is
+    // class-retention and is simply ignored by the JVM on NeoForge.
+    compileOnly "net.fabricmc:fabric-loader:${fabric_loader_version}"
+    compileOnly "org.jetbrains:annotations:24.1.0"
+}

@@ -12,7 +12,6 @@ import com.cstav.genshinstrument.client.gui.screen.instrument.partial.note.grid.
 import com.cstav.genshinstrument.client.midi.InstrumentMidiReceiver;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.state.properties.NoteBlockInstrument;
 
 @Environment(EnvType.CLIENT)
@@ -22,7 +21,7 @@ public class NoteBlockInstrumentScreen extends GridInstrumentScreen {
     public final NoteBlockInstrument instrumentType;
     
     public NoteBlockInstrumentScreen(final NoteBlockInstrument instrumentType) {
-        super(new ResourceLocation(EMIMain.MODID, NoteBlockInstrumentItem.getId(instrumentType)));
+        super(EMIMain.loc(NoteBlockInstrumentItem.getId(instrumentType)));
         this.instrumentType = instrumentType;
     }
 
@@ -71,7 +70,7 @@ public class NoteBlockInstrumentScreen extends GridInstrumentScreen {
 
     public static final InstrumentThemeLoader THEME_LOADER = InstrumentThemeLoader.fromOther(
         InstrumentThemeLoader.of(FloralZitherScreen.INSTRUMENT_ID),
-        new ResourceLocation(EMIMain.MODID, "note_block_instrument")
+        EMIMain.loc("note_block_instrument")
     );
         
     @Override

@@ -1,24 +1,22 @@
 package com.cstav.evenmoreinstruments.criteria;
 
-import com.google.gson.JsonObject;
-import net.minecraft.advancements.critereon.*;
-import net.minecraft.resources.ResourceLocation;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.minecraft.advancements.critereon.ContextAwarePredicate;
+import net.minecraft.advancements.critereon.EntityPredicate;
+import net.minecraft.advancements.critereon.ItemPredicate;
+import net.minecraft.advancements.critereon.SimpleCriterionTrigger;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.Optional;
+
 public class RecordInjectedTrigger extends SimpleCriterionTrigger<RecordInjectedTrigger.TriggerInstance> {
-    // It doesn't account for namespaces, so will use genshinstrument_ prefix instead
-    public static final ResourceLocation ID = new ResourceLocation("evenmoreinstruments_record_injected");
 
     @Override
-    public @NotNull ResourceLocation getId() {
-        return ID;
-    }
-
-    @Override
-    protected @NotNull TriggerInstance createInstance(JsonObject pJson, @NotNull ContextAwarePredicate player, @NotNull DeserializationContext pContext) {
-        return new TriggerInstance(player, ItemPredicate.fromJson(pJson.get("record")));
+    public @NotNull Codec<TriggerInstance> codec() {
+        return TriggerInstance.CODEC;
     }
 
     public void trigger(final ServerPlayer player, final ItemStack record) {
@@ -28,21 +26,21 @@ public class RecordInjectedTrigger extends SimpleCriterionTrigger<RecordInjected
     }
 
 
-    public static class TriggerInstance extends AbstractCriterionTriggerInstance {
-        private final ItemPredicate item;
+    /**
+     * @param record The record that was injected; any record if empty
+     */
+    public record TriggerInstance(Optional<ContextAwarePredicate> player, Optional<ItemPredicate> record)
+            implements SimpleCriterionTrigger.SimpleInstance {
 
-        public TriggerInstance(ContextAwarePredicate pPlayer, ItemPredicate item) {
-            super(ID, pPlayer);
-            this.item = item;
-        }
+        public static final Codec<TriggerInstance> CODEC = RecordCodecBuilder.create((instance) ->
+            instance.group(
+                EntityPredicate.ADVANCEMENT_CODEC.optionalFieldOf("player").forGetter(TriggerInstance::player),
+                ItemPredicate.CODEC.optionalFieldOf("record").forGetter(TriggerInstance::record)
+            ).apply(instance, TriggerInstance::new)
+        );
 
         public boolean matches(final ItemStack record) {
-            return item.matches(record);
-        }
-
-        @Override
-        public @NotNull JsonObject serializeToJson(@NotNull SerializationContext pConditions) {
-            return super.serializeToJson(pConditions);
+            return this.record.isEmpty() || this.record.get().test(record);
         }
     }
 

@@ -2,21 +2,27 @@ package com.cstav.evenmoreinstruments.gametest;
 
 import com.cstav.evenmoreinstruments.EMIMain;
 import com.cstav.evenmoreinstruments.item.ModItems;
-import com.cstav.evenmoreinstruments.item.emirecord.BurnedRecordItem;
+import com.cstav.evenmoreinstruments.item.component.ModDataComponents;
 import com.cstav.evenmoreinstruments.item.emirecord.EMIRecordItem;
 import com.cstav.evenmoreinstruments.item.emirecord.RecordRepository;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import com.mojang.serialization.DataResult;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.network.chat.Component;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.Tag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ComponentSerialization;
+import net.minecraft.network.chat.ComponentUtils;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.storage.LevelResource;
 
 import java.io.IOException;
@@ -46,7 +52,9 @@ public class RecordCommandTests implements FabricGameTest {
     }
 
     /**
-     * Checks {@code command} fails with the {@code /emirecord} error {@code error}
+     * Checks {@code command} fails with the {@code /emirecord} error {@code error}, and that the error message
+     * can be sent to a remote player: system chat encodes it with {@link ComponentSerialization#CODEC}, which
+     * refuses translation arguments that are neither components nor primitives.
      */
     private static void checkFails(final ServerPlayer player, final String command, final String error) {
         try {
@@ -58,6 +66,13 @@ public class RecordCommandTests implements FabricGameTest {
                 : e.getMessage();
 
             check((ERROR_PREFIX + error).equals(key), "/" + command + " failed with " + key + " instead of " + error);
+
+            final DataResult<Tag> encoded = ComponentSerialization.CODEC.encodeStart(
+                player.registryAccess().createSerializationContext(NbtOps.INSTANCE),
+                ComponentUtils.fromMessage(e.getRawMessage())
+            );
+            check(encoded.isSuccess(), "/" + command + "'s error can't be sent: "
+                + encoded.error().map(DataResult.Error::message).orElse(""));
             return;
         }
         throw new GameTestAssertException("/" + command + " did not fail");
@@ -65,6 +80,23 @@ public class RecordCommandTests implements FabricGameTest {
 
     private static void hold(final ServerPlayer player, final ItemStack stack) {
         player.setItemInHand(InteractionHand.MAIN_HAND, stack);
+    }
+
+    /**
+     * @return The record's burned media id as a string, or null if not burned
+     */
+    private static String burnedMedia(final ItemStack record) {
+        final ResourceLocation media = record.get(ModDataComponents.BURNED_MEDIA.get());
+        return (media == null) ? null : media.toString();
+    }
+
+    /**
+     * Gives the record a channel with only an instrument id. Not writable, so the record counts as burned.
+     */
+    private static void setInstrumentId(final ItemStack record, final String instrumentId) {
+        final CompoundTag channel = new CompoundTag();
+        channel.putString(EMIRecordItem.INSTRUMENT_ID_TAG, instrumentId);
+        record.set(ModDataComponents.CHANNEL.get(), CustomData.of(channel));
     }
 
     //#endregion
@@ -78,7 +110,7 @@ public class RecordCommandTests implements FabricGameTest {
 
         run(player, "emirecord burn " + BUILT_IN);
 
-        check(BUILT_IN.equals(record.getOrCreateTag().getString(BurnedRecordItem.BURNED_MEDIA_TAG)), "BurnedMedia not set");
+        check(BUILT_IN.equals(burnedMedia(record)), "BurnedMedia not set");
         check(record.getMaxStackSize() == 1, "burned record still stacks");
 
         logout(player);
@@ -93,7 +125,7 @@ public class RecordCommandTests implements FabricGameTest {
         player.setItemInHand(InteractionHand.OFF_HAND, record);
 
         run(player, "emirecord burn " + BUILT_IN);
-        check(BUILT_IN.equals(record.getOrCreateTag().getString(BurnedRecordItem.BURNED_MEDIA_TAG)),
+        check(BUILT_IN.equals(burnedMedia(record)),
             "the off hand's record was not burned");
 
         logout(player);
@@ -105,14 +137,13 @@ public class RecordCommandTests implements FabricGameTest {
         final ServerPlayer player = player(helper, 1, 1);
         final ItemStack record = new ItemStack(ModItems.RECORD_WRITABLE.get());
         // Not writable, so burned
-        final CompoundTag channel = record.getOrCreateTagElement(EMIRecordItem.CHANNEL_TAG);
-        channel.putString(EMIRecordItem.INSTRUMENT_ID_TAG, "gametest:before");
+        setInstrumentId(record, "gametest:before");
         hold(player, record);
 
         run(player, "emirecord save gametest:detached");
-        channel.putString(EMIRecordItem.INSTRUMENT_ID_TAG, "gametest:after");
+        setInstrumentId(record, "gametest:after");
 
-        final Optional<CompoundTag> saved = RecordRepository.getRecord(new ResourceLocation("gametest", "detached"));
+        final Optional<CompoundTag> saved = RecordRepository.getRecord(ResourceLocation.fromNamespaceAndPath("gametest", "detached"));
         run(player, "emirecord remove gametest:detached");
 
         check(saved.isPresent(), "saved record not found");
@@ -134,14 +165,14 @@ public class RecordCommandTests implements FabricGameTest {
         checkFails(player, "emirecord burn " + BUILT_IN, "too_many");
 
         final ItemStack burned = new ItemStack(ModItems.RECORD_WRITABLE.get());
-        burned.getOrCreateTag().putString(BurnedRecordItem.BURNED_MEDIA_TAG, BUILT_IN);
+        burned.set(ModDataComponents.BURNED_MEDIA.get(), ResourceLocation.parse(BUILT_IN));
         hold(player, burned);
         checkFails(player, "emirecord burn " + BUILT_IN, "record_already_burned");
 
         final ItemStack empty = new ItemStack(ModItems.RECORD_WRITABLE.get());
         hold(player, empty);
         checkFails(player, "emirecord burn gametest:no_such_record", "record_invalid");
-        check(!empty.getOrCreateTag().contains(BurnedRecordItem.BURNED_MEDIA_TAG), "an unknown record was burned");
+        check(!empty.has(ModDataComponents.BURNED_MEDIA.get()), "an unknown record was burned");
 
         logout(player);
         helper.succeed();

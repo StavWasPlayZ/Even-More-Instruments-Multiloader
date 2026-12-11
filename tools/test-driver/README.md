@@ -4,7 +4,7 @@ A small client mod that drives a running dev client from the shell, so the agent
 `docs/IN_GAME_TESTS.md` can run unattended: click blocks, sneak, press keys through the real input path,
 play notes, run commands, and read the looper, block entities, items, chat, the action bar, particles,
 parrots and sounds. It is the counterpart of GI's driver (`tools/test-driver` in the GI repo) and reuses it:
-GI's `gidriver/Driver.java` is compiled into this jar from the GI checkout, and every command EMI's driver
+GI's `gidriver/Driver.java` is compiled into this jar from the GI repo, and every command EMI's driver
 doesn't know goes to GI's driver. Both write to one output file.
 
 Developer tooling only. It is not part of any Gradle build or shipped jar: `build.sh` compiles it with plain
@@ -22,30 +22,32 @@ Linux only, like GI's:
 | Capturing client argv | `/proc/<pid>/cmdline` | Linux |
 | `start-client.sh` | Hyprland (`hyprctl`) to open the game without focus on a given workspace; Omarchy (`omarchy`) to switch it to dwindle | Linux + Hyprland |
 | `start-server.sh` | `setsid`, `mkfifo`, `pgrep` | Linux |
-| `emi_test` audio sink | PipeWire or PulseAudio (`pactl`, `PIPEWIRE_NODE`) | Linux |
+| `gi_test` audio sink | PipeWire or PulseAudio (`pactl`, `PULSE_SINK`, `PIPEWIRE_NODE`) | Linux |
 
 ## Layout
 
 | Path | What it is |
 |---|---|
 | `core/emidriver/EmiDriver.java` | The driver: reads commands, runs EMI's on the client thread, hands the rest to GI's `Driver` |
-| `fabric/`, `forge/`, `res-fabric/`, `res-forge/` | Loader entrypoints and mod metadata (mod id `emidriver`) |
+| `fabric/`, `neoforge/`, `res-fabric/`, `res-neoforge/` | Loader entrypoints and mod metadata (mod id `emidriver`) |
 | `dump.init.gradle` | Gradle init script adding `emiDump`, which writes the compile classpaths to `build/dump/` |
-| `build.sh` | Compiles the jars into `build/` and installs them into `fabric/run/mods` and `forge/run/mods` |
-| `launch-gradle.sh`, `launch-java.sh`, `start-client.sh` | Launch clients without focus on Hyprland workspace 9 (`-w <workspace>` picks another), game audio on the `emi_test` sink |
+| `build.sh` | Compiles the jars into `build/` and installs them into `fabric/run/mods` and `neoforge/run/mods` |
+| `launch-gradle.sh`, `launch-java.sh`, `start-client.sh` | Launch clients without focus on Hyprland workspace 9 (`-w <workspace>` picks another), game audio on the `gi_test` sink (they refuse to start without it) |
+| `audio-sink.sh` | Sourced by the client launchers: checks that the `gi_test` sink exists and routes audio to it |
 | `start-server.sh` | Starts a dev dedicated server with `nogui` on either loader, console through a FIFO |
 | `send.sh` | Sends commands to a running client and prints its output |
 | `fixture-w.sh` | Builds Fixture W (world `EMI Test`, looper L) on a running client |
 
 ## Setup
 
-GI's repo must be checked out next to this one (`../Genshin-Instruments-Multiloader`, or set `GI_DIR`), on the
-branch matching the GI version EMI depends on. From the repo root:
+GI's repo must be cloned next to this one (`../Genshin-Instruments-Multiloader`, or set `GI_DIR`). `build.sh`
+reads GI's driver through git from the GI branch named like this one (the Minecraft version; set `GI_REF` for
+another), so GI's checkout can be on any branch. From the repo root:
 
 ```sh
-JAVA_HOME=$HOME/.jdks/openjdk-23.0.2 ./gradlew -I tools/test-driver/dump.init.gradle :fabric:emiDump :forge:emiDump
+JAVA_HOME=$HOME/.jdks/openjdk-23.0.2 ./gradlew -I tools/test-driver/dump.init.gradle :fabric:emiDump :neoforge:emiDump
 tools/test-driver/build.sh
-pactl load-module module-null-sink sink_name=emi_test   # keep game audio off the speakers
+pactl load-module module-null-sink sink_name=gi_test   # once, if missing; GI's driver uses the same sink
 ```
 
 Once the jar is in `fabric/run/mods`, a plain `./gradlew :fabric:runClient` loads the driver too. To launch
@@ -67,12 +69,12 @@ tools/test-driver/start-client.sh tools/test-driver/build/fabric-client.argv fab
 The game opens without focus on workspace 9 (GI's tests use 8); `-w <workspace>` picks another. On Omarchy the
 script sets that workspace's layout to dwindle before every launch (at runtime only; set every time, as Omarchy
 reports a workspace that doesn't exist yet as dwindle), so game windows tile side by side. Paths may be relative: the script resolves them before handing them to
-Hyprland. Forge works the same way with `forge runClient` and `forge/run`. Forge clients lose the audio device
-without `-Dorg.lwjgl.openal.libname=/usr/lib/libopenal.so.1` (GI's note): when a Forge argv lacks it and that
-library exists, `start-client.sh` launches a copy of the argv with it added (`<run dir>/emidriver-client.argv`).
-For Forge (an argv with `-Dfml.`) it also sets `earlyWindowControl = false` in `<run dir>/config/fml.toml`,
-creating the file or key if missing: Forge's early loading window can fail its handoff under load, and the
-zenity dialog it then raises ignores the workspace rule and opens on the current screen.
+Hyprland. NeoForge works the same way with `neoforge runClient` and `neoforge/run`. For an FML argv (one with
+`-Dfml.`), `start-client.sh` adds `-Dorg.lwjgl.openal.libname=/usr/lib/libopenal.so.1` when missing and that
+library exists (GI's note from Forge, whose clients lost the audio device without it), launching a copy of the
+argv (`<run dir>/emidriver-client.argv`). It also sets `earlyWindowControl = false` in
+`<run dir>/config/fml.toml`, creating the file or key if missing: FML's early loading window can fail its
+handoff under load, and the dialog it then raises ignores the workspace rule and opens on the current screen.
 
 At start the driver sets, in memory only, `pauseOnLostFocus` off (an unfocused window must not pause the
 integrated server: the looper ticks there), skips the accessibility onboarding screen and turns off the
@@ -122,7 +124,7 @@ Positions are block coordinates `x y z`. "Client" reads the client's copy, "serv
 | `pulse x y z [ms]` | Puts a redstone block at `x y z` (must be air) and removes it after `ms` (default 300): one redstone pulse to a neighbour |
 | `power x y z on\|off` | A steady redstone block on/off |
 | `looper x y z` | Server: looper state properties, comparator signal, record, footage, writable, recording, locked, ticks, repeat tick, channel instrument and note count |
-| `be x y z` | Server: block state, block entity NBT, EMI mod tag and persistent data (`absent` when not saved). Both are read from the saved NBT, so reading creates nothing (Forge's getters would add an empty `ForgeData`) |
+| `be x y z` | Server: block state, block entity NBT, EMI mod tag and persistent data (`absent` when not saved). Both are read from the saved NBT, so reading creates nothing (NeoForge's getters would add an empty `NeoForgeData`) |
 | `player` | Server: the player's EMI mod tag (`Recording`, `LooperPos`), GI's instrument data, both hands with NBT |
 | `bstate x y z` | Client: block state |
 | `betag x y z` | Client: the block entity's EMI mod tag (what `SyncModTagPacket` delivered) |
@@ -135,7 +137,7 @@ Positions are block coordinates `x y z`. "Client" reads the client's copy, "serv
 | `scroll x y amount` | Turns the mouse wheel over a point of the current screen (`mouseScrolled`; positive scrolls up), e.g. to reach EMI's category in Controls |
 | `creativetab list` | Every creative tab in display order with page (Fabric) / row / column, type and icon |
 | `creativetab <id>` | A tab's items in order, with names and NBT (`evenmoreinstruments:music_production_tab`, `genshinstrument:instruments_tab`, `tools_and_utilities`) |
-| `screenopen modlist\|controls\|inventory` | Opens ModMenu's / Forge's mod list, Controls > Key Binds, or the (creative) inventory |
+| `screenopen modlist\|controls\|inventory` | Opens ModMenu's / NeoForge's mod list, Controls > Key Binds, or the (creative) inventory |
 | `particles x y z r` | Note particles added within `r` of the point since the last call, with their client tick. Counted as the particle engine queues them, so a hidden window drawing one frame a second (10 ticks a frame, a note particle lives 6) misses none |
 | `parrots r` | Client parrots within `r`: `isPartyParrot()` and their jukebox position |
 | `emicfg get\|set <FIELD> [value]`, `emicfg save` | EMI's `ModClientConfigs` (`VIOLIN_SOUND_TYPE`, `PIPA_SOUND_TYPE`); `set` is in memory only, like GI's `cfg` |
@@ -153,17 +155,17 @@ Positions are block coordinates `x y z`. "Client" reads the client's copy, "serv
 `fixture-w.sh <run dir> [world]` runs from the title screen: `newworld EMI Test` (creates it the first time),
 waits for the player, then the plan's game rules, `kill`, `fill`, `clear`, `tp 0.5 -60 4.5 180 0` and the
 south-facing looper at `0 -60 0`, and prints `pos` and `bstate 0 -60 0` once both are in place. If a mod
-failed to load (Forge shows its error screen), `newworld` refuses with an error instead of starting a world whose
-server would crash with `Missing registry: forge:biome_modifier`; restart the client.
+failed to load (NeoForge shows its error screen), `newworld` refuses with an error instead of starting a world
+whose server would crash on a missing registry; restart the client.
 
 ## Dedicated server (E6)
 
 Servers are always launched with `nogui`; without it a dedicated server opens its GUI window. Neither Gradle run
-does it reliably (MDG's Forge `runServer` takes `--args=nogui` in place of its `@serverRunProgramArgs.txt` and
-exits with code 1), so start servers with `start-server.sh` on both loaders:
+does it reliably (on 1.20.1, MDG's Forge `runServer` took `--args=nogui` in place of its
+`@serverRunProgramArgs.txt` and exited with code 1), so start servers with `start-server.sh` on both loaders:
 
 ```sh
-tools/test-driver/start-server.sh fabric fabric/run /tmp/server.log    # or: forge forge/run
+tools/test-driver/start-server.sh fabric fabric/run /tmp/server.log    # or: neoforge neoforge/run
 echo "op Alice" > fabric/run/console.fifo                               # console commands
 echo stop > fabric/run/console.fifo
 ```
@@ -174,9 +176,6 @@ echo stop > fabric/run/console.fifo
 - The first time (or after `--capture <loader>`, when the build's classpath changed) it captures that command
   from `./gradlew :<loader>:runServer`, run headless (`java.awt.headless`, so no window either) and killed as soon
   as its java process appears, before the game starts.
-- Forge: it sets `advertiseDedicatedServerToLan = false` (GI's Finding 2: the default `true` crashes the dev
-  server in `LanServerPinger`), in `<server dir>/defaultconfigs/forge-server.toml` for new worlds and in the
-  world's `serverconfig/forge-server.toml` if it exists.
 - A new server dir gets `eula=true`; the world is `level-name` from its `server.properties` (`world` without one).
 - Each client gets its own game directory (it holds the FIFO, so `send.sh <dir>`) with the driver jar in its
   `mods/`: `start-client.sh <argv> <dir> <log> --username Alice`.
@@ -197,5 +196,5 @@ echo stop > fabric/run/console.fifo
 - Space config changes at least 1.2 s apart (GI's note: faster writes race NightConfig's autosave).
 - The driver depends on GI's `Driver` internals (`handle`, `log`, `sample`, `out`, `sampling`), reached by
   reflection. If GI changes them, the driver stops at start with a message naming `gidriver.Driver`.
-- Afterwards, remove the jars from `fabric/run/mods` and `forge/run/mods` so normal dev runs don't load the
-  driver, and unload the `emi_test` sink.
+- Afterwards, remove the jars from `fabric/run/mods` and `neoforge/run/mods` so normal dev runs don't load the
+  driver. Leave the `gi_test` sink loaded: GI's driver uses it too.

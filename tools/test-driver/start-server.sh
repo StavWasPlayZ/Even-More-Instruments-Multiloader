@@ -1,11 +1,10 @@
 #!/bin/bash
-# Usage: start-server.sh <fabric|forge> <server dir> <log>
-#        start-server.sh --capture <fabric|forge>
+# Usage: start-server.sh <fabric|neoforge> <server dir> <log>
+#        start-server.sh --capture <fabric|neoforge>
 # Starts a dev dedicated server with nogui in <server dir>, in the background, and waits until it is up.
 # Console commands go through <server dir>/console.fifo (echo stop > <server dir>/console.fifo); the PID is in
 # <server dir>/server.pid. The java command comes from build/<loader>-server.argv, captured from a Gradle
 # runServer the first time (or with --capture after the build changed), like the client's argv.
-# Forge: sets advertiseDedicatedServerToLan=false, without which the dev server crashes in LanServerPinger.
 set -e
 T=$(cd "$(dirname "$0")" && pwd); W=$(cd "$T/../.." && pwd)
 
@@ -15,7 +14,7 @@ capture() {
     local L=$1 A=$T/build/$1-server.argv MARK PID=
     case $L in
         fabric) MARK='-Dfabric.dli.env=server' ;;
-        forge) MARK='serverRunProgramArgs.txt' ;;
+        neoforge) MARK='serverRunProgramArgs.txt' ;;
     esac
     mkdir -p "$T/build"
     echo "capturing the $L server command from Gradle's runServer..." >&2
@@ -49,7 +48,7 @@ if [ "$1" = "--capture" ]; then
 fi
 
 L=$1
-[ "$L" = fabric ] || [ "$L" = forge ] || { echo "usage: start-server.sh <fabric|forge> <server dir> <log>" >&2; exit 2; }
+[ "$L" = fabric ] || [ "$L" = neoforge ] || { echo "usage: start-server.sh <fabric|neoforge> <server dir> <log>" >&2; exit 2; }
 DIR=$(realpath -m "$2"); LOG=$(realpath -m "$3")
 A=$T/build/$L-server.argv
 [ -s "$A" ] || capture "$L"
@@ -60,21 +59,6 @@ if [ -f "$DIR/server.pid" ] && kill -0 "$(cat "$DIR/server.pid")" 2>/dev/null; t
     exit 1
 fi
 [ -f "$DIR/eula.txt" ] || echo "eula=true" > "$DIR/eula.txt" # dev server; the run dirs' eula.txt says the same
-
-if [ "$L" = forge ]; then
-    # New worlds copy defaultconfigs/forge-server.toml into <world>/serverconfig; an existing world's is edited
-    LEVEL=$(sed -n 's/^level-name=//p' "$DIR/server.properties" 2>/dev/null || true); LEVEL=${LEVEL:-world}
-    for F in "$DIR/defaultconfigs/forge-server.toml" "$DIR/$LEVEL/serverconfig/forge-server.toml"; do
-        if [ -f "$F" ]; then
-            grep -q 'advertiseDedicatedServerToLan' "$F" \
-                || { echo "$F has no advertiseDedicatedServerToLan: add it under [server]" >&2; exit 1; }
-            sed -i 's/^\(\s*advertiseDedicatedServerToLan\s*=\s*\).*/\1false/' "$F"
-        elif [ "$F" = "$DIR/defaultconfigs/forge-server.toml" ]; then
-            mkdir -p "$DIR/defaultconfigs"
-            printf '[server]\n\tadvertiseDedicatedServerToLan = false\n' > "$F"
-        fi
-    done
-fi
 
 mapfile -t CMD < "$A"
 MF=$(printf '%s\n' "${CMD[@]}" | sed -n 's/^-Dfml.modFolders=//p')
