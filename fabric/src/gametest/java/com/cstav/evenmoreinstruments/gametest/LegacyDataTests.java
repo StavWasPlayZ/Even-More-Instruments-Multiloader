@@ -321,20 +321,60 @@ public class LegacyDataTests {
         helper.succeed();
     }
 
-    @GameTest
-    public void fabricOtherModsInstrumentLooperLinkIsRead(final GameTestHelper helper) {
+    /**
+     * Loads a barrel, standing in for another mod's block instrument, with {@code oldData} merged in,
+     * and checks the old looper link moved into its attachment and the old data isn't saved again
+     * @param oldLocation The root key {@code oldData} keeps the link under
+     */
+    private static void checkOtherModsLinkMoved(GameTestHelper helper, String oldLocation, String oldData) {
         final BlockPos looperPos = helper.absolutePos(LOOPER);
-        // Any block entity stands in for another mod's block instrument
-        final BlockEntity loaded = loadInstrument(helper, Blocks.BARREL,
-            "{evenmoreinstruments: " + legacyLinkTag(looperPos) + "}");
+        final BlockEntity loaded = loadInstrument(helper, Blocks.BARREL, oldData);
 
         check(BlockLooperLinks.getLooperLink(loaded).equals(Optional.of(new LooperLink(looperPos))),
-            "old looper link not moved into the attachment");
+            "old looper link not moved into the attachment: " + BlockLooperLinks.getLooperLink(loaded));
 
         final CompoundTag resaved = loaded.saveWithFullMetadata(helper.getLevel().registryAccess());
-        check(!resaved.contains(EMIMain.MODID), "old mod tag saved again: " + resaved);
+        check(!resaved.contains(oldLocation), "old data saved again: " + resaved);
         check(resaved.getCompoundOrEmpty("fabric:attachments").contains(EMIMain.loc("looper_link").toString()),
             "looper link not saved in its attachment: " + resaved);
+        helper.succeed();
+    }
+
+    @GameTest
+    public void fabricOtherModsInstrumentLooperLinkIsRead(final GameTestHelper helper) {
+        checkOtherModsLinkMoved(helper, LegacyBlockEntityData.FABRIC_TAG,
+            "{evenmoreinstruments: " + legacyLinkTag(helper.absolutePos(LOOPER)) + "}");
+    }
+
+    @GameTest
+    public void neoForgePortOtherModsInstrumentLooperLinkIsRead(final GameTestHelper helper) {
+        checkOtherModsLinkMoved(helper, LegacyBlockEntityData.NEOFORGE_DATA_TAG,
+            "{NeoForgeData: {evenmoreinstruments: " + linkTag(helper.absolutePos(LOOPER)) + "}}");
+    }
+
+    @GameTest
+    public void forgeOtherModsInstrumentLooperLinkIsRead(final GameTestHelper helper) {
+        checkOtherModsLinkMoved(helper, LegacyBlockEntityData.FORGE_DATA_TAG,
+            "{ForgeData: {evenmoreinstruments: " + legacyLinkTag(helper.absolutePos(LOOPER)) + "}}");
+    }
+
+    @GameTest
+    public void neoForgeDonorOtherModsInstrumentLooperLinkIsRead(final GameTestHelper helper) {
+        checkOtherModsLinkMoved(helper, LegacyBlockEntityData.ATTACHMENTS_TAG,
+            "{\"neoforge:attachments\": {\"evenmoreinstruments:mod_tag\": " + linkTag(helper.absolutePos(LOOPER)) + "}}");
+    }
+
+    @GameTest
+    public void otherModsInstrumentLooperLinkIsNotOverwritten(final GameTestHelper helper) {
+        final BlockPos looperPos = helper.absolutePos(LOOPER);
+        final BlockPos oldLooperPos = looperPos.east();
+        final BlockEntity loaded = loadInstrument(helper, Blocks.BARREL, String.format(
+            "{\"fabric:attachments\": {\"%s\": {pos: [I; %d, %d, %d]}}, ForgeData: {evenmoreinstruments: %s}}",
+            EMIMain.loc("looper_link"), looperPos.getX(), looperPos.getY(), looperPos.getZ(), legacyLinkTag(oldLooperPos)
+        ));
+
+        check(BlockLooperLinks.getLooperLink(loaded).equals(Optional.of(new LooperLink(looperPos))),
+            "current looper link replaced by an old one: " + BlockLooperLinks.getLooperLink(loaded));
         helper.succeed();
     }
 

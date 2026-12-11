@@ -436,10 +436,12 @@ EMI's untyped NBT "mod tag" storage was replaced with typed, codec-backed data (
   (port), `ForgeData` (Forge 1.20.1, NeoForge donor), the NeoForge donor's `evenmoreinstruments:mod_tag`
   attachment; `{X, Y, Z}` positions too. NeoForge keeps saving its persistent data by itself, so EMI removes its
   old keys from it as the block entity loads (`IModDataHelper.dropLegacyData`); vanilla drops Fabric's unknown root
-  keys on the next save. Other mods' block entities can only be reached by a mixin: Fabric keeps a load-only
-  `LegacyLooperLinkInjector` (after Fabric reads attachments, which replaces them); on NeoForge, the donor's
-  attachment on other mods' block entities was already dropped by the port, and the port's `NeoForgeData`
-  layout was never released, so no hook is added there.
+  keys on the next save. Other mods' block entities can only be reached by a mixin: the common, load-only
+  `LegacyLooperLinkInjector` runs on both loaders at the return of `BlockEntity.loadWithComponents`, after the
+  loader reads attachments (which would replace the link), and reads every old location, so Forge 1.20.1 and
+  NeoForge worlds keep other mods' links too. It skips EMI's own block entities, which read theirs themselves.
+  NeoForge doesn't keep `ForgeData` (an unknown root key) or the donor's unregistered `mod_tag` attachment: it
+  logs an error for the attachment and skips it, so both are gone after the next save.
 - **A looper saved before records existed** (its footage under `channel` etc.) keeps that footage as
   `LegacyChannel` at its root until a writable record is inserted, which burns it as before.
 - **Recording state is not saved** (decision): it is session state, cleared on quit and respawn, so old data is
