@@ -166,9 +166,11 @@ public final class LooperChannel {
 
     private void appendNote(final RecordedNote note) {
         notes.add(note);
+
         if (notesByTick != null) {
             notesByTick.computeIfAbsent(note.timestamp(), (_) -> new ArrayList<>()).add(note);
         }
+
         dirty = true;
     }
 
