@@ -191,7 +191,7 @@ public class RecordCommandTests {
         check(!channel.writable() && channel.repeatTick().equals(Optional.of(61))
             && channel.instrumentId().equals(Optional.of(EMIMain.loc("violin"))), "old generated record's fields not read: " + channel);
         check(channel.notes().equals(List.of(
-            new RecordedNote(-3, .53f, 12, Optional.of(WritableNoteType.REGULAR), 0, EMIMain.loc("keyboard"), Optional.empty()),
+            new RecordedNote(-3, .53f, 12, Optional.of(WritableNoteType.TAPPED), 0, EMIMain.loc("keyboard"), Optional.empty()),
             new RecordedNote(2, .7f, 20, Optional.of(WritableNoteType.HELD), 7, EMIMain.loc("violin_full"), Optional.of(HeldSoundPhase.ATTACK))
         )), "old generated record's notes not read: " + channel.notes());
         helper.succeed();
@@ -202,7 +202,7 @@ public class RecordCommandTests {
         final ServerPlayer player = player(helper, 1, 1);
         final ItemStack record = new ItemStack(ModItems.RECORD_WRITABLE.get());
         record.set(ModDataComponents.CHANNEL.get(), new RecordChannel(false, Optional.of(EMIMain.loc("violin")), Optional.of(61), List.of(
-            new RecordedNote(-3, .53f, 12, Optional.of(WritableNoteType.REGULAR), 0, EMIMain.loc("keyboard"), Optional.empty()),
+            new RecordedNote(-3, .53f, 12, Optional.of(WritableNoteType.TAPPED), 0, EMIMain.loc("keyboard"), Optional.empty()),
             new RecordedNote(2, .7f, 20, Optional.of(WritableNoteType.HELD), 7, EMIMain.loc("violin_full"), Optional.of(HeldSoundPhase.ATTACK))
         )));
         hold(player, record);
@@ -211,10 +211,12 @@ public class RecordCommandTests {
         final JsonObject saved = JsonParser.parseString(Files.readString(generatedRecordFile(helper, "file_format"))).getAsJsonObject();
         run(player, "emirecord remove gametest:file_format");
 
-        check(saved.equals(JsonParser.parseString(OLD_GENERATED_RECORD)), "record file format changed: " + saved);
-        // JsonElement#equals takes 0 and false, 1 and 1.0 alike
-        check(saved.getAsJsonPrimitive(EMIRecordItem.WRITABLE_TAG).isNumber()
-            && saved.get(EMIRecordItem.WRITABLE_TAG).getAsString().equals("0"), "Writable not saved as 0");
+        // The old file's format, with Writable written as a boolean and the tapped note as TAPPED
+        final JsonObject expected = JsonParser.parseString(OLD_GENERATED_RECORD).getAsJsonObject();
+        expected.addProperty(EMIRecordItem.WRITABLE_TAG, false);
+        expected.getAsJsonArray(EMIRecordItem.NOTES_TAG).get(0).getAsJsonObject().addProperty(EMIRecordItem.NOTE_TYPE, "TAPPED");
+        check(saved.equals(expected), "record file format changed: " + saved);
+        check(saved.getAsJsonPrimitive(EMIRecordItem.WRITABLE_TAG).isBoolean(), "Writable not saved as a boolean");
         check(saved.getAsJsonPrimitive(EMIRecordItem.REPEAT_TICK_TAG).getAsString().equals("61"), "RepeatTick not saved as an int");
 
         logout(player);

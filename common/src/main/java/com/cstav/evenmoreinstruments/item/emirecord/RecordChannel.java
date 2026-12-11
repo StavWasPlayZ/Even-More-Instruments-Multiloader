@@ -2,19 +2,13 @@ package com.cstav.evenmoreinstruments.item.emirecord;
 
 import com.cstav.evenmoreinstruments.block.blockentity.LooperChannel;
 import com.cstav.evenmoreinstruments.item.component.ModDataComponents;
-import com.mojang.datafixers.util.Pair;
-import com.mojang.logging.LogUtils;
 import com.mojang.serialization.Codec;
-import com.mojang.serialization.DataResult;
-import com.mojang.serialization.DynamicOps;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
-import org.slf4j.Logger;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -24,11 +18,9 @@ import static com.cstav.evenmoreinstruments.item.emirecord.EMIRecordItem.*;
  * A record's channel (footage): the notes a looper plays. Held by a record in {@link ModDataComponents#CHANNEL},
  * by burned records' files in {@link RecordRepository}, and changed through a looper's {@link LooperChannel}.
  * <p>
- * {@link #CODEC} is the one format of all of them, NBT and JSON alike, and the untyped compound EMI saved before:
- * {@code {Writable: 0b, InstrumentId: "ns:id", RepeatTick: 236, Notes: [...]}}. {@code Writable} is a byte,
- * which JSON holds as {@code 0}/{@code 1}. Absent keys stay absent; {@code Notes} is left out when empty.
- * It reads leniently, as records sit in players' inventories: a note or value it can't read is skipped
- * with a warning, instead of losing the record.
+ * {@link #CODEC} is the one format of all of them, NBT and JSON alike:
+ * {@code {Writable: false, InstrumentId: "ns:id", RepeatTick: 236, Notes: [...]}}. Absent keys stay absent; {@code Notes} is left out when empty.
+ * A value it can't read counts as absent, so the rest of the record still loads.
  *
  * @param writable Whether a looper may still record into it
  * @param instrumentId The instrument it was recorded with; set by its first note
@@ -37,7 +29,6 @@ import static com.cstav.evenmoreinstruments.item.emirecord.EMIRecordItem.*;
  */
 public record RecordChannel(boolean writable, Optional<Identifier> instrumentId, Optional<Integer> repeatTick,
                             List<RecordedNote> notes) {
-    private static final Logger LOGGER = LogUtils.getLogger();
 
     /**
      * A writable record's channel before anything was recorded into it
@@ -48,25 +39,30 @@ public record RecordChannel(boolean writable, Optional<Identifier> instrumentId,
         notes = List.copyOf(notes);
     }
 
-    /**
-     * {@code Writable} as EMI always saved it: a byte
-     */
-    private static final Codec<Boolean> BYTE_BOOL = Codec.BYTE.xmap((b) -> b != 0, (b) -> (byte) (b ? 1 : 0));
+    // Writes a boolean; also reads 0/1, as JSON record files may hold it
+    private static final Codec<Boolean> WRITABLE_CODEC = Codec.withAlternative(
+        Codec.BOOL, Codec.INT.xmap((value) -> value != 0, (value) -> value ? 1 : 0)
+    );
 
     @SuppressWarnings("DataFlowIssue")
     public static final Codec<RecordChannel> CODEC = RecordCodecBuilder.create((instance) -> instance.group(
-        BYTE_BOOL.lenientOptionalFieldOf(WRITABLE_TAG)
+        // Writable: absent or unreadable means not writable
+        WRITABLE_CODEC.lenientOptionalFieldOf(WRITABLE_TAG)
             .xmap((writable) -> writable.orElse(false), Optional::of)
             .forGetter(RecordChannel::writable),
+        // InstrumentId: absent until the first note is recorded
         Identifier.CODEC.lenientOptionalFieldOf(INSTRUMENT_ID_TAG)
             .forGetter(RecordChannel::instrumentId),
+        // RepeatTick: absent until recording stops
         Codec.INT.lenientOptionalFieldOf(REPEAT_TICK_TAG)
             .forGetter(RecordChannel::repeatTick),
-        lenientNotes()
+        // Notes: left out when empty
+        RecordedNote.CODEC.listOf()
             .lenientOptionalFieldOf(NOTES_TAG, List.of())
             .forGetter(RecordChannel::notes)
     ).apply(instance, RecordChannel::new));
 
+    // The same fields over the network
     public static final StreamCodec<FriendlyByteBuf, RecordChannel> STREAM_CODEC = StreamCodec.composite(
         ByteBufCodecs.BOOL, RecordChannel::writable,
         ByteBufCodecs.optional(Identifier.STREAM_CODEC), RecordChannel::instrumentId,
@@ -74,32 +70,6 @@ public record RecordChannel(boolean writable, Optional<Identifier> instrumentId,
         RecordedNote.STREAM_CODEC.apply(ByteBufCodecs.list()), RecordChannel::notes,
         RecordChannel::new
     );
-
-    /**
-     * A list of notes that skips the notes it can't read, logging them, and writes all of them
-     */
-    private static Codec<List<RecordedNote>> lenientNotes() {
-        final Codec<List<RecordedNote>> strict = RecordedNote.CODEC.listOf();
-
-        return new Codec<>() {
-            @Override
-            public <T> DataResult<Pair<List<RecordedNote>, T>> decode(final DynamicOps<T> ops, final T input) {
-                return ops.getList(input).map((elements) -> {
-                    final List<RecordedNote> result = new ArrayList<>();
-                    elements.accept((element) -> RecordedNote.CODEC.parse(ops, element)
-                        .resultOrPartial((error) -> LOGGER.warn("Skipped a record note EMI can't read: {}", error))
-                        .ifPresent(result::add)
-                    );
-                    return Pair.of(result, ops.empty());
-                });
-            }
-
-            @Override
-            public <T> DataResult<T> encode(final List<RecordedNote> input, final DynamicOps<T> ops, final T prefix) {
-                return strict.encode(input, ops, prefix);
-            }
-        };
-    }
 
 
     public boolean hasFootage() {

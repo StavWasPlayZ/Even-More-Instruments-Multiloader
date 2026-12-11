@@ -18,7 +18,7 @@ This branch targets Minecraft 1.21.11, on Fabric and NeoForge. The game runs on 
 
 ```sh
 ./gradlew build                                   # all modules + unit tests (common/src/test, JUnit 5)
-./gradlew :common:test --tests '*LooperUtilTest'  # single test class
+./gradlew :common:test --tests '*LegacyLooperMigrationTest'  # single test class
 ./gradlew :fabric:runGametest                     # headless Fabric GameTests (fabric/src/gametest)
 ./gradlew :fabric:runClient / :neoforge:runClient # dev clients
 ./gradlew :fabric:runServer / :neoforge:runServer # dev servers (start them with nogui, see tools/test-driver)

@@ -21,7 +21,7 @@ class RecordChannelTest {
     private static final Identifier KEYBOARD = Identifier.fromNamespaceAndPath("evenmoreinstruments", "keyboard");
 
     private static final RecordChannel RECORDED = new RecordChannel(false, Optional.of(KEYBOARD), Optional.of(30), List.of(
-        new RecordedNote(2, .53f, 0, Optional.of(WritableNoteType.REGULAR), 4, KEYBOARD, Optional.empty()),
+        new RecordedNote(2, .53f, 0, Optional.of(WritableNoteType.TAPPED), 4, KEYBOARD, Optional.empty()),
         new RecordedNote(-1, 1, 3, Optional.of(WritableNoteType.HELD), 0, KEYBOARD, Optional.of(HeldSoundPhase.ATTACK)),
         new RecordedNote(0, 1, 5, Optional.empty(), 1, KEYBOARD, Optional.empty())
     ));
@@ -70,7 +70,11 @@ class RecordChannelTest {
 
     @Test
     void savesTheUntypedShape() {
-        assertEquals(untypedRecorded(), RecordChannel.CODEC.encodeStart(NbtOps.INSTANCE, RECORDED).getOrThrow());
+        // The same shape, with tapped notes saved as TAPPED
+        final CompoundTag expected = untypedRecorded();
+        expected.getListOrEmpty(NOTES_TAG).getCompoundOrEmpty(0).putString(NOTE_TYPE, "TAPPED");
+
+        assertEquals(expected, RecordChannel.CODEC.encodeStart(NbtOps.INSTANCE, RECORDED).getOrThrow());
     }
 
     @Test
@@ -96,23 +100,13 @@ class RecordChannelTest {
     }
 
     @Test
-    void unreadableNotesAreSkipped() {
-        final CompoundTag tag = untypedRecorded();
-        final ListTag notes = tag.getListOrEmpty(NOTES_TAG);
-        notes.getCompoundOrEmpty(0).remove(SOUND_TYPE_TAG);
-        notes.getCompoundOrEmpty(1).putString(SOUND_TYPE_TAG, "Not A Location");
-
-        assertEquals(List.of(RECORDED.notes().get(2)), decode(tag).notes());
-    }
-
-    @Test
     void unknownNoteTypeReadsAsAbsent() {
         final CompoundTag tag = untypedRecorded();
         tag.getListOrEmpty(NOTES_TAG).getCompoundOrEmpty(0).putString(NOTE_TYPE, "WHISTLED");
 
         final RecordedNote note = decode(tag).notes().getFirst();
         assertEquals(Optional.empty(), note.noteType());
-        assertEquals(WritableNoteType.REGULAR, note.type());
+        assertEquals(WritableNoteType.TAPPED, note.type());
     }
 
     @Test
