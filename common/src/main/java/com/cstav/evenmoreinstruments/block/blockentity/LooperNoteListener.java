@@ -1,6 +1,6 @@
 package com.cstav.evenmoreinstruments.block.blockentity;
 
-import com.cstav.evenmoreinstruments.util.LooperUtil;
+import com.cstav.evenmoreinstruments.util.looper.LooperUtil;
 import com.cstav.genshinstrument.event.HeldNoteSoundPlayedEvent;
 import com.cstav.genshinstrument.event.HeldNoteSoundPlayedEvent.HeldNoteSoundPlayedEventArgs;
 import com.cstav.genshinstrument.event.InstrumentPlayedEvent.InstrumentPlayedEventArgs;

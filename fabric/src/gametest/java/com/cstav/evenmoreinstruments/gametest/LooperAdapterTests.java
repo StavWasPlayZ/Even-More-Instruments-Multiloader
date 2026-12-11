@@ -3,15 +3,17 @@ package com.cstav.evenmoreinstruments.gametest;
 import com.cstav.evenmoreinstruments.EMIMain;
 import com.cstav.evenmoreinstruments.block.ModBlocks;
 import com.cstav.evenmoreinstruments.block.blockentity.LooperBlockEntity;
+import com.cstav.evenmoreinstruments.block.blockentity.ModInstrumentBlockEntity;
 import com.cstav.evenmoreinstruments.block.partial.DoubleInstrumentBlock;
 import com.cstav.evenmoreinstruments.block.partial.DoubleInstrumentBlock.BlockPart;
 import com.cstav.evenmoreinstruments.item.ModItems;
 import com.cstav.evenmoreinstruments.item.component.ModDataComponents;
 import com.cstav.evenmoreinstruments.item.emirecord.EMIRecordItem;
 import com.cstav.evenmoreinstruments.networking.packet.LooperRecordStatePacket;
-import com.cstav.evenmoreinstruments.platform.Services;
+import com.cstav.evenmoreinstruments.networking.packet.SyncLooperLinkPacket;
 import com.cstav.evenmoreinstruments.sound.ModSounds;
-import com.cstav.evenmoreinstruments.util.LooperUtil;
+import com.cstav.evenmoreinstruments.util.looper.BlockLooperLinks;
+import com.cstav.evenmoreinstruments.util.looper.LooperUtil;
 import com.cstav.genshinstrument.networking.packet.instrument.NoteSoundMetadata;
 import com.cstav.genshinstrument.networking.packet.instrument.util.NoteSoundPacketUtil;
 import com.cstav.genshinstrument.util.InstrumentEntityData;
@@ -21,8 +23,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -82,7 +83,7 @@ public class LooperAdapterTests {
             .thenIdle(5)
             .thenExecute(() -> pairKoto(helper, player, clickedHalf))
             .thenWaitUntil(awaitKotoUpdates(helper, player,
-                tag -> LooperUtil.isSameBlock(LooperUtil.looperTag(tag), looperPos), "the looper tag"))
+                (link) -> link.equals(Optional.of(looperPos)), "the looper link"))
             .thenExecute(() -> logout(player))
             .thenSucceed();
     }
@@ -97,19 +98,18 @@ public class LooperAdapterTests {
     }
 
     /**
-     * Drains the player's packets until it got block entity updates for both koto halves whose EMI tag passes
-     * {@code tagCheck}. Block updates go out with a later chunk broadcast.
+     * Drains the player's packets until it got looper links for both koto halves that pass {@code linkCheck}
      */
     private static Runnable awaitKotoUpdates(final GameTestHelper helper, final ServerPlayer player,
-                                             final Predicate<CompoundTag> tagCheck, final String what) {
+                                             final Predicate<Optional<BlockPos>> linkCheck, final String what) {
         final Set<BlockPos> expected = Set.of(helper.absolutePos(KOTO_LEFT), helper.absolutePos(KOTO_RIGHT));
         final Set<BlockPos> synced = new HashSet<>();
 
         return () -> {
-            for (final Packet<?> packet : drainSentPackets(player)) {
-                if ((packet instanceof ClientboundBlockEntityDataPacket update) && (update.getTag() != null)
-                        && tagCheck.test(update.getTag().getCompoundOrEmpty(EMIMain.MODID))) {
-                    synced.add(update.getPos());
+            for (final FriendlyByteBuf payload : drainPayloads(player, SyncLooperLinkPacket.class)) {
+                final BlockPos pos = payload.readBlockPos();
+                if (linkCheck.test(payload.readOptional((buf) -> buf.readBlockPos()))) {
+                    synced.add(pos);
                 }
             }
             check(synced.equals(expected), "expected " + what + " sent for both koto halves, got " + synced);
@@ -136,7 +136,7 @@ public class LooperAdapterTests {
 
         final BlockPos looperPos = helper.absolutePos(LOOPER);
         for (final BlockPos half : List.of(KOTO_LEFT, KOTO_RIGHT)) {
-            check(LooperUtil.isSameBlock(LooperUtil.looperTag(helper.getBlockEntity(half, BlockEntity.class)), looperPos),
+            check(BlockLooperLinks.getLooperLink(helper.getBlockEntity(half, BlockEntity.class)).filter((link) -> link.isAt(looperPos)).isPresent(),
                 "koto half at " + half + " not paired to the looper");
         }
 
@@ -181,7 +181,7 @@ public class LooperAdapterTests {
             .thenIdle(5)
             .thenExecute(() -> pairKoto(helper, player, KOTO_LEFT))
             .thenWaitUntil(awaitKotoUpdates(helper, bystander,
-                tag -> LooperUtil.isSameBlock(LooperUtil.looperTag(tag), looperPos), "the looper tag"))
+                (link) -> link.equals(Optional.of(looperPos)), "the looper link"))
             .thenExecute(() -> {
                 logout(player);
                 logout(bystander);
@@ -274,7 +274,7 @@ public class LooperAdapterTests {
             .thenIdle(5)
             .thenExecute(() -> lbe[0] = pairKoto(helper, player, KOTO_LEFT))
             .thenWaitUntil(awaitKotoUpdates(helper, player,
-                tag -> LooperUtil.isSameBlock(LooperUtil.looperTag(tag), looperPos), "the looper tag"))
+                (link) -> link.equals(Optional.of(looperPos)), "the looper link"))
             .thenExecute(() -> {
                 InstrumentEntityData.setOpen(player, openedHalf);
 
@@ -289,28 +289,28 @@ public class LooperAdapterTests {
 
                 for (final BlockPos half : List.of(KOTO_LEFT, KOTO_RIGHT)) {
                     final BlockEntity koto = helper.getBlockEntity(half, BlockEntity.class);
-                    check(!LooperUtil.hasLooperTag(koto), "koto half at " + half + " still paired after recording");
-                    check(Services.modData().readModTag(koto).isEmpty(),
-                        "koto half at " + half + " kept mod data: " + Services.modData().readModTag(koto));
+                    check(!BlockLooperLinks.hasLooperLink(koto), "koto half at " + half + " still paired after recording");
+                    check(koto.saveWithoutMetadata(helper.getLevel().registryAccess()).getIntArray(ModInstrumentBlockEntity.LOOPER_POS_TAG).isEmpty(),
+                        "koto half at " + half + " still saves a looper link");
                 }
             })
-            .thenWaitUntil(awaitKotoUpdates(helper, player, CompoundTag::isEmpty, "the removal"))
+            .thenWaitUntil(awaitKotoUpdates(helper, player, Optional::isEmpty, "the removal"))
             .thenExecute(() -> logout(player))
             .thenSucceed();
     }
 
     @GameTest
-    public void loneDoubleBlockHalfDropsItsStaleLooperTag(final GameTestHelper helper) {
+    public void loneDoubleBlockHalfDropsItsStaleLooperLink(final GameTestHelper helper) {
         helper.setBlock(KOTO_LEFT, ModBlocks.KOTO.get().defaultBlockState()
             .setValue(DoubleInstrumentBlock.FACING, Direction.NORTH)
             .setValue(DoubleInstrumentBlock.PART, BlockPart.LEFT));
 
         // Paired to a looper that is gone
         final BlockEntity koto = helper.getBlockEntity(KOTO_LEFT, BlockEntity.class);
-        LooperUtil.createLooperTag(koto, helper.absolutePos(LOOPER));
+        BlockLooperLinks.createLooperLink(koto, helper.absolutePos(LOOPER));
 
         check(LooperUtil.getFromBlockInstrument(helper.getLevel(), koto) == null, "found a looper that is gone");
-        check(!LooperUtil.hasLooperTag(koto), "stale looper tag kept");
+        check(!BlockLooperLinks.hasLooperLink(koto), "stale looper link kept");
         helper.succeed();
     }
 

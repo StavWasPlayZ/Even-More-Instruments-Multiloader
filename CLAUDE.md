@@ -47,31 +47,37 @@ world in `fabric/build/gametest/` is reused between runs; tests that change shar
 - **Architectury everywhere:** `DeferredRegister`/`RegistrySupplier` registries, `PlayerEvent`,
   `CommandRegistrationEvent`, `ReloadListenerRegistry`, `ClientGuiEvent`, `KeyMappingRegistry`. Architectury (19 on
   1.21.11) finds NeoForge's mod bus itself (no `EventBuses`). Key mapping categories are registered per loader.
-- **Two platform seams** (`platform/Services`, loaded with `ServiceLoader`): `IModDataHelper` (a mod NBT tag on
-  players and block entities) and `ICreativeTabHelper`. NeoForge backs mod data with `getPersistentData()`
-  (saved under `NeoForgeData`; `loadLegacyData` reads Forge's `ForgeData` and the NeoForge donor's attachment);
-  Fabric with the `EntityNBTInjector` / `BlockEntityNBTInjector` mixins, which must copy NBT on save and load.
+- **Two platform seams** (`platform/Services`, loaded with `ServiceLoader`): `IModDataHelper` (typed data on
+  block entities and players EMI doesn't own) and `ICreativeTabHelper`. Both loaders back mod data with their
+  data attachments (`ModAttachments` in each loader module): `evenmoreinstruments:looper_link` (persistent) on
+  other mods' block instruments and `evenmoreinstruments:recording_looper` (session only) on players. EMI's own
+  block entities keep their data in plain fields. Data saved before 6.2 (Fabric's root `evenmoreinstruments`
+  key, NeoForge's `NeoForgeData`, Forge's `ForgeData`, the NeoForge donor's attachment) is read once on load
+  through `LegacyBlockEntityData`; the common `LegacyLooperLinkInjector` does it for other mods' block entities
+  on both loaders.
 - **NeoForge hooks without NeoForge mixins:** common classes declare NeoForge-signature methods
   (`getMaxStackSize(ItemStack)`, `canConnectRedstone(...)`). They override `IItemExtension`/`IBlockExtension`
   defaults on NeoForge, and Fabric mixins call the same methods. Access goes through the access widener
   (`evenmoreinstruments.accesswidener`) / AT instead of invoker mixins. NeoForge's mixins are the ones shared
   with Fabric from common: the parrot-dances-to-looper one, and the save-compatibility ones in
-  `mixins/required` (`LegacyItemDataInjector`, `LegacyGameRuleInjector`); `neoforge.mods.toml` lists both
-  configs. Mixins only fire events or call one method.
+  `mixins/required` (`LegacyItemDataInjector`, `LegacyGameRuleInjector`, `LegacyLooperLinkInjector`);
+  `neoforge.mods.toml` lists both configs. Mixins only fire events or call one method.
 - **Item data is data components** (`item/component/ModDataComponents`, ids shared with the 1.21.1 donors).
   Items saved on 1.20.1 arrive with EMI's old NBT in `minecraft:custom_data`; `LegacyItemData` moves it into
   the components when the stack loads (`LegacyItemDataInjector` on the `ItemStack` constructor, calling
   `ILegacyDataItem`; vanilla's `verifyComponentsAfterLoad` is gone since 1.21.5), or only reads it for instruments, which
   may be any mod's items. Old `{X, Y, Z}` block positions are read through `CommonUtil.readBlockPos`.
 - **The looper** is most of EMI's logic:
-  - `LooperBlockEntity` stores the inserted record and its ticks in its mod tag (`getLooperData()`). The
+  - `LooperBlockEntity` saves the inserted record (`Record`), `Ticks` and `Recording` at its root. The
     channel (notes, `InstrumentId`, `Writable`, `RepeatTick`) lives on the record and is read and written
     through `LooperChannel`, a live view over a copy of the record's `channel` component that writes every
     change back to the record and indexes notes by tick: change notes only through it. The game's data fixers
     never see that record, so it is saved with `RecordDataVersion`, and `readRecord` fixes it up from that
     version (1.21.1's when missing, 1.20.1's for the old item format).
-  - A record is written by a player whose instrument is paired to the looper (`LooperUtil`, the looper tag on
-    the instrument). The player's recording state lives in `LooperRecordEntityData`.
+  - A record is written by a player whose instrument is paired to the looper (`util/looper`: `ItemLooperLinks`,
+    `BlockLooperLinks`, `LooperUtil`; a `LooperLink` in the instrument item's `looper_tag` component, an EMI
+    block instrument's `LooperPos`, or another mod's block entity's attachment). Block links reach clients with the chunk (EMI's own) and through
+    `SyncLooperLinkPacket`. The player's recording state lives in `LooperRecordEntityData`.
   - `LooperRecordStateUtil` starts and stops recording. `LooperNoteListener` writes notes, capped by the
     `evenmoreinstruments:looper_max_notes` game rule (`evenmoreinstruments_looperMaxNotes` before 1.21.11;
     `LegacyGameRuleInjector` carries an old world's value over).
