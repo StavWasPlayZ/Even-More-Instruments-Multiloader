@@ -14,6 +14,10 @@ import com.google.gson.JsonParser;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.serialization.DataResult;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.commands.ExecutionCommandSource;
+import net.minecraft.commands.ParseContext;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
@@ -38,7 +42,7 @@ import java.util.Optional;
 import static com.cstav.evenmoreinstruments.gametest.EMIGameTestUtil.*;
 
 /**
- * {@code /emirecord}, run through the server's command dispatcher as an operator.
+ * {@code /emirecord}, run through the server's command tree as an operator.
  */
 @SuppressWarnings("unused")
 public class RecordCommandTests {
@@ -53,11 +57,20 @@ public class RecordCommandTests {
 
     //#region Helpers
 
+    /**
+     * Runs {@code command} at once, throwing its error as the dispatcher did before 26.4: since 26.4 the
+     * server keeps only the parsed command tree ({@link Commands#parseBox}), and running a command through
+     * {@link Commands#performPrefixedCommand} only reports errors to the source.
+     */
     private static void run(final ServerPlayer player, final String command) throws CommandSyntaxException {
+        final CommandSourceStack source = player.createCommandSourceStack()
+            .withPermission(LevelBasedPermissionSet.GAMEMASTER).withSuppressedOutput();
+
         //noinspection resource
-        player.level().getServer().getCommands().getDispatcher().execute(
-            command, player.createCommandSourceStack().withPermission(LevelBasedPermissionSet.GAMEMASTER).withSuppressedOutput()
-        );
+        player.level().getServer().getCommands().parseBox()
+            .parse(command, ParseContext.of(source))
+            .unpack()
+            .executeAll(source, ExecutionCommandSource.resultConsumer());
     }
 
     /**
