@@ -38,8 +38,12 @@ public class CommonUtil {
      * @return The position under {@code key} if there is one.
      */
     public static Optional<BlockPos> readBlockPos(final CompoundTag parent, final String key) {
-        if (parent.get(key) instanceof CompoundTag legacy)
-            return Optional.of(new BlockPos(legacy.getIntOr("X", 0), legacy.getIntOr("Y", 0), legacy.getIntOr("Z", 0)));
+        if (parent.get(key) instanceof CompoundTag legacy) {
+            return Optional.of(new BlockPos(legacy.getIntOr("X", 0),
+                legacy.getIntOr("Y", 0),
+                legacy.getIntOr("Z", 0))
+            );
+        }
 
         return parent.read(key, BlockPos.CODEC);
     }

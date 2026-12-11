@@ -150,7 +150,7 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
             getLooperData().put(RECORD_TAG, ItemStack.CODEC.encodeStart(
                 registryAccess().createSerializationContext(NbtOps.INSTANCE), recordIn
             ).getOrThrow());
-            // The record is saved outside of the item stacks the game's data fixers see
+            // The record is saved outside the item stacks the game's data fixers see
             getLooperData().putInt(RECORD_DATA_VERSION_TAG, currentDataVersion());
         }
 
@@ -468,7 +468,6 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
         return newState;
     }
 
-    @SuppressWarnings("DataFlowIssue")
     private void notifyHeldNotesPhase(final HeldSoundPhase phase) {
         cachedHeldNotes.forEach((bi) ->
             HeldNoteSoundPacketUtil.sendPlayNotePackets(
@@ -574,7 +573,6 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
 
         final HeldSoundPhase phase = HeldSoundPhase.valueOf(noteTag.getStringOr(HELD_PHASE, ""));
 
-        //noinspection DataFlowIssue
         HeldNoteSoundPacketUtil.sendPlayNotePackets(
             level, sound,
             meta, phase, looperInitiatorID

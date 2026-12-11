@@ -5,6 +5,7 @@ import com.cstav.evenmoreinstruments.block.ModBlocks;
 import dev.architectury.registry.registries.DeferredRegister;
 import dev.architectury.registry.registries.RegistrySupplier;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 
@@ -15,6 +16,12 @@ public class ModBlockEntities {
 
     private static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITIES =
         DeferredRegister.create(EMIMain.MODID, Registries.BLOCK_ENTITY_TYPE);
+
+    public static final Set<Block> INSTRUMENT_BLOCKS = Set.of(
+        ModBlocks.KEYBOARD.get(),
+        ModBlocks.KEYBOARD_STAND.get(),
+        ModBlocks.KOTO.get()
+    );
 
     public static void load() {
         BLOCK_ENTITIES.register();
@@ -31,7 +38,7 @@ public class ModBlockEntities {
     public static final RegistrySupplier<BlockEntityType<ModInstrumentBlockEntity>> INSTRUMENT_BE = register("instrument_be", () ->
         new BlockEntityType<>(
             ModInstrumentBlockEntity::new,
-            Set.of(ModBlocks.KEYBOARD.get(), ModBlocks.KEYBOARD_STAND.get(), ModBlocks.KOTO.get())
+            INSTRUMENT_BLOCKS
         )
     );
 

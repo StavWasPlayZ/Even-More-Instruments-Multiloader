@@ -54,7 +54,10 @@ public final class ModGameRules {
         if (gameRules.isEmpty())
             return levelData;
 
-        final Optional<String> legacyValue = gameRules.get().get(LEGACY_LOOPER_MAX_NOTES).asString().result();
+        final Optional<String> legacyValue = gameRules.get()
+            .get(LEGACY_LOOPER_MAX_NOTES)
+            .asString()
+            .result();
         if (legacyValue.isEmpty())
             return levelData;
 

@@ -68,8 +68,9 @@ public abstract class DoubleInstrumentBlock extends AbstractInstrumentBlock impl
             return;
 
         pLevel.setBlock(sideBlock,
-            Blocks.AIR.defaultBlockState()
-            , 1|2|4);
+            Blocks.AIR.defaultBlockState(),
+            1|2|4
+        );
         pLevel.updateNeighborsAt(pPos, Blocks.AIR);
         pState.updateNeighbourShapes(pLevel, pPos, 1|2|4);
     }
