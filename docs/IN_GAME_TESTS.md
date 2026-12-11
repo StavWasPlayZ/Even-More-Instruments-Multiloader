@@ -476,7 +476,7 @@ PORT_TESTING section 3 rows applied to 26.4 (see `MIGRATION_PLAN.md`, "26.4 port
 | E3.10 held notes in the looper | PASS - nightwind horn ATTACK + HOLD from `block:x0y-60z0`, released; stopping L releases at once | PASS - same |
 | Data pack (format 104-129) | PASS - 34 recipes, 20 advancements, 4 loot tables, no `create/`; item and block tags match; record cloning in a crafter; no `Parsing error` | PASS - same |
 | E2.6 config (FCAP v6 on Fabric) | PASS - the options button rewrites `evenmore_instrument_configs.toml`, the value survives a restart, a deleted file is recreated with defaults; Mod Menu shows EMI 6.2 (no config screen, as before) | PASS - file updated |
-| `/emirecord` (single-player and dedicated server) | PASS - save, burn, remove, play; `burn` and `remove` suggest saved records; a non-op sees only `burn` and `save` is refused | FAIL - `remove` suggests nothing (Finding 1); the rest as Fabric |
+| `/emirecord` (single-player and dedicated server) | PASS - save, burn, remove, play; `burn` and `remove` suggest saved records; a non-op sees only `burn` and `save` is refused | FAIL - `remove` suggests nothing (Finding 1); the rest as Fabric. Re-run after `61bb498`: PASS - `remove` suggests saved records, single-player and dedicated server |
 | E5.1 save and reload | PASS - L keeps its record and plays after a client restart | PASS - L keeps its 2 recorded notes after a rejoin |
 | E6.1 dedicated server boots | PASS - `Done`, no `Parsing error` | PASS - same |
 | E7 Create | BLOCKED (no Create for 26.4); no `Parsing error`, no `create/` recipes | BLOCKED (same) |
@@ -486,12 +486,18 @@ Skipped (rows the port did not touch): E1 tabs and models, E2.2-E2.5, E2.7-E2.13
 E8. GameTests: 89 passed (run by the porter).
 
 Findings:
-1. **Open** (NeoForge only, NeoForge's merge). On NeoForge `/emirecord remove ` gets no record id suggestions, in
+1. **Fixed** (`61bb498`; NeoForge only, NeoForge's merge). On NeoForge `/emirecord remove ` gets no record id suggestions, in
    single-player and on a dedicated server; `burn` gets them and `remove <id>` works. NeoForge sends the command tree
    through `CommandHelper.mergeCommandNode`, which caches copied nodes in a map keyed by `CommandNode`. Brigadier's node
    equality ignores suggestions, and the suggestion tree gives every node the same placeholder command, so
-   `remove record` equals `save record` and gets its copy, which has no suggestions. Possible fix: name `remove`'s
-   argument differently from `save`'s.
+   `remove record` equals `save record` and gets its copy, which has no suggestions (checked against NeoForge
+   26.4.0.5-beta's `CommandHelper` and patched `SuggestionBox.toPacket`). `save`'s argument is now `name` (it takes
+   a new id; `burn` and `remove` keep `record`), so the two leaves differ. Re-run 2026-12-11 on NeoForge, world
+   `EMI Test 264` with a saved record: `suggest /emirecord remove ` and `burn ` list it, `save ` suggests nothing;
+   `save` (a channel-filled record in hand), `remove` and `burn` run with their usual messages, and a record saved
+   in the session shows in both lists and leaves them after `remove`. Dedicated server (`nogui`): `remove ` and
+   `burn ` list the server's saved record. Fabric: the same lines, unchanged. GameTests: 89 passed. 26.3 is not
+   affected: its NeoForge merges the server's own nodes, whose commands (`saveRecord`, `removeRecord`) differ.
 
 ### Findings from the agentic run
 

@@ -518,6 +518,10 @@ and keeps the open range like GI: bump both once Architectury ships a fix.
   the server's start (`Invalid suggestion type`). `/emirecord`'s record ids suggest through
   `SuggestionProviders.serverOnly`, with `SuggestionContext.suggestResource` (was
   `SharedSuggestionProvider.suggestResource`); permission levels moved to `CommandPermissionLevels`.
+  `save`'s argument is renamed `name` (decision, unattended): NeoForge's `CommandHelper.mergeCommandNode` caches
+  copies of the 26.4 suggestion tree by node equality, which ignores suggestions while every node shares one
+  placeholder command, so `remove`'s `record` leaf got `save`'s copy and lost its suggestions. Only `save`'s
+  usage hint changes.
 - **Game rules (26.4):** a rule's argument is a `SerializableArgument.ContextFree`: `looper_max_notes` takes
   `new IntegerArgument(MinMaxBounds.Bounds.any())` (any integer, as before).
 - **Registry lookups (26.4):** `ValueInput.lookup()` and `BlockEntity.getUpdateTag` use `HolderGetter.Provider`
