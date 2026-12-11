@@ -12,7 +12,8 @@ import com.cstav.evenmoreinstruments.item.emirecord.EMIRecordItem;
 import com.cstav.evenmoreinstruments.networking.packet.LooperRecordStatePacket;
 import com.cstav.evenmoreinstruments.networking.packet.SyncLooperLinkPacket;
 import com.cstav.evenmoreinstruments.sound.ModSounds;
-import com.cstav.evenmoreinstruments.util.LooperUtil;
+import com.cstav.evenmoreinstruments.util.looper.BlockLooperLinks;
+import com.cstav.evenmoreinstruments.util.looper.LooperUtil;
 import com.cstav.genshinstrument.networking.packet.instrument.NoteSoundMetadata;
 import com.cstav.genshinstrument.networking.packet.instrument.util.NoteSoundPacketUtil;
 import com.cstav.genshinstrument.util.InstrumentEntityData;
@@ -135,7 +136,7 @@ public class LooperAdapterTests {
 
         final BlockPos looperPos = helper.absolutePos(LOOPER);
         for (final BlockPos half : List.of(KOTO_LEFT, KOTO_RIGHT)) {
-            check(LooperUtil.getLooperLink(helper.getBlockEntity(half, BlockEntity.class)).filter((link) -> link.isAt(looperPos)).isPresent(),
+            check(BlockLooperLinks.getLooperLink(helper.getBlockEntity(half, BlockEntity.class)).filter((link) -> link.isAt(looperPos)).isPresent(),
                 "koto half at " + half + " not paired to the looper");
         }
 
@@ -288,7 +289,7 @@ public class LooperAdapterTests {
 
                 for (final BlockPos half : List.of(KOTO_LEFT, KOTO_RIGHT)) {
                     final BlockEntity koto = helper.getBlockEntity(half, BlockEntity.class);
-                    check(!LooperUtil.hasLooperLink(koto), "koto half at " + half + " still paired after recording");
+                    check(!BlockLooperLinks.hasLooperLink(koto), "koto half at " + half + " still paired after recording");
                     check(koto.saveWithoutMetadata(helper.getLevel().registryAccess()).getIntArray(ModInstrumentBlockEntity.LOOPER_POS_TAG).isEmpty(),
                         "koto half at " + half + " still saves a looper link");
                 }
@@ -306,10 +307,10 @@ public class LooperAdapterTests {
 
         // Paired to a looper that is gone
         final BlockEntity koto = helper.getBlockEntity(KOTO_LEFT, BlockEntity.class);
-        LooperUtil.createLooperLink(koto, helper.absolutePos(LOOPER));
+        BlockLooperLinks.createLooperLink(koto, helper.absolutePos(LOOPER));
 
         check(LooperUtil.getFromBlockInstrument(helper.getLevel(), koto) == null, "found a looper that is gone");
-        check(!LooperUtil.hasLooperLink(koto), "stale looper link kept");
+        check(!BlockLooperLinks.hasLooperLink(koto), "stale looper link kept");
         helper.succeed();
     }
 

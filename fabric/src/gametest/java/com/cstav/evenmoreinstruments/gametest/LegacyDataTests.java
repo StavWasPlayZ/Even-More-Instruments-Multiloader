@@ -10,7 +10,8 @@ import com.cstav.evenmoreinstruments.item.ModItems;
 import com.cstav.evenmoreinstruments.item.component.LegacyItemData;
 import com.cstav.evenmoreinstruments.item.component.ModDataComponents;
 import com.cstav.evenmoreinstruments.item.emirecord.EMIRecordItem;
-import com.cstav.evenmoreinstruments.util.LooperUtil;
+import com.cstav.evenmoreinstruments.util.looper.BlockLooperLinks;
+import com.cstav.evenmoreinstruments.util.looper.ItemLooperLinks;
 import com.cstav.evenmoreinstruments.util.migration.LegacyBlockEntityData;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.SharedConstants;
@@ -145,10 +146,10 @@ public class LegacyDataTests {
 
         final ItemStack guitar = fixedLegacyStack(helper, ModItems.GUITAR.get(), nbt);
 
-        check(LooperUtil.getLooperLink(guitar).equals(Optional.of(new LooperLink(looperPos))), "legacy looper link not read");
+        check(ItemLooperLinks.getLooperLink(guitar).equals(Optional.of(new LooperLink(looperPos))), "legacy looper link not read");
 
-        LooperUtil.remLooperLink(guitar);
-        check(!LooperUtil.hasLooperLink(guitar), "legacy looper link not removed");
+        ItemLooperLinks.remLooperLink(guitar);
+        check(!ItemLooperLinks.hasLooperLink(guitar), "legacy looper link not removed");
         check(!guitar.has(DataComponents.CUSTOM_DATA), "empty custom_data left behind");
         helper.succeed();
     }
@@ -192,7 +193,7 @@ public class LegacyDataTests {
         final ItemStack guitar = stack(helper,
             "{id: \"evenmoreinstruments:guitar\", count: 1, components: {\"evenmoreinstruments:looper_tag\": {pos: [I; 5, -60, -7]}}}");
 
-        check(LooperUtil.getLooperLink(guitar).equals(Optional.of(new LooperLink(looperPos))), "1.21.1 looper tag not read");
+        check(ItemLooperLinks.getLooperLink(guitar).equals(Optional.of(new LooperLink(looperPos))), "1.21.1 looper tag not read");
         check(saved(helper, guitar).getCompoundOrEmpty("components").getCompoundOrEmpty("evenmoreinstruments:looper_tag")
             .equals(parse("{pos: [I; 5, -60, -7]}")), "looper link not saved in the 1.21.1 shape: " + saved(helper, guitar));
         helper.succeed();
@@ -243,8 +244,8 @@ public class LegacyDataTests {
     }
 
     private static void checkMovedInstrumentLink(final GameTestHelper helper, final BlockEntity loaded, final BlockPos looperPos) {
-        check(LooperUtil.getLooperLink(loaded).equals(Optional.of(new LooperLink(looperPos))),
-            "old looper link not read: " + LooperUtil.getLooperLink(loaded));
+        check(BlockLooperLinks.getLooperLink(loaded).equals(Optional.of(new LooperLink(looperPos))),
+            "old looper link not read: " + BlockLooperLinks.getLooperLink(loaded));
 
         final CompoundTag resaved = loaded.saveWithFullMetadata(helper.getLevel().registryAccess());
         check(resaved.read(ModInstrumentBlockEntity.LOOPER_POS_TAG, BlockPos.CODEC).equals(Optional.of(looperPos)),
@@ -309,7 +310,7 @@ public class LegacyDataTests {
         final BlockEntity loaded = loadInstrument(helper, Blocks.BARREL,
             "{evenmoreinstruments: " + legacyLinkTag(looperPos) + "}");
 
-        check(LooperUtil.getLooperLink(loaded).equals(Optional.of(new LooperLink(looperPos))),
+        check(BlockLooperLinks.getLooperLink(loaded).equals(Optional.of(new LooperLink(looperPos))),
             "old looper link not moved into the attachment");
 
         final CompoundTag resaved = loaded.saveWithFullMetadata(helper.getLevel().registryAccess());

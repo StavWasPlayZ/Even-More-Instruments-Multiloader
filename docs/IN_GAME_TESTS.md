@@ -429,7 +429,7 @@ client's world, chat or items. Rows above assume these (names are suggestions, t
 | `actionbar` | Prints the current action bar message (`Gui` overlay) | Pairing and looper messages |
 | `chatlog` | Prints chat and command feedback since the last call | Command results, `data get`, advancements |
 | `bstate <x> <y> <z>` | Prints the client's block state | Looper `playing`/`record_in`/`looping`, stand, wire |
-| `betag <x> <y> <z>` | Prints the client's looper link of a block entity (`LooperUtil.getLooperLink`) | E3.4, E5.2, E6.5 |
+| `betag <x> <y> <z>` | Prints the client's looper link of a block entity (`BlockLooperLinks.getLooperLink`) | E3.4, E5.2, E6.5 |
 | `hand [off]`, `inv` | Prints the client's held stack (item, count, NBT) / inventory stacks | Looper tag on items, bow, stacking |
 | `creativetab <id>\|list` | Lists a creative tab's items in display order with names / the tab order | E1.3, E1.4 |
 | `screenopen modlist\|controls\|inventory` | Opens a vanilla or loader screen | E1.2, E8.1 |

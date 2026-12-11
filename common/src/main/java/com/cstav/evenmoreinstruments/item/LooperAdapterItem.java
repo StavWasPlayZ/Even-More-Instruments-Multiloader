@@ -6,7 +6,8 @@ import com.cstav.evenmoreinstruments.item.component.LegacyItemData;
 import com.cstav.evenmoreinstruments.item.component.ModDataComponents;
 import com.cstav.evenmoreinstruments.item.partial.ILegacyDataItem;
 import com.cstav.evenmoreinstruments.util.ClientBridge;
-import com.cstav.evenmoreinstruments.util.LooperUtil;
+import com.cstav.evenmoreinstruments.util.looper.BlockLooperLinks;
+import com.cstav.evenmoreinstruments.util.looper.LooperUtil;
 import com.cstav.genshinstrument.block.partial.AbstractInstrumentBlock;
 import com.cstav.genshinstrument.block.partial.InstrumentBlockEntity;
 import net.minecraft.ChatFormatting;
@@ -112,7 +113,7 @@ public class LooperAdapterItem extends Item implements ILegacyDataItem {
     private static boolean pairLooperToInstrument(ItemStack adapter, InstrumentBlockEntity ibe, LooperBlockEntity lbe, Player player) {
         clearSelection(adapter);
 
-        return LooperUtil.performPair(lbe, () -> LooperUtil.createLooperLink(ibe, lbe.getBlockPos()), player);
+        return LooperUtil.performPair(lbe, () -> BlockLooperLinks.createLooperLink(ibe, lbe.getBlockPos()), player);
     }
     private static boolean pairLooperToInstrument(ItemStack adapter, BlockPos looperPos, BlockPos instrumentPos, Player player) {
         final Level level = player.level();
