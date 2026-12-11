@@ -5,7 +5,8 @@ import com.cstav.evenmoreinstruments.block.blockentity.ModBlockEntities;
 import com.cstav.evenmoreinstruments.block.util.LooperInteractionRunnable;
 import com.cstav.evenmoreinstruments.criteria.ModCriteria;
 import com.cstav.evenmoreinstruments.item.emirecord.EMIRecordItem;
-import com.cstav.evenmoreinstruments.util.LooperUtil;
+import com.cstav.evenmoreinstruments.util.looper.ItemLooperLinks;
+import com.cstav.evenmoreinstruments.util.looper.LooperUtil;
 import com.cstav.genshinstrument.item.InstrumentItem;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -243,7 +244,7 @@ public class LooperBlock extends Block implements EntityBlock {
             return InteractionResult.FAIL;
         }
 
-        return LooperUtil.performPair(lbe, () -> LooperUtil.createLooperTag(heldStack, pPos), pPlayer)
+        return LooperUtil.performPair(lbe, () -> ItemLooperLinks.createLooperLink(heldStack, pPos), pPlayer)
             ? InteractionResult.SUCCESS_SERVER
             : InteractionResult.FAIL;
     }

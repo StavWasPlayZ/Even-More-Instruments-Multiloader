@@ -7,11 +7,10 @@ import com.cstav.evenmoreinstruments.gamerule.ModGameRules;
 import com.cstav.evenmoreinstruments.item.ModItems;
 import com.cstav.evenmoreinstruments.item.component.ModDataComponents;
 import com.cstav.evenmoreinstruments.item.emirecord.EMIRecordItem;
-import com.cstav.evenmoreinstruments.platform.Services;
 import com.cstav.evenmoreinstruments.networking.EMIPacketHandler;
 import com.cstav.evenmoreinstruments.networking.packet.LooperPlayStatePacket;
 import com.cstav.evenmoreinstruments.util.LooperRecordEntityData;
-import com.cstav.evenmoreinstruments.util.LooperUtil;
+import com.cstav.evenmoreinstruments.util.looper.LooperUtil;
 import com.cstav.genshinstrument.networking.packet.instrument.NoteSoundMetadata;
 import com.cstav.genshinstrument.networking.packet.instrument.util.HeldNoteSoundPacketUtil;
 import com.cstav.genshinstrument.networking.packet.instrument.util.HeldSoundPhase;
@@ -24,19 +23,12 @@ import com.cstav.genshinstrument.sound.registrar.NoteSoundRegistrar;
 import com.cstav.genshinstrument.util.BiValue;
 import com.mojang.logging.LogUtils;
 import dev.architectury.event.events.common.PlayerEvent;
-import com.mojang.serialization.Dynamic;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtOps;
-import net.minecraft.nbt.ByteTag;
-import net.minecraft.nbt.IntTag;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.datafix.DataFixers;
-import net.minecraft.util.datafix.fixes.References;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
@@ -64,22 +56,8 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
         RECORD_TAG = "Record",
         RECORD_DATA_VERSION_TAG = "RecordDataVersion",
         RECORDING_TAG = "Recording",
-
         TICKS_TAG = "Ticks"
     ;
-
-    /**
-     * The item format of loopers saved before 1.20.5, see {@link #readRecord}
-     */
-    private static final String LEGACY_COUNT_TAG = "Count";
-    /**
-     * Minecraft 1.20.1's data version, the oldest EMI's records are read from
-     */
-    private static final int LEGACY_DATA_VERSION = 3465;
-    /**
-     * Minecraft 1.21.1's data version: loopers saved on it hold their record without {@link #RECORD_DATA_VERSION_TAG}
-     */
-    private static final int UNVERSIONED_DATA_VERSION = 3955;
 
     public static void register() {
         PlayerEvent.PLAYER_QUIT.register(LooperBlockEntity::onPlayerLeave);
@@ -93,6 +71,9 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
     private UUID lockedBy = null;
 
     private ItemStack recordIn = ItemStack.EMPTY;
+    private int ticks = 0;
+    private boolean recording = false;
+    private final LegacyFootage legacyFootage = new LegacyFootage();
 
     private @Nullable LooperChannel channel;
 
@@ -106,14 +87,6 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
     protected void stopAndClearHeldSounds() {
         notifyHeldNotesPhase(HeldSoundPhase.RELEASE);
         cachedHeldNotes.clear();
-    }
-
-
-    /**
-     * The looper's own state. Not named {@code getPersistentData}
-     */
-    public CompoundTag getLooperData() {
-        return Services.modData().getPersistentData(this);
     }
 
 
@@ -144,28 +117,17 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
 
     @Override
     protected void saveAdditional(@NotNull ValueOutput output) {
-        // The channel writes straight to recordIn, so the record is copied into the looper's data
-        // when the looper is saved. Before super, which saves that data on NeoForge.
-        if (isRecordIn()) {
-            getLooperData().put(RECORD_TAG, ItemStack.CODEC.encodeStart(
-                registryAccess().createSerializationContext(NbtOps.INSTANCE), recordIn
-            ).getOrThrow());
-            // The record is saved outside the item stacks the game's data fixers see
-            getLooperData().putInt(RECORD_DATA_VERSION_TAG, currentDataVersion());
-        }
-
         super.saveAdditional(output);
-    }
 
-    /**
-     * The registries to save the record with. A block entity saves with a level,
-     * except a looper item's data, which holds no record.
-     */
-    private HolderLookup.Provider registryAccess() {
-        if (level == null)
-            throw new IllegalStateException("Looper at " + getBlockPos() + " saved a record without a level");
+        output.putInt(TICKS_TAG, ticks);
+        output.putBoolean(RECORDING_TAG, recording);
 
-        return level.registryAccess();
+        if (isRecordIn()) {
+            output.store(RECORD_TAG, ItemStack.CODEC, recordIn);
+            // The record is saved outside the item stacks the game's data fixers see
+            output.putInt(RECORD_DATA_VERSION_TAG, currentDataVersion());
+        }
+        legacyFootage.save(output);
     }
 
     public boolean hasFootage() {
@@ -184,14 +146,18 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
         return !recordIn.isEmpty();
     }
 
-    // The record is raw NBT inside the looper's data that may need data fixing first, so it is parsed with the lookup
-    @SuppressWarnings("deprecation")
+    /**
+     * Also reads the formats EMI saved loopers in before, see {@link LegacyLooperData}.
+     */
     @Override
     protected void loadAdditional(@NotNull ValueInput input) {
         super.loadAdditional(input);
-        Services.modData().loadLegacyData(this, input);
 
-        recordIn = readRecord(getLooperData(), input.lookup());
+        final LegacyLooperData.Read read = LegacyLooperData.read(this, input);
+        ticks = read.ticks();
+        recording = read.recording();
+        recordIn = read.record();
+        legacyFootage.set(read.footage());
         updateChannel();
 
         // Heals loopers saved recording after their record was taken out
@@ -201,41 +167,18 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
     }
 
     /**
-     * Reads the record the looper saved. The game's data fixers never see it there, so a record saved on an
-     * older version is fixed up here: from {@link #RECORD_DATA_VERSION_TAG}, from 1.21.1's data version for a
-     * looper saved on 1.21.1, or from 1.20.1's for a looper holding the pre-1.20.5 item format.
-     * The record then moves its own pre-1.20.5 data into its components as it loads.
+     * Takes the footage of a looper saved before records existed, to be burned into a record
+     * @return The footage as a record channel, if this looper has any
+     * @see LegacyFootage
      */
-    private static ItemStack readRecord(final CompoundTag looperData, final HolderLookup.Provider registries) {
-        CompoundTag tag = looperData.getCompoundOrEmpty(RECORD_TAG);
-        if (tag.isEmpty())
-            return ItemStack.EMPTY;
-
-        // "Count" (byte) became "count" (int) in 1.20.5: rely on that.
-        final int dataVersion = (tag.get(LEGACY_COUNT_TAG) instanceof ByteTag)
-            ? LEGACY_DATA_VERSION
-            : looperData.getIntOr(RECORD_DATA_VERSION_TAG, UNVERSIONED_DATA_VERSION);
-
-        if (dataVersion < currentDataVersion()) {
-            tag = updateTagFormat(tag, dataVersion);
-        }
-
-        return ItemStack.OPTIONAL_CODEC.parse(registries.createSerializationContext(NbtOps.INSTANCE), tag)
-            .resultOrPartial((error) -> LOGGER.error("Looper failed to read its record: {}", error))
-            .orElse(ItemStack.EMPTY);
+    public Optional<CompoundTag> takeLegacyChannel() {
+        final Optional<CompoundTag> channel = legacyFootage.take();
+        setChanged();
+        return channel;
     }
 
-    private static int currentDataVersion() {
+    static int currentDataVersion() {
         return SharedConstants.getCurrentVersion().dataVersion().version();
-    }
-
-    private static CompoundTag updateTagFormat(CompoundTag tag, int fromDataVersion) {
-        return (CompoundTag) DataFixers.getDataFixer().update(
-            References.ITEM_STACK,
-            new Dynamic<>(NbtOps.INSTANCE, tag),
-            fromDataVersion,
-            currentDataVersion()
-        ).getValue();
     }
 
     //#region ContainerSingleItem implementation
@@ -288,8 +231,6 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
             );
         }
 
-        getLooperData().remove(RECORD_TAG);
-        getLooperData().remove(RECORD_DATA_VERSION_TAG);
         reset();
 
         return prev;
@@ -323,20 +264,15 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
         this.looperInitiatorID = new InitiatorID(InitiatorID.Type.BLOCK,
             String.format("x%sy%sz%s", pPos.getX(), pPos.getY(), pPos.getZ())
         );
-
-        final CompoundTag data = getLooperData();
-
-        if (!(data.get(TICKS_TAG) instanceof IntTag))
-            setTicks(0);
     }
 
 
     public void setRecording(final boolean recording) {
-        getLooperData().putBoolean(RECORDING_TAG, recording);
+        this.recording = recording;
     }
 
     public void setTicks(final int ticks) {
-        getLooperData().putInt(TICKS_TAG, ticks);
+        this.ticks = ticks;
     }
 
     /**
@@ -420,7 +356,7 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
         return lockedByAnyone() || locked;
     }
     public boolean isRecording() {
-        return getLooperData().getBooleanOr(RECORDING_TAG, false);
+        return recording;
     }
 
     public boolean isAllowedToRecord(final Player player) {
@@ -434,7 +370,7 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
     }
 
     public int getTicks() {
-        return getLooperData().getIntOr(TICKS_TAG, 0);
+        return ticks;
     }
     /**
      * @return The tick at which the inserted record ends a cycle, or -1 if it was not set

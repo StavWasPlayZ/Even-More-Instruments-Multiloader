@@ -6,13 +6,13 @@ import com.cstav.evenmoreinstruments.item.component.LegacyItemData;
 import com.cstav.evenmoreinstruments.item.component.ModDataComponents;
 import com.cstav.evenmoreinstruments.item.partial.ILegacyDataItem;
 import com.cstav.evenmoreinstruments.util.ClientBridge;
-import com.cstav.evenmoreinstruments.util.LooperUtil;
+import com.cstav.evenmoreinstruments.util.looper.BlockLooperLinks;
+import com.cstav.evenmoreinstruments.util.looper.LooperUtil;
 import com.cstav.genshinstrument.block.partial.AbstractInstrumentBlock;
 import com.cstav.genshinstrument.block.partial.InstrumentBlockEntity;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
@@ -111,14 +111,7 @@ public class LooperAdapterItem extends Item implements ILegacyDataItem {
     private static boolean pairLooperToInstrument(ItemStack adapter, InstrumentBlockEntity ibe, LooperBlockEntity lbe, Player player) {
         clearSelection(adapter);
 
-        return LooperUtil.performPair(lbe, () -> {
-            LooperUtil.createLooperTag(ibe, lbe.getBlockPos());
-
-            // Clients read the tag to show the Record button
-            if (player instanceof ServerPlayer serverPlayer) {
-                LooperUtil.syncModTag(serverPlayer, ibe);
-            }
-        }, player);
+        return LooperUtil.performPair(lbe, () -> BlockLooperLinks.createLooperLink(ibe, lbe.getBlockPos()), player);
     }
     private static boolean pairLooperToInstrument(ItemStack adapter, BlockPos looperPos, BlockPos instrumentPos, Player player) {
         final Level level = player.level();

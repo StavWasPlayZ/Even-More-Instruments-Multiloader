@@ -1,11 +1,14 @@
 package com.cstav.evenmoreinstruments.util;
 
+import com.cstav.evenmoreinstruments.block.LooperLink;
 import com.cstav.evenmoreinstruments.block.blockentity.LooperBlockEntity;
 import com.cstav.evenmoreinstruments.networking.EMIPacketHandler;
 import com.cstav.evenmoreinstruments.networking.packet.LooperUnplayablePacket;
+import com.cstav.evenmoreinstruments.util.looper.BlockLooperLinks;
+import com.cstav.evenmoreinstruments.util.looper.ItemLooperLinks;
+import com.cstav.evenmoreinstruments.util.looper.LooperUtil;
 import com.cstav.genshinstrument.util.InstrumentEntityData;
 import net.minecraft.core.BlockPos;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
@@ -30,40 +33,42 @@ public class LooperRecordStateUtil {
     @SuppressWarnings("resource")
     public static void handleBlock(ServerPlayer player, boolean recording) {
         final BlockPos instrumentBlockPos = InstrumentEntityData.getBlockPos(player);
-        final BlockEntity instrumentBlock = (instrumentBlockPos == null) ? null : player.level().getBlockEntity(instrumentBlockPos);
-        final CompoundTag looperTag = (instrumentBlock == null) ? new CompoundTag() : LooperUtil.looperTag(instrumentBlock);
+        final BlockEntity instrumentBlock = (instrumentBlockPos == null)
+            ? null
+            : player.level().getBlockEntity(instrumentBlockPos);
+        final Optional<LooperLink> link = (instrumentBlock == null)
+            ? Optional.empty()
+            : BlockLooperLinks.getLooperLink(instrumentBlock);
 
-        if (!recording && recordsToOtherLooper(player, looperTag)) {
+        if (!recording && recordsToOtherLooper(player, link)) {
             stopFromPlayerData(player);
             return;
         }
-        if (looperTag.isEmpty())
+        if (link.isEmpty())
             return;
-        if (ServerUtil.isMaliciousPos(player, looperTag))
+        if (ServerUtil.isMaliciousPos(player, link.get().pos()))
             return;
 
         final LooperBlockEntity lbe = LooperUtil.getFromBlockInstrument(player.level(), instrumentBlock);
         if (lbe == null) {
-            LooperUtil.syncModTag(player, instrumentBlock);
             notifyLooperUnplayable(player);
             return;
         }
 
-        changeRecordingState(player, lbe, () -> LooperUtil.remLooperTag(instrumentBlock), recording);
-        LooperUtil.syncModTag(player, instrumentBlock);
+        changeRecordingState(player, lbe, () -> BlockLooperLinks.remLooperLink(instrumentBlock), recording);
     }
 
     public static void handleItem(ServerPlayer player, InteractionHand hand, boolean recording) {
         final ItemStack instrumentItem = player.getItemInHand(hand);
-        final CompoundTag looperTag = LooperUtil.looperTag(instrumentItem);
+        final Optional<LooperLink> link = ItemLooperLinks.getLooperLink(instrumentItem);
 
-        if (!recording && recordsToOtherLooper(player, looperTag)) {
+        if (!recording && recordsToOtherLooper(player, link)) {
             stopFromPlayerData(player);
             return;
         }
-        if (looperTag.isEmpty())
+        if (link.isEmpty())
             return;
-        if (ServerUtil.isMaliciousPos(player, looperTag))
+        if (ServerUtil.isMaliciousPos(player, link.get().pos()))
             return;
 
 
@@ -73,12 +78,12 @@ public class LooperRecordStateUtil {
             return;
         }
 
-        changeRecordingState(player, lbe, () -> LooperUtil.remLooperTag(instrumentItem), recording);
+        changeRecordingState(player, lbe, () -> ItemLooperLinks.remLooperLink(instrumentItem), recording);
     }
 
     @SuppressWarnings("resource")
     public static void changeRecordingState(ServerPlayer player, LooperBlockEntity lbe,
-                                            Runnable looperTagRemover,
+                                            Runnable looperLinkRemover,
                                             boolean recording) {
 
         if (recording) {
@@ -102,18 +107,19 @@ public class LooperRecordStateUtil {
                 lbe.setPlaying(true, lbe.getBlockState())
             );
 
-            looperTagRemover.run();
+            looperLinkRemover.run();
 
             LooperUtil.setNotRecording(player);
         }
     }
 
     /**
-     * @return Whether the player records to a looper that {@code looperTag}'s instrument isn't paired to
+     * @return Whether the player records to a looper that the instrument of {@code link} isn't paired to
      */
-    private static boolean recordsToOtherLooper(final ServerPlayer player, final CompoundTag looperTag) {
+    @SuppressWarnings("OptionalUsedAsFieldOrParameterType")
+    private static boolean recordsToOtherLooper(final ServerPlayer player, final Optional<LooperLink> link) {
         final BlockPos looperPos = LooperRecordEntityData.getLooperPos(player);
-        return (looperPos != null) && !LooperUtil.isSameBlock(looperTag, looperPos);
+        return (looperPos != null) && link.filter((l) -> l.isAt(looperPos)).isEmpty();
     }
 
     /**

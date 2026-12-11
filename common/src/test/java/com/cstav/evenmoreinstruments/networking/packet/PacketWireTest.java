@@ -4,9 +4,6 @@ import com.cstav.genshinstrument.networking.IModPacket;
 import io.netty.buffer.ByteBufUtil;
 import io.netty.buffer.Unpooled;
 import net.minecraft.core.BlockPos;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.StringTag;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.InteractionHand;
 import org.junit.jupiter.api.Test;
@@ -66,23 +63,22 @@ class PacketWireTest {
     }
 
     @Test
-    void syncModTagKeepsNestedNbt() {
-        final CompoundTag looper = new CompoundTag();
-        looper.putIntArray("pos", new int[] {1, 2, 3});
+    void syncLooperLinkToALooper() {
+        final BlockPos pos = new BlockPos(7, -64, 7), looperPos = new BlockPos(-30_000_000, 319, 12);
+        final FriendlyByteBuf buf = roundTrip(new SyncLooperLinkPacket(pos, Optional.of(looperPos)));
 
-        final ListTag notes = new ListTag();
-        notes.add(StringTag.valueOf("note"));
-
-        final CompoundTag modTag = new CompoundTag();
-        modTag.put("looper", looper);
-        modTag.put("notes", notes);
-        modTag.putFloat("volume", .5f);
-
-        final BlockPos pos = new BlockPos(7, -64, 7);
-        final FriendlyByteBuf buf = roundTrip(new SyncModTagPacket(modTag, pos));
-
-        assertEquals(modTag, buf.readNbt());
         assertEquals(pos, buf.readBlockPos());
+        assertEquals(Optional.of(looperPos), buf.readOptional((fbb) -> fbb.readBlockPos()));
+        assertFullyRead(buf);
+    }
+
+    @Test
+    void syncLooperLinkWithoutALooper() {
+        final BlockPos pos = new BlockPos(7, -64, 7);
+        final FriendlyByteBuf buf = roundTrip(new SyncLooperLinkPacket(pos, Optional.empty()));
+
+        assertEquals(pos, buf.readBlockPos());
+        assertEquals(Optional.empty(), buf.readOptional((fbb) -> fbb.readBlockPos()));
         assertFullyRead(buf);
     }
 

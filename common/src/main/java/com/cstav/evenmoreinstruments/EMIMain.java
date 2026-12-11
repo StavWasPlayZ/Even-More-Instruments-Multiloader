@@ -13,13 +13,10 @@ import com.cstav.evenmoreinstruments.item.crafting.ModRecipeSerializers;
 import com.cstav.evenmoreinstruments.item.emirecord.RecordRepository;
 import com.cstav.evenmoreinstruments.item.loot.ModLootTables;
 import com.cstav.evenmoreinstruments.networking.EMIPacketHandler;
-import com.cstav.evenmoreinstruments.platform.Services;
 import com.cstav.evenmoreinstruments.server.ServerEvents;
 import com.cstav.evenmoreinstruments.server.command.ModCommands;
 import com.cstav.evenmoreinstruments.sound.ModSounds;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.Identifier;
-import net.minecraft.world.level.block.entity.BlockEntity;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -32,10 +29,6 @@ public class EMIMain {
 
     public static Identifier loc(final String path) {
         return Identifier.fromNamespaceAndPath(MODID, path);
-    }
-
-    public static CompoundTag modTag(final BlockEntity be) {
-        return Services.modData().getModTag(be);
     }
 
 
