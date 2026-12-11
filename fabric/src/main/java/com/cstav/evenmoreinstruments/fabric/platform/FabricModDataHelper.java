@@ -1,8 +1,8 @@
 package com.cstav.evenmoreinstruments.fabric.platform;
 
+import com.cstav.evenmoreinstruments.block.LooperLink;
 import com.cstav.evenmoreinstruments.fabric.attachment.ModAttachments;
 import com.cstav.evenmoreinstruments.platform.services.IModDataHelper;
-import com.cstav.evenmoreinstruments.util.LooperLink;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.Entity;

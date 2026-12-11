@@ -2,6 +2,7 @@ package com.cstav.evenmoreinstruments.gametest;
 
 import com.cstav.evenmoreinstruments.EMIMain;
 import com.cstav.evenmoreinstruments.block.LooperBlock;
+import com.cstav.evenmoreinstruments.block.LooperLink;
 import com.cstav.evenmoreinstruments.block.ModBlocks;
 import com.cstav.evenmoreinstruments.block.blockentity.LegacyFootage;
 import com.cstav.evenmoreinstruments.block.blockentity.LooperBlockEntity;
@@ -10,7 +11,6 @@ import com.cstav.evenmoreinstruments.block.blockentity.ModInstrumentBlockEntity;
 import com.cstav.evenmoreinstruments.item.ModItems;
 import com.cstav.evenmoreinstruments.item.emirecord.EMIRecordItem;
 import com.cstav.evenmoreinstruments.sound.ModSounds;
-import com.cstav.evenmoreinstruments.util.LooperLink;
 import com.cstav.evenmoreinstruments.util.LooperRecordEntityData;
 import com.cstav.evenmoreinstruments.util.LooperUtil;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;

@@ -1,8 +1,8 @@
 package com.cstav.evenmoreinstruments.neoforge.attachment;
 
 import com.cstav.evenmoreinstruments.EMIMain;
+import com.cstav.evenmoreinstruments.block.LooperLink;
 import com.cstav.evenmoreinstruments.platform.services.IModDataHelper;
-import com.cstav.evenmoreinstruments.util.LooperLink;
 import net.minecraft.core.BlockPos;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.attachment.AttachmentType;

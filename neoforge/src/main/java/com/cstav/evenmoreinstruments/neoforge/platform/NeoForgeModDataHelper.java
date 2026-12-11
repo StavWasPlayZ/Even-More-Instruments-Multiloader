@@ -1,10 +1,10 @@
 package com.cstav.evenmoreinstruments.neoforge.platform;
 
 import com.cstav.evenmoreinstruments.EMIMain;
+import com.cstav.evenmoreinstruments.block.LooperLink;
 import com.cstav.evenmoreinstruments.neoforge.attachment.ModAttachments;
 import com.cstav.evenmoreinstruments.platform.services.IModDataHelper;
-import com.cstav.evenmoreinstruments.util.LegacyBlockEntityData;
-import com.cstav.evenmoreinstruments.util.LooperLink;
+import com.cstav.evenmoreinstruments.util.migration.LegacyBlockEntityData;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;

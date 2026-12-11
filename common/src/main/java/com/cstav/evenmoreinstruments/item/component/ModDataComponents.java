@@ -1,8 +1,8 @@
 package com.cstav.evenmoreinstruments.item.component;
 
 import com.cstav.evenmoreinstruments.EMIMain;
+import com.cstav.evenmoreinstruments.block.LooperLink;
 import com.cstav.evenmoreinstruments.item.emirecord.RecordRepository;
-import com.cstav.evenmoreinstruments.util.LooperLink;
 import dev.architectury.registry.registries.DeferredRegister;
 import dev.architectury.registry.registries.RegistrySupplier;
 import net.minecraft.core.BlockPos;

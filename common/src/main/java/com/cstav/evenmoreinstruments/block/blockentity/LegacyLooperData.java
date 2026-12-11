@@ -1,8 +1,8 @@
 package com.cstav.evenmoreinstruments.block.blockentity;
 
 import com.cstav.evenmoreinstruments.EMIMain;
-import com.cstav.evenmoreinstruments.util.LegacyBlockEntityData;
-import com.cstav.evenmoreinstruments.util.LegacyLooperMigration;
+import com.cstav.evenmoreinstruments.util.migration.LegacyBlockEntityData;
+import com.cstav.evenmoreinstruments.util.migration.LegacyLooperMigration;
 import com.mojang.serialization.Dynamic;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.HolderLookup;

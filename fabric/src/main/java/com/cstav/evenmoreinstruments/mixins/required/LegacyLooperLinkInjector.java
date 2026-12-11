@@ -1,6 +1,6 @@
 package com.cstav.evenmoreinstruments.mixins.required;
 
-import com.cstav.evenmoreinstruments.util.LegacyBlockEntityData;
+import com.cstav.evenmoreinstruments.util.migration.LegacyBlockEntityData;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.block.entity.BlockEntity;
