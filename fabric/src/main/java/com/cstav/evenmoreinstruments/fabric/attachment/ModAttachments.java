@@ -1,13 +1,14 @@
 package com.cstav.evenmoreinstruments.fabric.attachment;
 
 import com.cstav.evenmoreinstruments.EMIMain;
+import com.cstav.evenmoreinstruments.platform.services.IModDataHelper;
 import com.cstav.evenmoreinstruments.util.LooperLink;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 import net.minecraft.core.BlockPos;
 
 /**
- * Fabric's backing for {@code IModDataHelper}.
+ * Fabric's backing for {@link IModDataHelper}.
  * <p>
  * Before 6.2, EMI kept this data in NBT its mixins added to every block entity and entity, under
  * {@code evenmoreinstruments} and {@code evenmoreinstruments:instrument_caps}. Block entities move it over

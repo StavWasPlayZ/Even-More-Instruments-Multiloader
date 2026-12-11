@@ -1,6 +1,7 @@
 package com.cstav.evenmoreinstruments.neoforge.attachment;
 
 import com.cstav.evenmoreinstruments.EMIMain;
+import com.cstav.evenmoreinstruments.platform.services.IModDataHelper;
 import com.cstav.evenmoreinstruments.util.LooperLink;
 import net.minecraft.core.BlockPos;
 import net.neoforged.bus.api.IEventBus;
@@ -12,7 +13,7 @@ import net.neoforged.neoforge.registries.NeoForgeRegistries;
 import java.util.function.Supplier;
 
 /**
- * NeoForge's backing for {@code IModDataHelper}. EMI only ever reads attachments that exist,
+ * NeoForge's backing for {@link IModDataHelper}. EMI only ever reads attachments that exist,
  * so their default values are never made.
  * <p>
  * Before 6.2, EMI kept this data in NeoForge's persistent data ({@code NeoForgeData}), and the NeoForge donor
