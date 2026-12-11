@@ -11,7 +11,7 @@ import java.util.Optional;
 import static java.util.Map.entry;
 
 /**
- * Migrates loopers saved before records existed, which kept their footage on themselves under the old keys
+ * Migrates loopers saved before records existed
  */
 public final class LegacyLooperMigration {
     private LegacyLooperMigration() {}
