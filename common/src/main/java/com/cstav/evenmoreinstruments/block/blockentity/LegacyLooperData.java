@@ -26,8 +26,8 @@ import static com.cstav.evenmoreinstruments.block.blockentity.LooperBlockEntity.
 
 /**
  * Reads a looper's save in every format EMI wrote it in: the current one, the keys EMI kept elsewhere
- * before 6.2 (see {@link LegacyBlockEntityData}), records saved on older versions (in the item format from
- * before 1.20.5 among them), and {@link LegacyFootage} from before records existed.
+ * before 6.2 (see {@link LegacyBlockEntityData}), records saved on older versions,
+ * and {@link LegacyFootage} from before records existed.
  */
 public final class LegacyLooperData {
     private LegacyLooperData() {}
