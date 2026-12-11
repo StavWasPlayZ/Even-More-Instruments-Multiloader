@@ -1,6 +1,6 @@
 package com.cstav.evenmoreinstruments.mixins.required;
 
-import com.cstav.evenmoreinstruments.util.LegacyBlockEntityData;
+import com.cstav.evenmoreinstruments.util.migration.LegacyBlockEntityData;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import org.spongepowered.asm.mixin.Mixin;

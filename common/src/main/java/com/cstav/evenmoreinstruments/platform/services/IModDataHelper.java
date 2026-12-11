@@ -1,7 +1,7 @@
 package com.cstav.evenmoreinstruments.platform.services;
 
+import com.cstav.evenmoreinstruments.block.LooperLink;
 import com.cstav.evenmoreinstruments.block.blockentity.ModInstrumentBlockEntity;
-import com.cstav.evenmoreinstruments.util.LooperLink;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.Entity;

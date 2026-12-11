@@ -1,8 +1,8 @@
 package com.cstav.evenmoreinstruments.fabric.attachment;
 
 import com.cstav.evenmoreinstruments.EMIMain;
+import com.cstav.evenmoreinstruments.block.LooperLink;
 import com.cstav.evenmoreinstruments.platform.services.IModDataHelper;
-import com.cstav.evenmoreinstruments.util.LooperLink;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 import net.minecraft.core.BlockPos;

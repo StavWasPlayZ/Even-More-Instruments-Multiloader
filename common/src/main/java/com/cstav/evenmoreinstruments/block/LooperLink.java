@@ -1,6 +1,8 @@
-package com.cstav.evenmoreinstruments.util;
+package com.cstav.evenmoreinstruments.block;
 
 import com.cstav.evenmoreinstruments.item.component.ModDataComponents;
+import com.cstav.evenmoreinstruments.util.CommonUtil;
+import com.cstav.evenmoreinstruments.util.LooperUtil;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;

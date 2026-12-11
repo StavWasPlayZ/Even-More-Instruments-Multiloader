@@ -1,7 +1,9 @@
-package com.cstav.evenmoreinstruments.util;
+package com.cstav.evenmoreinstruments.util.migration;
 
 import com.cstav.evenmoreinstruments.EMIMain;
+import com.cstav.evenmoreinstruments.block.LooperLink;
 import com.cstav.evenmoreinstruments.platform.Services;
+import com.cstav.evenmoreinstruments.util.LooperUtil;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.world.level.block.entity.BlockEntity;
