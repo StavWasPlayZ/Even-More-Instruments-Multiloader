@@ -22,6 +22,7 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.resources.RegistryOps;
 import net.minecraft.util.datafix.DataFixTypes;
 import net.minecraft.util.datafix.DataFixers;
+import net.minecraft.util.filefix.fixes.LevelDatToSavedDataFileFix;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
@@ -45,7 +46,7 @@ public class LegacyDataTests {
     private static final BlockPos LOOPER = new BlockPos(3, 1, 3);
     private static final int REPEAT_TICK = 20;
     /**
-     * The data version vanilla's {@code LevelDatToSavedDataFileFix} writes the game rules it moves out of {@code level.dat} at
+     * The data version vanilla's {@link LevelDatToSavedDataFileFix} writes the game rules it moves out of {@code level.dat} at
      */
     private static final int GAME_RULES_FILE_FIX_DATA_VERSION = 4772;
 
@@ -247,7 +248,7 @@ public class LegacyDataTests {
 
     /**
      * A 1.21.1 world's game rules, as vanilla's file fixer moves them out of its {@code level.dat} into
-     * their own saved data since 26.1, read back through {@code SavedDataStorage}
+     * their own saved data since 26.1, read back through {@link SavedDataStorage}
      */
     @GameTest
     public void legacyGameRuleIsRenamed(final GameTestHelper helper) {
