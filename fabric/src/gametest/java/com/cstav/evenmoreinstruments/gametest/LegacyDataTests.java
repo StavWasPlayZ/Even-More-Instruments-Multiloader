@@ -11,6 +11,7 @@ import com.cstav.evenmoreinstruments.item.ModItems;
 import com.cstav.evenmoreinstruments.item.component.LegacyItemData;
 import com.cstav.evenmoreinstruments.item.component.ModDataComponents;
 import com.cstav.evenmoreinstruments.item.emirecord.EMIRecordItem;
+import com.cstav.evenmoreinstruments.platform.services.IModDataHelper;
 import com.cstav.evenmoreinstruments.util.looper.BlockLooperLinks;
 import com.cstav.evenmoreinstruments.util.looper.ItemLooperLinks;
 import com.cstav.evenmoreinstruments.util.migration.LegacyBlockEntityData;
@@ -335,7 +336,7 @@ public class LegacyDataTests {
 
         final CompoundTag resaved = loaded.saveWithFullMetadata(helper.getLevel().registryAccess());
         check(!resaved.contains(oldLocation), "old data saved again: " + resaved);
-        check(resaved.getCompoundOrEmpty("fabric:attachments").contains(EMIMain.loc("looper_link").toString()),
+        check(resaved.getCompoundOrEmpty("fabric:attachments").contains(IModDataHelper.LOOPER_LINK_ID.toString()),
             "looper link not saved in its attachment: " + resaved);
         helper.succeed();
     }
@@ -370,7 +371,7 @@ public class LegacyDataTests {
         final BlockPos oldLooperPos = looperPos.east();
         final BlockEntity loaded = loadInstrument(helper, Blocks.BARREL, String.format(
             "{\"fabric:attachments\": {\"%s\": {pos: [I; %d, %d, %d]}}, ForgeData: {evenmoreinstruments: %s}}",
-            EMIMain.loc("looper_link"), looperPos.getX(), looperPos.getY(), looperPos.getZ(), legacyLinkTag(oldLooperPos)
+            IModDataHelper.LOOPER_LINK_ID, looperPos.getX(), looperPos.getY(), looperPos.getZ(), legacyLinkTag(oldLooperPos)
         ));
 
         check(BlockLooperLinks.getLooperLink(loaded).equals(Optional.of(new LooperLink(looperPos))),
