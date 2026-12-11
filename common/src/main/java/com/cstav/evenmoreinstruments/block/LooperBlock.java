@@ -136,6 +136,7 @@ public class LooperBlock extends Block implements EntityBlock, IRedstoneWireConn
 
     protected InteractionResult interact(BlockState pState, Level pLevel, BlockPos pPos, Player pPlayer,
                                          ItemStack heldStack, BlockHitResult pHit) {
+        // The client only consumes the click, so the server swings the hand for everyone
         if (pLevel.isClientSide())
             return InteractionResult.CONSUME;
 
@@ -182,7 +183,7 @@ public class LooperBlock extends Block implements EntityBlock, IRedstoneWireConn
             return InteractionResult.FAIL;
 
         pLevel.setBlockAndUpdate(pPos, pState.cycle(LOOPING));
-        return InteractionResult.SUCCESS;
+        return InteractionResult.SUCCESS_SERVER;
     }
     /**
      * Assuming server-only call.
@@ -211,7 +212,7 @@ public class LooperBlock extends Block implements EntityBlock, IRedstoneWireConn
             );
         }
 
-        return InteractionResult.SUCCESS;
+        return InteractionResult.SUCCESS_SERVER;
     }
     protected InteractionResult validateRecordPresence(BlockState pState, Level pLevel, BlockPos pPos, Player pPlayer,
                                                        LooperBlockEntity lbe, ItemStack heldStack, BlockHitResult pHit) {
@@ -236,7 +237,7 @@ public class LooperBlock extends Block implements EntityBlock, IRedstoneWireConn
 
         if (pPlayer.isShiftKeyDown() || !lbe.hasFootage()) {
             lbe.popRecord();
-            return InteractionResult.SUCCESS;
+            return InteractionResult.SUCCESS_SERVER;
         }
 
         return InteractionResult.FAIL;
@@ -255,7 +256,7 @@ public class LooperBlock extends Block implements EntityBlock, IRedstoneWireConn
         }
 
         return LooperUtil.performPair(lbe, () -> LooperUtil.createLooperTag(heldStack, pPos), pPlayer)
-            ? InteractionResult.SUCCESS
+            ? InteractionResult.SUCCESS_SERVER
             : InteractionResult.FAIL;
     }
     protected InteractionResult cyclePlaying(BlockState pState, Level pLevel, BlockPos pPos, Player pPlayer,
@@ -275,7 +276,7 @@ public class LooperBlock extends Block implements EntityBlock, IRedstoneWireConn
             cyclePlaying(lbe, pState)
                 .setValue(REDSTONE_TRIGGERED, false)
         );
-        return InteractionResult.SUCCESS;
+        return InteractionResult.SUCCESS_SERVER;
     }
 
     //#endregion

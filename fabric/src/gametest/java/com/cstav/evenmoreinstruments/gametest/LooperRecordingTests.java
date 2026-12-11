@@ -49,8 +49,8 @@ public class LooperRecordingTests {
      */
     private static LooperBlockEntity looperWithWritableRecord(final GameTestHelper helper, final ServerPlayer player) {
         final LooperBlockEntity lbe = placeLooper(helper, LOOPER);
-        check(useBlockWith(helper, LOOPER, player, new ItemStack(ModItems.RECORD_WRITABLE.get())) == InteractionResult.SUCCESS,
-            "inserting the writable record failed");
+        check(useBlockWith(helper, LOOPER, player, new ItemStack(ModItems.RECORD_WRITABLE.get()))
+            == InteractionResult.SUCCESS_SERVER, "inserting the writable record failed");
         check(lbe.isRecordIn() && lbe.isWritable(), "the inserted record is not writable");
         return lbe;
     }
@@ -60,7 +60,8 @@ public class LooperRecordingTests {
      */
     private static ItemStack pairAndOpenGuitar(final GameTestHelper helper, final ServerPlayer player) {
         final ItemStack guitar = new ItemStack(ModItems.GUITAR.get());
-        check(useBlockWith(helper, LOOPER, player, guitar) == InteractionResult.SUCCESS, "pairing the guitar failed");
+        check(useBlockWith(helper, LOOPER, player, guitar)
+            == InteractionResult.SUCCESS_SERVER, "pairing the guitar failed");
         check(LooperUtil.isSameBlock(LooperUtil.looperTag(guitar), helper.absolutePos(LOOPER)), "guitar not paired to the looper");
 
         guitar.getItem().use(player.level(), player, InteractionHand.MAIN_HAND);
@@ -252,7 +253,8 @@ public class LooperRecordingTests {
 
         // Pair without opening, so leaving doesn't close an instrument first
         final ItemStack guitar = new ItemStack(ModItems.GUITAR.get());
-        check(useBlockWith(helper, LOOPER, player, guitar) == InteractionResult.SUCCESS, "pairing the guitar failed");
+        check(useBlockWith(helper, LOOPER, player, guitar)
+            == InteractionResult.SUCCESS_SERVER, "pairing the guitar failed");
 
         setRecording(player, true);
         check(LooperRecordEntityData.isRecording(player) && !lbe.lockedByAnyone(), "expected a recording player and an unlocked looper");

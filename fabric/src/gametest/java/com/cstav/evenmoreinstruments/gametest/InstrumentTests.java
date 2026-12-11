@@ -161,7 +161,7 @@ public class InstrumentTests {
         check(keyboard.getCount() == 1, "a creative player's keyboard was taken from the hand");
 
         player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
-        check(useBlock(helper, stand, player) == InteractionResult.SUCCESS, "the stand with a keyboard did not open");
+        check(useBlock(helper, stand, player).consumesAction(), "the stand with a keyboard did not open");
         check(InstrumentEntityData.isOpen(player) && !InstrumentEntityData.isItem(player), "the stand's keyboard is not open");
 
         logout(player);

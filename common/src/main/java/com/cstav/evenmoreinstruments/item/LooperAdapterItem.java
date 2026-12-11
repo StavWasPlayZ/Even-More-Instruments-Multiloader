@@ -66,7 +66,7 @@ public class LooperAdapterItem extends Item implements ILegacyDataItem {
             return InteractionResult.FAIL;
         }
 
-        return pairSucceed ? InteractionResult.SUCCESS : InteractionResult.CONSUME;
+        return pairSucceed ? InteractionResult.SUCCESS_SERVER : InteractionResult.CONSUME;
     }
 
     private static boolean handleInstrumentBlock(BlockPos blockPos, ItemStack adapter, Player player) {
