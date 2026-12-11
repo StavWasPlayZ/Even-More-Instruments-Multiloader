@@ -55,13 +55,16 @@ public record RecordChannel(boolean writable, Optional<ResourceLocation> instrum
 
     @SuppressWarnings("DataFlowIssue")
     public static final Codec<RecordChannel> CODEC = RecordCodecBuilder.create((instance) -> instance.group(
-        // Always written, as EMI always did
         BYTE_BOOL.lenientOptionalFieldOf(WRITABLE_TAG)
             .xmap((writable) -> writable.orElse(false), Optional::of)
             .forGetter(RecordChannel::writable),
-        ResourceLocation.CODEC.lenientOptionalFieldOf(INSTRUMENT_ID_TAG).forGetter(RecordChannel::instrumentId),
-        Codec.INT.lenientOptionalFieldOf(REPEAT_TICK_TAG).forGetter(RecordChannel::repeatTick),
-        lenientNotes().lenientOptionalFieldOf(NOTES_TAG, List.of()).forGetter(RecordChannel::notes)
+        ResourceLocation.CODEC.lenientOptionalFieldOf(INSTRUMENT_ID_TAG)
+            .forGetter(RecordChannel::instrumentId),
+        Codec.INT.lenientOptionalFieldOf(REPEAT_TICK_TAG)
+            .forGetter(RecordChannel::repeatTick),
+        lenientNotes()
+            .lenientOptionalFieldOf(NOTES_TAG, List.of())
+            .forGetter(RecordChannel::notes)
     ).apply(instance, RecordChannel::new));
 
     public static final StreamCodec<FriendlyByteBuf, RecordChannel> STREAM_CODEC = StreamCodec.composite(
