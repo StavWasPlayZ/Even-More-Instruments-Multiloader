@@ -197,8 +197,8 @@ public final class EMIGameTestUtil {
     }
 
     /**
-     * @return Whether {@code result} is {@link InteractionResult#SUCCESS}. {@link ItemStack#useOn} hands back
-     * a copy of the item's result that carries the used stack, so it is matched by its swing.
+     * @return Whether {@code result} is {@link InteractionResult#SUCCESS}. Since 26.1, {@link ItemStack#useOn} hands
+     * back a copy of the item's result that carries the used stack, so it is matched by its swing.
      */
     public static boolean succeeded(final InteractionResult result) {
         return (result instanceof InteractionResult.Success success)

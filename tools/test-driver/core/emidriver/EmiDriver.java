@@ -632,7 +632,7 @@ public final class EmiDriver {
     private static void realKey(String name, boolean down) {
         final int k = name.matches("\\d+") ? Integer.parseInt(name)
             : InputConstants.getKey(name.startsWith("key.") ? name : "key.keyboard." + name).getValue();
-        // k is an SDL scancode, as KeyEvent#key() is
+        // k is an SDL scancode, as KeyEvent#key() is since 26.3
         MC.keyboardHandler.keyPress(MC.getWindow().handle(), down ? InputConstants.PRESS : InputConstants.RELEASE,
             new KeyEvent(k, SDLKeyboard.SDL_GetKeyFromScancode(k, (short) 0, false), 0, false));
         log("realKey " + name + "=" + k + (down ? " down" : " up") + " screen=" + (MC.gui.screen() == null ? null : MC.gui.screen().getClass().getSimpleName()));

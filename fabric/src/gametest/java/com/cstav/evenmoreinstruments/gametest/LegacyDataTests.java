@@ -519,7 +519,7 @@ public class LegacyDataTests {
     }
 
     /**
-     * 1.21.1's item format: a name as a JSON string
+     * 1.21.1's item format: a name as a JSON string, which 1.21.5 made a text component
      */
     private static final String UNVERSIONED_NAMED_RECORD = """
         {id: "evenmoreinstruments:record_writable", count: 1, components: {
@@ -558,7 +558,7 @@ public class LegacyDataTests {
 
     /**
      * A 1.21.1 world's game rules, as vanilla's file fixer moves them out of its {@code level.dat} into
-     * their own saved data, read back through {@link SavedDataStorage}
+     * their own saved data since 26.1, read back through {@link SavedDataStorage}
      */
     @GameTest
     public void legacyGameRuleIsRenamed(final GameTestHelper helper) {
