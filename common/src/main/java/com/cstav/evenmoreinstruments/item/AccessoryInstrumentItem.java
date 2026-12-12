@@ -38,12 +38,11 @@ public class AccessoryInstrumentItem extends CreditableInstrumentItem {
     public @NotNull InteractionResult use(@NotNull Level pLevel, Player pPlayer, @NotNull InteractionHand pUsedHand) {
         if (!pPlayer.getItemInHand(CommonUtil.getOffhand(pUsedHand)).is(getAccessoryItem())) {
             if (!pLevel.isClientSide()) {
-                pPlayer.displayClientMessage(
+                pPlayer.sendOverlayMessage(
                     Component.translatable(
                         "item.evenmoreinstruments.instrument.accessory.not_present",
                         getAccessoryItem().getName(new ItemStack(getAccessoryItem()))
-                    ),
-                    true
+                    )
                 );
             }
 

@@ -33,6 +33,9 @@ public class ModLootTables {
     }
 
 
+    // Architectury 21 deprecates the listener's only abstract method for the one taking the registries,
+    // which only Architectury 22 (26.3) makes abstract, so a lambda can only implement the deprecated one
+    @SuppressWarnings("removal")
     public static void register() {
         LootEvent.MODIFY_LOOT_TABLE.register((id, context, builtin) -> {
             if (!builtin || !TO_INJECT.containsKey(id))

@@ -19,7 +19,7 @@ import net.neoforged.neoforge.common.ModConfigSpec;
 import javax.sound.midi.ShortMessage;
 import com.cstav.genshinstrument.util.InstrumentEntityData;
 import com.mojang.blaze3d.platform.InputConstants;
-import net.minecraft.client.GuiMessage;
+import net.minecraft.client.multiplayer.chat.GuiMessage;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.events.GuiEventListener;
@@ -42,7 +42,6 @@ import net.minecraft.world.Difficulty;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.LevelSettings;
 import net.minecraft.world.level.WorldDataConfiguration;
@@ -259,7 +258,7 @@ public final class EmiDriver {
                 final var result = MC.gameMode.useItemOn(MC.player, hand, new BlockHitResult(hit, face, p, false));
                 if (result instanceof InteractionResult.Success success && success.swingSource() == InteractionResult.SwingSource.CLIENT) MC.player.swing(hand);
                 log("useon " + p.toShortString() + " " + face + " sneak=" + MC.player.isShiftKeyDown() + " -> " + result
-                    + (MC.screen == null ? "" : " (screen " + MC.screen.getClass().getSimpleName() + " was open)"));
+                    + (MC.gui.screen() == null ? "" : " (screen " + MC.gui.screen().getClass().getSimpleName() + " was open)"));
             }
             case "break" -> log("break -> " + MC.gameMode.startDestroyBlock(pos(a, 1), Direction.UP));
             case "sneak" -> { // the server learns of it on the next client tick: sleep ~100 ms before acting
@@ -301,7 +300,7 @@ public final class EmiDriver {
                 log("betag " + pos(a, 1).toShortString() + " " + (be == null ? "no block entity" : "looperLink=" + BlockLooperLinks.getLooperLink(be)));
             }
             case "chatlog" -> { // chat lines added since the last chatlog, oldest first
-                final List<GuiMessage> msgs = field(MC.gui.getChat(), "allMessages"); // newest first
+                final List<GuiMessage> msgs = field(MC.gui.hud.getChat(), "allMessages"); // newest first
                 int n = 0;
                 while (n < msgs.size() && msgs.get(n) != lastChat) n++;
                 for (int i = n - 1; i >= 0; i--) log("  chat " + msgs.get(i).content().getString());
@@ -310,16 +309,16 @@ public final class EmiDriver {
             }
             case "chat" -> { // chat [n]: the last n chat lines, newest first (command feedback lands here)
                 final int n = a.length > 1 ? Integer.parseInt(a[1]) : 5;
-                final List<GuiMessage> msgs = field(MC.gui.getChat(), "allMessages");
+                final List<GuiMessage> msgs = field(MC.gui.hud.getChat(), "allMessages");
                 for (int i = 0; i < Math.min(n, msgs.size()); i++) log("  chat" + i + " " + msgs.get(i).content().getString());
             }
             case "actionbar" -> {
-                final Component c = field(MC.gui, net.minecraft.client.gui.Gui.class, "overlayMessageString");
-                final int time = field(MC.gui, net.minecraft.client.gui.Gui.class, "overlayMessageTime");
+                final Component c = field(MC.gui.hud, net.minecraft.client.gui.Hud.class, "overlayMessageString");
+                final int time = field(MC.gui.hud, net.minecraft.client.gui.Hud.class, "overlayMessageTime");
                 log("actionbar '" + (c == null ? "" : c.getString()) + "' key=" + (c == null ? null : key(c)) + " ticksLeft=" + time);
             }
             case "recbtn" -> { // recbtn [click]: EMI's injected record button in the current instrument screen
-                final Screen s = MC.screen;
+                final Screen s = MC.gui.screen();
                 AbstractWidget btn = null;
                 if (s != null) {
                     for (GuiEventListener c : s.children()) {
@@ -349,24 +348,24 @@ public final class EmiDriver {
                 realKey(k, false);
             }
             case "close" -> {
-                if (MC.screen != null) MC.screen.onClose();
-                log("screen " + (MC.screen == null ? null : MC.screen.getClass().getSimpleName()));
+                if (MC.gui.screen() != null) MC.gui.screen().onClose();
+                log("screen " + (MC.gui.screen() == null ? null : MC.gui.screen().getClass().getSimpleName()));
             }
             case "screenopen" -> {
-                final Screen parent = MC.screen;
+                final Screen parent = MC.gui.screen();
                 switch (a[1]) {
-                    case "controls" -> MC.setScreen(new net.minecraft.client.gui.screens.options.controls.KeyBindsScreen(parent, MC.options));
-                    case "inventory" -> MC.setScreen(MC.gameMode.getPlayerMode().isCreative()
+                    case "controls" -> MC.gui.setScreen(new net.minecraft.client.gui.screens.options.controls.KeyBindsScreen(parent, MC.options));
+                    case "inventory" -> MC.gui.setScreen(MC.gameMode.getPlayerMode().isCreative()
                         ? new net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen(MC.player, MC.player.connection.enabledFeatures(), MC.options.operatorItemsTab().get())
                         : new net.minecraft.client.gui.screens.inventory.InventoryScreen(MC.player));
-                    case "modlist" -> MC.setScreen(modListScreen(parent));
+                    case "modlist" -> MC.gui.setScreen(modListScreen(parent));
                     default -> throw new IllegalArgumentException("screenopen modlist|controls|inventory");
                 }
-                log("screen " + MC.screen.getClass().getName());
+                log("screen " + MC.gui.screen().getClass().getName());
             }
             case "scroll" -> { // scroll x y amount: mouse wheel over a point of the current screen (positive scrolls up)
                 final double x = Double.parseDouble(a[1]), y = Double.parseDouble(a[2]), d = Double.parseDouble(a[3]);
-                log("scroll " + x + "," + y + " " + d + " -> " + MC.screen.mouseScrolled(x, y, 0, d));
+                log("scroll " + x + "," + y + " " + d + " -> " + MC.gui.screen().mouseScrolled(x, y, 0, d));
             }
             case "creativetab" -> creativeTab(a[1]);
             case "particles" -> { // particles x y z r: note particles seen within r of the point since the last call
@@ -470,7 +469,7 @@ public final class EmiDriver {
                 public boolean add(Particle p) {
                     if (p instanceof NoteParticle) {
                         synchronized (NOTE_PARTICLES) {
-                            NOTE_PARTICLES.add(new SeenParticle(p.getBoundingBox().getCenter(), MC.gui.getGuiTicks()));
+                            NOTE_PARTICLES.add(new SeenParticle(p.getBoundingBox().getCenter(), MC.gui.hud.getGuiTicks()));
                         }
                     }
                     return super.add(p);
@@ -546,11 +545,11 @@ public final class EmiDriver {
             return;
         }
         log("creating flat creative world " + name);
-        final LevelSettings settings = new LevelSettings(name, GameType.CREATIVE, false, Difficulty.PEACEFUL, true,
-            new GameRules(WorldDataConfiguration.DEFAULT.enabledFeatures()), WorldDataConfiguration.DEFAULT);
+        final LevelSettings settings = new LevelSettings(name, GameType.CREATIVE,
+            new LevelSettings.DifficultySettings(Difficulty.PEACEFUL, false, false), true, WorldDataConfiguration.DEFAULT);
         MC.createWorldOpenFlows().createFreshLevel(name, settings, new WorldOptions(0, false, false),
             ra -> ra.lookupOrThrow(Registries.WORLD_PRESET).getOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
-            MC.screen);
+            MC.gui.screen());
     }
 
     private static IntegratedServer server() {
@@ -597,7 +596,7 @@ public final class EmiDriver {
         }
         final BlockState st = lvl.getBlockState(p);
         final StringBuilder props = new StringBuilder();
-        st.getValues().forEach((k, v) -> props.append(k.getName()).append('=').append(v).append(' '));
+        st.getValues().forEach((v) -> props.append(v).append(' '));
         log("looper " + p.toShortString() + " " + props.toString().trim() + " signal=" + st.getAnalogOutputSignal(lvl, p, Direction.NORTH));
         log("  recordIn=" + lbe.isRecordIn() + " record=" + (lbe.isRecordIn() ? lbe.getItem(0).getItem() : "-") + " footage=" + lbe.hasFootage()
             + " writable=" + lbe.isWritable() + " recording=" + lbe.isRecording() + " locked=" + lbe.isLocked()
@@ -642,7 +641,7 @@ public final class EmiDriver {
         } catch (ReflectiveOperationException e) {
             throw new RuntimeException(e);
         }
-        log("realKey " + name + "=" + k + (down ? " down" : " up") + " screen=" + (MC.screen == null ? null : MC.screen.getClass().getSimpleName()));
+        log("realKey " + name + "=" + k + (down ? " down" : " up") + " screen=" + (MC.gui.screen() == null ? null : MC.gui.screen().getClass().getSimpleName()));
     }
 
     /** Left button (GLFW numbers mouse buttons from 0) */

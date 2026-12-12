@@ -46,7 +46,7 @@ public final class LooperChannel {
     private @Nullable Int2ObjectMap<List<RecordedNote>> notesByTick;
 
     public LooperChannel(final RecordChannel channel) {
-        this(channel, (changed) -> {});
+        this(channel, (_) -> {});
     }
     /**
      * @param writeBack Receives the channel on every {@link #flush()} with changes
@@ -178,7 +178,7 @@ public final class LooperChannel {
      * Adds the note to its tick's list
      */
     private static void cacheNoteByTick(final Int2ObjectMap<List<RecordedNote>> notesByTick, final RecordedNote note) {
-        notesByTick.computeIfAbsent(note.timestamp(), (t) -> new ArrayList<>()).add(note);
+        notesByTick.computeIfAbsent(note.timestamp(), (_) -> new ArrayList<>()).add(note);
     }
 
     //#endregion

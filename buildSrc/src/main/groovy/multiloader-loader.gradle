@@ -66,21 +66,15 @@ def serverJar = tasks.register('serverJar', Zip) {
     exclude 'assets/**'
 }
 
-// The shipped jar is Loom's remapJar on Fabric, and the plain jar on NeoForge, which runs on
-// Mojang names. Looked up after evaluation, since Loom is applied after this plugin.
-afterEvaluate {
-    def shippedJarName = tasks.names.contains('remapJar') ? 'remapJar' : 'jar'
-    def shippedJarFile = tasks.named(shippedJarName, AbstractArchiveTask)
-            .flatMap { it.archiveFile }
-
-    serverJar.configure {
-        // Manifest first, as in any jar - JarInputStream only finds it there
-        from(zipTree(shippedJarFile)) {
-            include 'META-INF/MANIFEST.MF'
-        }
-        from(zipTree(shippedJarFile)) {
-            exclude 'META-INF/MANIFEST.MF'
-        }
+// The shipped jar is the plain jar on both loaders: Minecraft is unobfuscated, so Loom doesn't remap it.
+serverJar.configure {
+    def shippedJarFile = tasks.named('jar', Jar).flatMap { it.archiveFile }
+    // Manifest first, as in any jar - JarInputStream only finds it there
+    from(zipTree(shippedJarFile)) {
+        include 'META-INF/MANIFEST.MF'
+    }
+    from(zipTree(shippedJarFile)) {
+        exclude 'META-INF/MANIFEST.MF'
     }
 }
 

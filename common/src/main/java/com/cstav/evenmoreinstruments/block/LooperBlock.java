@@ -207,9 +207,8 @@ public class LooperBlock extends Block implements EntityBlock, IRedstoneWireConn
             heldStack.shrink(1);
 
         if (!lbe.hasFootage()) {
-            pPlayer.displayClientMessage(
-                Component.translatable("evenmoreinstruments.record.no_footage"),
-                true
+            pPlayer.sendOverlayMessage(
+                Component.translatable("evenmoreinstruments.record.no_footage")
             );
         }
 
@@ -218,9 +217,8 @@ public class LooperBlock extends Block implements EntityBlock, IRedstoneWireConn
     protected InteractionResult validateRecordPresence(BlockState pState, Level pLevel, BlockPos pPos, Player pPlayer,
                                                        LooperBlockEntity lbe, ItemStack heldStack, BlockHitResult pHit) {
         if (!pState.getValue(RECORD_IN)) {
-            pPlayer.displayClientMessage(
-                Component.translatable("evenmoreinstruments.looper.no_record").withStyle(ChatFormatting.RED),
-                true
+            pPlayer.sendOverlayMessage(
+                Component.translatable("evenmoreinstruments.looper.no_record").withStyle(ChatFormatting.RED)
             );
             return InteractionResult.CONSUME;
         }
@@ -249,9 +247,8 @@ public class LooperBlock extends Block implements EntityBlock, IRedstoneWireConn
             return InteractionResult.FAIL;
 
         if (!lbe.isWritable()) {
-            pPlayer.displayClientMessage(
-                Component.translatable("evenmoreinstruments.record.not_writable").withStyle(ChatFormatting.YELLOW),
-                true
+            pPlayer.sendOverlayMessage(
+                Component.translatable("evenmoreinstruments.record.not_writable").withStyle(ChatFormatting.YELLOW)
             );
             return InteractionResult.FAIL;
         }
@@ -264,9 +261,8 @@ public class LooperBlock extends Block implements EntityBlock, IRedstoneWireConn
                                              LooperBlockEntity lbe, ItemStack heldStack, BlockHitResult pHit) {
         if (!lbe.hasFootage()) {
             if (lbe.isWritable()) {
-                pPlayer.displayClientMessage(
-                    Component.translatable("evenmoreinstruments.record.no_footage"),
-                    true
+                pPlayer.sendOverlayMessage(
+                    Component.translatable("evenmoreinstruments.record.no_footage")
                 );
             }
 

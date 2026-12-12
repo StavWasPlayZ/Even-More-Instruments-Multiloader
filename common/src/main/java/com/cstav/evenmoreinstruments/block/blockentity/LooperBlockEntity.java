@@ -550,7 +550,7 @@ public class LooperBlockEntity extends BlockEntity implements ContainerSingleIte
 
         // Finally, pop it
         Vec3 popVec = Vec3.atLowerCornerWithOffset(getBlockPos(), 0.5D, 1.01D, 0.5D)
-            .offsetRandom(getLevel().random, 0.7F);
+            .offsetRandom(getLevel().getRandom(), 0.7F);
 
         ItemEntity itementity = new ItemEntity(getLevel(), popVec.x(), popVec.y(), popVec.z(), recordIn);
         itementity.setDefaultPickUpDelay();

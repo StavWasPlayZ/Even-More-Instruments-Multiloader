@@ -191,11 +191,13 @@ public class RecordRepository {
         final Path genPath = getGenPath(failIfNone)
             .resolve(name.getNamespace()).resolve(EMIMain.MODID).resolve(RECORDS_DIR);
 
-        final Path path = FileUtil.createPathToResource(genPath, name.getPath(), ".json");
+        // Copied from TemplatePathFactory#createAndValidatePathToStructure
+        final List<String> segments = FileUtil.decomposePath(name.getPath() + ".json")
+            .getOrThrow((error) -> new IdentifierException("Invalid resource path '" + name + "': " + error));
+        if (!segments.stream().allMatch(FileUtil::isPathPartPortable))
+            throw new IdentifierException("Resource path '" + name + "' is not portable");
 
-        // Copied from StructureTemplateManager#createAndValidatePathToStructure
-        if (!(path.startsWith(genPath) && FileUtil.isPathNormalized(path) && FileUtil.isPathPortable(path)))
-            throw new IdentifierException("Invalid resource path: " + path);
+        final Path path = FileUtil.resolvePath(genPath, segments);
 
         if (!Files.isRegularFile(path)) {
             if (failIfNone)
