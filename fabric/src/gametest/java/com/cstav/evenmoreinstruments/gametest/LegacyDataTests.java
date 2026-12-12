@@ -6,6 +6,7 @@ import com.cstav.evenmoreinstruments.block.ModBlocks;
 import com.cstav.evenmoreinstruments.block.blockentity.LegacyLooperData;
 import com.cstav.evenmoreinstruments.block.blockentity.LooperBlockEntity;
 import com.cstav.evenmoreinstruments.block.blockentity.ModInstrumentBlockEntity;
+import com.cstav.evenmoreinstruments.gamerule.ModGameRules;
 import com.cstav.evenmoreinstruments.item.ModItems;
 import com.cstav.evenmoreinstruments.item.component.LegacyItemData;
 import com.cstav.evenmoreinstruments.item.component.ModDataComponents;
@@ -27,7 +28,13 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.Tag;
+import net.minecraft.resources.RegistryOps;
+import net.minecraft.util.datafix.DataFixTypes;
+import net.minecraft.util.datafix.DataFixers;
+import net.minecraft.util.filefix.fixes.LevelDatToSavedDataFileFix;
 import net.minecraft.nbt.TagParser;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -35,6 +42,13 @@ import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.gamerules.GameRuleMap;
+import net.minecraft.world.level.storage.SavedDataStorage;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 
 import java.util.List;
 import java.util.Optional;
@@ -50,6 +64,10 @@ import static com.cstav.evenmoreinstruments.gametest.EMIGameTestUtil.*;
 public class LegacyDataTests {
     private static final BlockPos LOOPER = new BlockPos(3, 1, 3);
     private static final int REPEAT_TICK = 20;
+    /**
+     * The data version vanilla's {@link LevelDatToSavedDataFileFix} writes the game rules it moves out of {@code level.dat} at
+     */
+    private static final int GAME_RULES_FILE_FIX_DATA_VERSION = 4772;
 
 
     //#region Helpers
@@ -534,6 +552,42 @@ public class LegacyDataTests {
     @GameTest
     public void rootRecordIsFixedFromItsDataVersion(final GameTestHelper helper) {
         checkFixedNamedRecord(helper, loadLooper(helper, "{RecordDataVersion: 3955, Record: " + UNVERSIONED_NAMED_RECORD + "}"));
+        helper.succeed();
+    }
+
+
+    /**
+     * A 1.21.1 world's game rules, as vanilla's file fixer moves them out of its {@code level.dat} into
+     * their own saved data since 26.1, read back through {@link SavedDataStorage}
+     */
+    @GameTest
+    public void legacyGameRuleIsRenamed(final GameTestHelper helper) {
+        final CompoundTag gameRules = new CompoundTag();
+        gameRules.putString("evenmoreinstruments_looperMaxNotes", "42");
+        final CompoundTag file = new CompoundTag();
+        file.put("data", gameRules);
+        file.putInt("DataVersion", GAME_RULES_FILE_FIX_DATA_VERSION);
+
+        final CompoundTag read;
+        try {
+            final Path dir = Files.createTempDirectory("emi-gamerules");
+            final Path path = dir.resolve("game_rules.dat");
+            NbtIo.writeCompressed(file, path);
+
+            final HolderLookup.Provider registries = helper.getLevel().registryAccess();
+            try (SavedDataStorage storage = new SavedDataStorage(dir, DataFixers.getDataFixer(), registries)) {
+                read = storage.readTagFromDisk(
+                    path, DataFixTypes.SAVED_DATA_GAME_RULES, SharedConstants.getCurrentVersion().dataVersion().version()
+                );
+            }
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+
+        final RegistryOps<Tag> ops = helper.getLevel().registryAccess().createSerializationContext(NbtOps.INSTANCE);
+        final GameRuleMap rules = GameRuleMap.CODEC.parse(ops, read.get("data")).getOrThrow();
+        check(Integer.valueOf(42).equals(rules.get(ModGameRules.RULE_LOOPER_MAX_NOTES.get())),
+            "legacy looper max notes rule not carried over: " + read);
         helper.succeed();
     }
 
