@@ -634,7 +634,7 @@ public final class EmiDriver {
     private static void realKey(String name, boolean down) {
         final int k = name.matches("\\d+") ? Integer.parseInt(name)
             : InputConstants.getKey(name.startsWith("key.") ? name : "key.keyboard." + name).getValue();
-        try { // private
+        try { // private since 1.21.9
             final Method keyPress = KeyboardHandler.class.getDeclaredMethod("keyPress", long.class, int.class, KeyEvent.class);
             keyPress.setAccessible(true);
             keyPress.invoke(MC.keyboardHandler, MC.getWindow().handle(), down ? GLFW.GLFW_PRESS : GLFW.GLFW_RELEASE,

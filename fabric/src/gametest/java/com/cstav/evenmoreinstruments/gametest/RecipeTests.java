@@ -104,7 +104,7 @@ public class RecipeTests {
             final Optional<RecipeHolder<?>> recipe = recipe(helper, entry.getKey());
             check(recipe.isPresent(), "recipe " + entry.getKey() + " did not load");
 
-            // Read the result the way the recipe book shows it
+            // Recipes no longer expose their result; read it the way the recipe book shows it
             final ItemStack result = recipe.get().value().display().getFirst().result()
                 .resolveForFirstStack(SlotDisplayContext.fromLevel(helper.getLevel()));
             final Item expected = entry.getValue().get();
@@ -116,7 +116,7 @@ public class RecipeTests {
 
     /**
      * Every ingredient of every loaded EMI recipe matches at least one item. An ingredient naming a tag that
-     * exists only as a block tag (or not at all) matches nothing, so the recipe can't be crafted:
+     * exists only as a block tag (or not at all) matches nothing, so the recipe can't be crafted: since 1.21.2
      * such a recipe is {@link PlacementInfo#NOT_PLACEABLE}. Special recipes (record cloning) have no fixed
      * ingredients and are skipped.
      */
