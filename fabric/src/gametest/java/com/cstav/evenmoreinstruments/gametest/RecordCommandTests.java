@@ -56,7 +56,9 @@ public class RecordCommandTests {
     private static void run(final ServerPlayer player, final String command) throws CommandSyntaxException {
         //noinspection resource
         player.level().getServer().getCommands().getDispatcher().execute(
-            command, player.createCommandSourceStack().withPermission(LevelBasedPermissionSet.GAMEMASTER).withSuppressedOutput()
+            command, player.createCommandSourceStack()
+                .withPermission(LevelBasedPermissionSet.GAMEMASTER)
+                .withSuppressedOutput()
         );
     }
 
