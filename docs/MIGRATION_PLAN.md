@@ -348,6 +348,71 @@ subclass so `succeedWhen` keeps retrying. 71 tests (new: a 1.21.1 looper record 
 its version). `tools/test-driver` builds against 1.21.11 (key input through `KeyboardHandler`'s private
 `keyPress`, `MouseButtonEvent`s, registry game rules).
 
+## 26.2 port (branch `26.2`, from `1.21.11`)
+
+Ported unattended on 2026-12-12 against GI 26.2 5.2 from Maven Local (GI branch `26.2` @ `71a74a0`), covering 26.1,
+26.1.1/2 and 26.2. No donor goes past 1.21.1 (`git ls-remote`: Forge and Fabric stop at `1.21.1`, NeoForge has only
+`master`), so they add nothing. The `26.3` branch's port (from 1.21.11, through 26.1 and 26.2, tested in game) already
+holds nearly all of this step, so the port applied `1.21.11..26.3` and walked back what only 26.3 has, checked
+against the 26.2 client jar, NeoForge 26.2.0.95 and Architectury 21.2.14 (and NeoForge's 26.2 primer). This makes
+26.2 the exception to porting each branch from the one below it in the chain, as GI's 26.2 is.
+
+**Versions** (matching GI 26.2 where they overlap): Java 25 (built with `temurin-25`), NeoForge 26.2.0.95 (range
+`[26.2.0.95,)`, the build version, as GI's), NeoForm 26.2-2, FML 11.0.16, Mixin (compile only)
+`net.fabricmc:sponge-mixin` 0.17.4+mixin.0.8.7 (NeoForge 26.2.0.95's POM), Fabric Loader 0.20.1, Fabric API
+0.161.1+26.2, Architectury 21.2.14 (the 26.2 line), Forge Config API Port 26.2.1, Mod Menu 20.0.5, Loom 1.18.4,
+ModDevGradle 2.0.149, Gradle 9.7.1, no Parchment. Minecraft range `[26.2, 26.3)` (Fabric `~26.2`). Pack format
+88-107 (26.2 is resource format 88, data format 107.1), in `min_format`/`max_format` only.
+
+**Taken from the 26.3 port** (all of it 26.1 or 26.2 vanilla): the unobfuscated build (no remapping, no refmap,
+plain `jar`, `accessWidener v2 official`, no `BlockEntityType` constructor entries in the AT/access widener, public
+since 26.2), `bannerFile`/`iconFile` in `neoforge.mods.toml` (NeoForge 26.2 reads them), the game rules' saved data
+and `LegacyGameRuleInjector` on `SavedDataStorage#readTagFromDisk`, Fabric's stack-size mixin on `ItemInstance`,
+`Player#sendOverlayMessage`, `Level#getRandom()`, `ChunkPos.containing`, `/emirecord`'s path check through
+`FileUtil.decomposePath`/`resolvePath`, `RecordCloningRecipe`'s codec-record `RecipeSerializer` (`INSTANCE`,
+`MAP_CODEC`, `STREAM_CODEC`, no `category` in its JSON, `assemble` without registries), the criteria packages
+(`advancements.triggers`, `advancements.predicates`), `Minecraft.gui.setScreen`, mixin configs at `JAVA_25`, and the
+four trumpet note block instrument items with their models, recipes and `trumpet*_base_blocks` tags (26.2 has the
+trumpet `NoteBlockInstrument`s). GameTests: `EMIGameTestUtil.succeeded`/`succeededOnServer`, `EntityTypes.ITEM`,
+`assemble` without registries and the game rule file fix test; 93 tests, all passing.
+
+**Walked back to 1.21.11's** (26.3 only):
+- **Blocks keep `codec()`** and their `CODEC` fields: `BlockBehaviour#codec()` is still abstract on 26.2.
+- **Redstone:** 26.2 has no `BlockBehaviour#shouldRedstoneWireConnectTo`, and NeoForge 26.2 still has
+  `IBlockExtension#canConnectRedstone`, so `IRedstoneWireConnector`, `LooperBlock`'s two `canConnectRedstone`
+  methods and Fabric's `RedstoneWireConnectorInjector` (`RedStoneWireBlock#shouldConnectTo(BlockState, Direction)`)
+  stay.
+- **Block loot tables** keep the pool `conditions` list (`"condition": "minecraft:survives_explosion"`, `rolls`
+  1.0): 26.2's own loot tables (e.g. the jukebox) still use it; the single-`condition` format is 26.3's.
+- **`RecordInjectedTrigger.TriggerInstance#player`** stays `Optional<ContextAwarePredicate>` through
+  `EntityPredicate.ADVANCEMENT_CODEC` (now in `advancements.predicates.entity`); 26.3 made it a loot condition.
+- **Keys** stay GLFW (`InputConstants.Type.KEYSYM`, `GLFW_KEY_RIGHT_ALT`, `GLFW_KEY_GRAVE_ACCENT`): 26.2 still
+  ships `lwjgl-glfw`; SDL is 26.3's (not 26.1's).
+- **Architectury 21's `LootEvent.MODIFY_LOOT_TABLE`** has only the deprecated `(key, context, builtin)` method
+  abstract (22 makes the one taking the registries abstract), so the listener stays a three-argument lambda, with
+  the removal warning suppressed on `ModLootTables.register`.
+- `RecordedNote`'s stream codec needs no deprecation suppression (`FriendlyByteBuf#readEnum`/`writeEnum` are
+  deprecated only on 26.3). `LooperRedstoneTests` uses `RedStoneWireBlock` (renamed in 26.3).
+- **Test driver:** 26.3's Minecraft API (`gui.hud`, `gui.screen()`, `LevelSettings.DifficultySettings`, property
+  values, chat `GuiMessage` package), with 1.21.11's GLFW key input (`KeyboardHandler`'s private `keyPress`,
+  `glfwGetKeyScancode`), mouse button 0, `SwingSource.CLIENT` and `swing(hand)`; NeoForge `pack.mcmeta` 88-107.
+
+**Save compatibility:** as 26.3. A 1.21.1 world's game rule is renamed as vanilla's file fix moves it into
+`game_rules.dat` (`LegacyDataTests`); item and block-entity data keep their format, NeoForge still saves mod data
+under `NeoForgeData`, and the looper record path (`RecordDataVersion`) is unchanged. `PROTOCOL_VERSION` stays 2.0.
+
+**API changes (EMI public API, against 1.21.11; 6.2 already marks the 1.21.11 breaks)**
+- `RecordCloningRecipe` has no constructor taking a `CraftingBookCategory`; it exposes `INSTANCE`, `MAP_CODEC` and
+  `STREAM_CODEC`, and `assemble` takes no registries.
+- `RecordInjectedTrigger` and `ModCriteria` follow vanilla's moved criteria packages (`ContextAwarePredicate`,
+  `EntityPredicate`, `ItemPredicate`, `SimpleCriterionTrigger`, `CriterionTrigger`).
+- `ModGameRules.migrateLegacyRules` takes `(DataFixTypes, CompoundTag)` and changes the tag in place.
+- Unlike 26.3: blocks keep `CODEC`/`codec()`, `IRedstoneWireConnector` stays, and the trigger's `player` stays a
+  `ContextAwarePredicate`.
+
+Not checked: Create's recipes on 26.2 (Create has no 26.x release); without Create they don't load and no
+`Parsing error` is logged.
+
 ## Typed data (6.2, after the port)
 
 EMI's untyped NBT "mod tag" storage was replaced with typed, codec-backed data (Stav's decision), on 1.21.1,
@@ -387,7 +452,7 @@ EMI's untyped NBT "mod tag" storage was replaced with typed, codec-backed data (
 - **1.21.11:** block entities load through `ValueInput`, so `LegacyBlockEntityData.readLegacyRoot` copies the old
   locations out of it first. `RecordDataVersion` is saved at the root beside `Record`; the 1.21.11 port saved it
   in the old locations, and it is read from the same place as the record. The NeoForge attachment serializes
-  with `LooperLink.MAP_CODEC` (21.11 takes a `MapCodec`).
+  with `LooperLink.MAP_CODEC` (21.11 takes a `MapCodec`). 26.2 is the same as 1.21.11.
 - **Tests:** `LooperLinkTest`, `LegacyBlockEntityDataTest` (unit); `LegacyDataTests` loads a fixture of every
   old block entity layout, and the 1.21.1 item shape; `NbtRoundTripTests` checks the saved shapes.
 
