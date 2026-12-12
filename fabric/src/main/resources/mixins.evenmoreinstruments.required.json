@@ -1,7 +1,7 @@
 {
     "required": true,
     "package": "com.cstav.evenmoreinstruments.mixins.required",
-    "compatibilityLevel": "JAVA_21",
+    "compatibilityLevel": "JAVA_25",
     "mixins": [
         "ItemInjector",
         "LegacyGameRuleInjector",

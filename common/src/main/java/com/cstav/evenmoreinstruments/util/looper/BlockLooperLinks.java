@@ -87,7 +87,7 @@ public final class BlockLooperLinks {
         final BlockPos pos = instrument.getBlockPos();
         final SyncLooperLinkPacket packet = new SyncLooperLinkPacket(pos, getLooperLink(instrument).map(LooperLink::pos));
 
-        for (final ServerPlayer player : level.getChunkSource().chunkMap.getPlayers(new ChunkPos(pos), false)) {
+        for (final ServerPlayer player : level.getChunkSource().chunkMap.getPlayers(ChunkPos.containing(pos), false)) {
             EMIPacketHandler.sendToClient(packet, player);
         }
     }

@@ -75,9 +75,9 @@ public class LooperAdapterItem extends Item implements ILegacyDataItem {
             return pairLooperToInstrument(adapter, looperPos, blockPos, player);
 
         adapter.set(ModDataComponents.BLOCK_INSTRUMENT_POS.get(), blockPos);
-        player.displayClientMessage(
+        player.sendOverlayMessage(
             Component.translatable("item.evenmoreinstruments.looper_adapter.looper.select")
-            , true);
+        );
         return true;
     }
     private static boolean handleLooperBlock(BlockPos blockPos, ItemStack adapter, Player player) {
@@ -86,10 +86,9 @@ public class LooperAdapterItem extends Item implements ILegacyDataItem {
             return false;
 
         if (!lbe.isRecordIn()) {
-            player.displayClientMessage(
+            player.sendOverlayMessage(
                 Component.translatable("evenmoreinstruments.looper.no_record")
-                    .withStyle(ChatFormatting.RED),
-                true
+                    .withStyle(ChatFormatting.RED)
             );
             return false;
         }
@@ -102,9 +101,8 @@ public class LooperAdapterItem extends Item implements ILegacyDataItem {
             return syncLoopers(adapter, looperPos, blockPos, player);
 
         adapter.set(ModDataComponents.LOOPER_POS.get(), blockPos);
-        player.displayClientMessage(
-            Component.translatable("item.evenmoreinstruments.looper_adapter.instrument.select").withStyle(ChatFormatting.GREEN),
-            true
+        player.sendOverlayMessage(
+            Component.translatable("item.evenmoreinstruments.looper_adapter.instrument.select").withStyle(ChatFormatting.GREEN)
         );
         return true;
     }
@@ -136,9 +134,8 @@ public class LooperAdapterItem extends Item implements ILegacyDataItem {
         clearSelection(adapter);
 
         if (!lbe1.hasFootage() || !lbe2.hasFootage()) {
-            player.displayClientMessage(
-                Component.translatable("evenmoreinstruments.record.no_footage").withStyle(ChatFormatting.RED),
-                true
+            player.sendOverlayMessage(
+                Component.translatable("evenmoreinstruments.record.no_footage").withStyle(ChatFormatting.RED)
             );
             return true;
         }
@@ -146,9 +143,8 @@ public class LooperAdapterItem extends Item implements ILegacyDataItem {
         lbe2.setRepeatTick(lbe1.getRepeatTick());
         lbe2.setTicks(lbe1.getTicks());
 
-        player.displayClientMessage(
-            Component.translatable("item.evenmoreinstruments.looper_adapter.instrument.success_pair").withStyle(ChatFormatting.GREEN),
-            true
+        player.sendOverlayMessage(
+            Component.translatable("item.evenmoreinstruments.looper_adapter.instrument.success_pair").withStyle(ChatFormatting.GREEN)
         );
         return true;
     }

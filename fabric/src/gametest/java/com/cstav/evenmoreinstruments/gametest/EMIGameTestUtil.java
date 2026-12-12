@@ -197,6 +197,24 @@ public final class EMIGameTestUtil {
     }
 
     /**
+     * @return Whether {@code result} is {@link InteractionResult#SUCCESS}. Since 26.1, {@link ItemStack#useOn} hands
+     * back a copy of the item's result that carries the used stack, so it is matched by its swing.
+     */
+    public static boolean succeeded(final InteractionResult result) {
+        return (result instanceof InteractionResult.Success success)
+            && (success.swingSource() == InteractionResult.SUCCESS.swingSource());
+    }
+
+    /**
+     * @return Whether {@code result} is {@link InteractionResult#SUCCESS_SERVER}, matched by its swing like
+     * {@link #succeeded}
+     */
+    public static boolean succeededOnServer(final InteractionResult result) {
+        return (result instanceof InteractionResult.Success success)
+            && (success.swingSource() == InteractionResult.SUCCESS_SERVER.swingSource());
+    }
+
+    /**
      * Right-clicks the top of the block at the test-relative {@code pos} while holding {@code stack}
      */
     public static InteractionResult useBlockWith(final GameTestHelper helper, final BlockPos pos, final Player player,

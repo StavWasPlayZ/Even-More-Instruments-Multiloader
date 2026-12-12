@@ -19,10 +19,6 @@ neoForge {
         accessTransformers.from(at.absolutePath)
     }
     validateAccessTransformers = true
-    parchment {
-        minecraftVersion = parchment_minecraft
-        mappingsVersion = parchment_version
-    }
     runs {
         client {
             client()
@@ -56,7 +52,7 @@ tasks.named('compileJava', JavaCompile) {
 dependencies {
     compileOnly project(":common")
     implementation "dev.architectury:architectury-neoforge:${architectury_version}"
-    implementation "com.cstav:genshinstrument-neoforge-1.21.11:${genshinstrument_version}"
+    implementation "com.cstav:genshinstrument-neoforge-26.2:${genshinstrument_version}"
 
     // common keeps its @Environment annotations, and this module recompiles common's
     // sources under source inclusion - so the annotation has to resolve here too.

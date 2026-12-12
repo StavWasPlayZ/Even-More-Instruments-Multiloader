@@ -5,7 +5,6 @@ import dev.architectury.registry.registries.DeferredRegister;
 import dev.architectury.registry.registries.RegistrySupplier;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.item.crafting.RecipeSerializer;
-import net.minecraft.world.item.crafting.CustomRecipe;
 
 public class ModRecipeSerializers {
 
@@ -18,7 +17,7 @@ public class ModRecipeSerializers {
 
     public static final RegistrySupplier<RecipeSerializer<RecordCloningRecipe>> RECORD_CLONING = SERIALIZERS.register(
         "crafting_special_recordcloning",
-        () -> new CustomRecipe.Serializer<>(RecordCloningRecipe::new)
+        () -> new RecipeSerializer<>(RecordCloningRecipe.MAP_CODEC, RecordCloningRecipe.STREAM_CODEC)
     );
 
 }

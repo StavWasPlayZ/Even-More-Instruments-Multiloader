@@ -40,7 +40,7 @@ public record RecordedNote(int pitch, float volume, int timestamp, Optional<Writ
             (name) -> name.equals("REGULAR")
                 ? DataResult.success(WritableNoteType.TAPPED)
                 : DataResult.error(() -> "Not REGULAR: " + name),
-            (type) -> "REGULAR"
+            (_) -> "REGULAR"
         )
     );
 

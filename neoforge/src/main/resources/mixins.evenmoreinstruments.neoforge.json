@@ -1,7 +1,7 @@
 {
     "required": false,
     "package": "com.cstav.evenmoreinstruments.mixins.optional",
-    "compatibilityLevel": "JAVA_21",
+    "compatibilityLevel": "JAVA_25",
     "client": [
         "ParrotLooperDanceInjector"
     ],
