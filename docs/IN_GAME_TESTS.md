@@ -364,6 +364,64 @@ Which `PORT_TESTING.md` section 3 rows the 1.21.11 -> 26.2 port touches, and the
   `LooperRedstoneTests`), entity render states and the sound engine (no EMI change; GI re-tests them), networking
   (packets unchanged, `PROTOCOL_VERSION` 2.0).
 
+### 26.2 results
+
+Run 2026-12-12 (automated, no human) with `tools/test-driver` on Fabric (loader 0.20.1, API 0.161.1+26.2) and
+NeoForge 26.2.0.95, GI 5.2 from Maven local, Architectury 21.2.14. Clients on workspace 9 with game audio on the
+`gi_test` null sink; servers with `nogui` (ports 25577/25578). Legacy data: copies of the 1.21.1 worlds (`EMI Test 1211`
+on Fabric, `EMI Test` on NeoForge) with `evenmoreinstruments_looperMaxNotes` set to 42, and of the 1.21.11 `EMI 12111`
+worlds (`evenmoreinstruments:looper_max_notes` 77). Create has no 26.x release.
+
+| Check | Fabric | NeoForge |
+|---|---|---|
+| E1.1 launch, clean log | PASS* - no `Parsing error`, no missing model/texture; dev noise only ("Told to remove advancement" after `advancement revoke` is vanilla) | PASS* - as Fabric; GI's `he_il.json` is skipped as malformed JSON (GI issue, see below) |
+| E1.2 mod list | - | PASS - v6.2, icon (`iconFile`), credits, license, description; Config disabled. Driver's `screenopen modlist` doesn't find NeoForge 26.2's mod list (opened from the title screen) |
+| E1.3/E1.4 creative tabs | PASS* - contents and order as NeoForge; Music Production still sorts before GI's Instruments (1.21.11 Finding 3) | PASS - Instruments then Music Production; EMI items identical to Fabric (diffed), incl. the 4 trumpet note block instruments after pling |
+| E1.5 item models (trumpet items) | PASS - hotbar and first person, no `Missing item model` | PASS - same |
+| E2.1/E2.2/E2.4 every instrument opens and plays | PASS - 6 item instruments, violin refused without bow; 20 note block instruments (24 notes) incl. `block.note_block.trumpet[_exposed/_weathered/_oxidized]` | PASS - same |
+| E2.6 sound type config | PASS - Full Note written, kept after a restart | PASS - same |
+| E2.7 Cycle Instrument Sound (real input) | PASS - `violin_full` while held, `violin_half` after; guitar transposes | PASS - same |
+| E2.10/E2.11 koto, keyboard | PASS | PASS |
+| E3.1-E3.3 record by button and key, play back | PASS | PASS |
+| Block drops incl. explosion | PASS - TNT drops looper + its record, koto, keyboard, stand + its keyboard | PASS - same |
+| Record cloning (crafting grid) | PASS - burned + writable gives a copy, burned record kept | PASS - same |
+| Stack size (Fabric `ItemInstance` mixin) | PASS - writable 16 + 4; burned writable and burned records 1 each | PASS (control) |
+| Record advancements, recipe advancement, trumpet tags | PASS* - Composer, Interesting Record, Holan'i, True Weeb; trumpet recipes unlocked, tags match. Once, in the world's first session, `pipa_played` didn't trigger; not reproduced after `/reload` or a restart | PASS - all granted in the world's first session |
+| E5.1/E5.2 save and reload | PASS - looper channel, guitar link, keyboard halves' `LooperPos`; Record button after the rejoin | PASS - same |
+| 1.21.1 world: game rule and record | PASS - 42 read as `evenmoreinstruments:looper_max_notes`, saved in `data/minecraft/game_rules.dat`; looper record plays | PASS - 42 kept; the Fabric 1.21.1 world's looper record plays |
+| 1.21.11 world: game rule and records | PASS - 77 kept; record items play | PASS - same |
+| 1.21.11 `options.txt` (rebound keys) | PASS - upgraded to 4903, "Record (K)" records, Right Control cycles | PASS - same |
+| E6.1-E6.3, E6.6 dedicated server, two clients | PASS - Bob hears/sees Alice's looper, parrot dances; `/emirecord` permissions | PASS - same |
+| E6.7 protocol refusal | n/a | PASS - client with the payload patched to 9.9 refused on `evenmoreinstruments:protocol` (client 9.9, server 2.0) |
+| E7.1 without Create | PASS (no `Parsing error`; GameTests) | PASS - no `Parsing error`, no `create/` recipes or advancement |
+| E7.2 with Create | BLOCKED - no Create for 26.x | BLOCKED - same |
+| E8.1 keys in Controls | PASS - category and both keys, no conflict mark | PASS* - Right Alt marked yellow (cosmetic, as 1.21.11) |
+| E9 | HUMAN | HUMAN |
+
+Findings:
+1. **GI, not fixed here.** GI 5.2's `assets/genshinstrument/lang/he_il.json` has a trailing comma (line 149); NeoForge skips the
+   file ("Skipped language file ... MalformedJsonException").
+2. **Not a bug (test environment).** A hidden client draws about one frame a second and sends its packets per frame, so
+   driver recordings get repeat ticks in multiples of 20, and a recording stopped within the same second as its only
+   note gets `RepeatTick` 0 (that loop then plays every tick). Driver steps after `sneak`/`hold` need 1-1.5 s.
+3. **Not reproduced.** In the new Fabric world's first session, True Weeb's `pipa_played` once failed to trigger with the
+   pipa screen open; it triggered every time after a `/reload`, revoke/grant and a restart, and in NeoForge's first session.
+
+PORT_TESTING section 3 rows applied to 26.2:
+- GUI rendering (GI's extraction rewrite, `Minecraft.gui.setScreen`): every EMI screen opens and plays (E2), the record
+  button is injected and removed (E3), options screens (E2.6), Controls (E8.1), mod list.
+- Keybinds (still GLFW, new Architectury/Fabric API): E2.7, E3.3 and E8.1 through the real input path, and bindings
+  from a 1.21.11 `options.txt`.
+- Data formats (cloning recipe codec, moved criteria, trumpet recipes and tags, pack format 88-107): block drops incl.
+  an explosion, cloning in a crafting grid, record and recipe advancements, trumpet tags, E7.1 without Create.
+- Save compatibility (game rules in `game_rules.dat`): 1.21.1 and 1.21.11 world copies keep the looper max notes rule and
+  their records play (E5) on both loaders.
+- Stack size (Fabric mixin on `ItemInstance`): writable 16, burned 1, on Fabric (NeoForge as control).
+- Item models (new trumpet items): E1.5, no `Missing item model`.
+- New loader versions (NeoForge 26.2 with `bannerFile`/`iconFile`, Fabric without remapping, Architectury 21): launch,
+  creative tabs, mod list, configs, dedicated server (E6), protocol refusal, on both loaders.
+- Not applied: redstone, entity render states, sound engine, networking (see the port notes).
+
 ### Typed data results (1.21.11)
 
 Run 2026-12-06 (automated, no human) with `tools/test-driver` on the `typed-channel/1.21.11` build, Fabric only, GI
