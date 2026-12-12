@@ -13,7 +13,8 @@ number (6.2), not the major. `docs/MIGRATION_PLAN.md` records how the port was d
 
 ## Commands
 
-This branch targets Minecraft 26.3, on Fabric and NeoForge. The game runs on Java 25 (`java_version` in
+This branch targets Minecraft 26.4, on Fabric and NeoForge (pinned to 26.4.0.5-beta: Architectury 23.0.1 breaks on
+later NeoForge builds, see `docs/MIGRATION_PLAN.md`). The game runs on Java 25 (`java_version` in
 `gradle.properties`; 1.21.x is on 21, 1.20.1 on 17); builds here use `JAVA_HOME=$HOME/.jdks/temurin-25`.
 26.x is unobfuscated: no Parchment, and Loom no longer remaps (plain `implementation`, the shipped jar is `jar`).
 
@@ -46,8 +47,8 @@ world in `fabric/build/gametest/` is reused between runs; tests that change shar
   a GI `ModPacketHandler` with EMI's namespace. GI's published common jar includes its client classes. EMI
   listens to GI's events (e.g. notes played) rather than patching GI.
 - **Architectury everywhere:** `DeferredRegister`/`RegistrySupplier` registries, `PlayerEvent`,
-  `CommandRegistrationEvent`, `ReloadListenerRegistry`, `ClientGuiEvent`, `KeyMappingRegistry`. Architectury (22 on
-  26.3) finds NeoForge's mod bus itself (no `EventBuses`). Key mapping categories are registered per loader.
+  `CommandRegistrationEvent`, `ReloadListenerRegistry`, `ClientGuiEvent`, `KeyMappingRegistry`. Architectury (23 on
+  26.4) finds NeoForge's mod bus itself (no `EventBuses`). Key mapping categories are registered per loader.
 - **Two platform seams** (`platform/Services`, loaded with `ServiceLoader`): `IModDataHelper` (typed data on
   block entities and players EMI doesn't own) and `ICreativeTabHelper`. Both loaders back mod data with their
   data attachments (`ModAttachments` in each loader module): `evenmoreinstruments:looper_link` (persistent) on

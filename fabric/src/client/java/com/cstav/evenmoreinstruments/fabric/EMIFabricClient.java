@@ -4,10 +4,10 @@ import com.cstav.evenmoreinstruments.EMIMain;
 import com.cstav.evenmoreinstruments.client.ClientInitiator;
 import com.cstav.evenmoreinstruments.client.ModClientConfigs;
 import com.cstav.evenmoreinstruments.client.KeyMappings;
-import fuzs.forgeconfigapiport.fabric.api.v5.ConfigRegistry;
+import fuzs.forgeconfigapiport.fabric.api.v6.ConfigRegistry;
+import fuzs.forgeconfigapiport.fabric.fml.config.ModConfig;
 import net.fabricmc.api.ClientModInitializer;
 import net.minecraft.client.KeyMapping;
-import net.neoforged.fml.config.ModConfig;
 
 public class EMIFabricClient implements ClientModInitializer {
 

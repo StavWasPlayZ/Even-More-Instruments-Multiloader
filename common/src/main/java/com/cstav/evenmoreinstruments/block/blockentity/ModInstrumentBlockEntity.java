@@ -6,7 +6,7 @@ import com.cstav.evenmoreinstruments.util.looper.BlockLooperLinks;
 import com.cstav.evenmoreinstruments.util.migration.LegacyBlockEntityData;
 import com.cstav.genshinstrument.block.partial.InstrumentBlockEntity;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.HolderLookup;
+import net.minecraft.core.HolderGetter;
 import net.minecraft.nbt.CompoundTag;
 
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
@@ -76,7 +76,7 @@ public class ModInstrumentBlockEntity extends InstrumentBlockEntity {
      * as an empty update tag isn't sent.
      */
     @Override
-    public @NotNull CompoundTag getUpdateTag(@NotNull HolderLookup.Provider registries) {
+    public @NotNull CompoundTag getUpdateTag(@NotNull HolderGetter.Provider registries) {
         final CompoundTag tag = new CompoundTag();
 
         if (looperLink != null) {

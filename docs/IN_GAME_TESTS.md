@@ -1,4 +1,4 @@
-# In-game tests - 26.3 multiloader
+# In-game tests - 26.4 multiloader
 
 ## Automated system tests (Fabric GameTest)
 
@@ -447,6 +447,57 @@ record. All loopers saved in `NeoForgeData` with `RecordDataVersion` 5023. Then 
 Finding: a migrated looper keeps `NeoForgeData: {RecordDataVersion: 5023}` after saving and reloading.
 `LooperBlockEntity.LEGACY_KEYS` doesn't list `RecordDataVersion`, so `dropLegacyData` leaves it behind (harmless: the
 root `Record` wins on load).
+
+### 26.4 results
+
+Run 2026-12-11 (automated, no human) with `tools/test-driver` on Fabric (loader 0.20.1, API 0.169.3+26.4, Forge Config
+API Port 26.4.1, Mod Menu 22.0.0-rc.1) and NeoForge 26.4.0.5-beta, GI 26.4 5.2 from Maven local, Architectury 23.0.1,
+Java 25. Clients on workspace 9 with game audio on the `gi_test` null sink; servers with `nogui`. Fresh world
+`EMI Test 264`. Only the rows the port put at risk were run, plus the smoke checks they need; the rest is listed
+as skipped.
+
+PORT_TESTING section 3 rows applied to 26.4 (see `MIGRATION_PLAN.md`, "26.4 port"):
+- GUI rendering: GI 26.4 changed screen, note button and hover drawing (`renderInstrument`, `NoteButtonRenderer.render`,
+  `extractContents`, `AbstractCycleButton`): every EMI screen (E2), the injected record button (E3), options screens.
+- Sound API: GI's note sounds now resolve through `resolveAndSelectSound`: notes on every EMI instrument, held notes
+  in the looper, looper playback (E3, E4).
+- Data-pack format (pack format 104-129): recipes, tags, loot tables, advancements, no `Parsing error`.
+- Config (Forge Config API Port v6 `ConfigRegistry` on Fabric): config file created and applied, Mod Menu entry.
+- Commands (26.4's parsed command tree; `/emirecord` suggestions through `SuggestionProviders.serverOnly`,
+  `CommandPermissionLevels`): `/emirecord` and its suggestions, single-player and dedicated server.
+- Not applied: networking (`PROTOCOL_VERSION` 2.0 unchanged), item and block entity data, entity render states,
+  item models, keybinds, creative tab API.
+
+| Check | Fabric | NeoForge |
+|---|---|---|
+| E2.1/E2.4 every item instrument opens and plays | PASS - 6 item instruments and 20 note block instruments: screen class, 21/24 notes, one sound per key and mouse press | PASS - identical to Fabric (diffed) |
+| Koto and keyboard screens | PASS - `KotoScreen`, `KeyboardScreen` render and play (`koto_note_0`, `keyboard_note_0_stereo`) | PASS |
+| E3.1/E3.2 record button, record and play back | PASS - "Record (`` ` ``)" then "Stop", pressed note and ring drawn; L loops the 3 notes about 10 ticks apart with note particles | PASS - same |
+| E3.10 held notes in the looper | PASS - nightwind horn ATTACK + HOLD from `block:x0y-60z0`, released; stopping L releases at once | PASS - same |
+| Data pack (format 104-129) | PASS - 34 recipes, 20 advancements, 4 loot tables, no `create/`; item and block tags match; record cloning in a crafter; no `Parsing error` | PASS - same |
+| E2.6 config (FCAP v6 on Fabric) | PASS - the options button rewrites `evenmore_instrument_configs.toml`, the value survives a restart, a deleted file is recreated with defaults; Mod Menu shows EMI 6.2 (no config screen, as before) | PASS - file updated |
+| `/emirecord` (single-player and dedicated server) | PASS - save, burn, remove, play; `burn` and `remove` suggest saved records; a non-op sees only `burn` and `save` is refused | FAIL - `remove` suggests nothing (Finding 1); the rest as Fabric. Re-run after `61bb498`: PASS - `remove` suggests saved records, single-player and dedicated server |
+| E5.1 save and reload | PASS - L keeps its record and plays after a client restart | PASS - L keeps its 2 recorded notes after a rejoin |
+| E6.1 dedicated server boots | PASS - `Done`, no `Parsing error` | PASS - same |
+| E7 Create | BLOCKED (no Create for 26.4); no `Parsing error`, no `create/` recipes | BLOCKED (same) |
+| E9 | HUMAN | HUMAN |
+
+Skipped (rows the port did not touch): E1 tabs and models, E2.2-E2.5, E2.7-E2.13, E3.3-E3.9, E4, E5.2-E5.5, E6.2-E6.9,
+E8. GameTests: 89 passed (run by the porter).
+
+Findings:
+1. **Fixed** (`61bb498`; NeoForge only, NeoForge's merge). On NeoForge `/emirecord remove ` gets no record id suggestions, in
+   single-player and on a dedicated server; `burn` gets them and `remove <id>` works. NeoForge sends the command tree
+   through `CommandHelper.mergeCommandNode`, which caches copied nodes in a map keyed by `CommandNode`. Brigadier's node
+   equality ignores suggestions, and the suggestion tree gives every node the same placeholder command, so
+   `remove record` equals `save record` and gets its copy, which has no suggestions (checked against NeoForge
+   26.4.0.5-beta's `CommandHelper` and patched `SuggestionBox.toPacket`). `save`'s argument is now `name` (it takes
+   a new id; `burn` and `remove` keep `record`), so the two leaves differ. Re-run 2026-12-11 on NeoForge, world
+   `EMI Test 264` with a saved record: `suggest /emirecord remove ` and `burn ` list it, `save ` suggests nothing;
+   `save` (a channel-filled record in hand), `remove` and `burn` run with their usual messages, and a record saved
+   in the session shows in both lists and leaves them after `remove`. Dedicated server (`nogui`): `remove ` and
+   `burn ` list the server's saved record. Fabric: the same lines, unchanged. GameTests: 89 passed. 26.3 is not
+   affected: its NeoForge merges the server's own nodes, whose commands (`saveRecord`, `removeRecord`) differ.
 
 ### Findings from the agentic run
 

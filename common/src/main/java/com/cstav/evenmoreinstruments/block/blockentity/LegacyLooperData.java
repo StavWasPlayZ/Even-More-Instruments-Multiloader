@@ -7,7 +7,7 @@ import com.cstav.evenmoreinstruments.util.migration.LegacyLooperMigration;
 import com.mojang.logging.LogUtils;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.Dynamic;
-import net.minecraft.core.HolderLookup;
+import net.minecraft.core.HolderGetter;
 import net.minecraft.nbt.ByteTag;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
@@ -105,7 +105,7 @@ public final class LegacyLooperData {
      * @param looperData Holds {@link LooperBlockEntity#RECORD_TAG} and, if saved,
      *                   {@link LooperBlockEntity#RECORD_DATA_VERSION_TAG}
      */
-    private static ItemStack readRecord(final CompoundTag looperData, final HolderLookup.Provider registries) {
+    private static ItemStack readRecord(final CompoundTag looperData, final HolderGetter.Provider registries) {
         CompoundTag tag = looperData.getCompoundOrEmpty(RECORD_TAG);
         if (tag.isEmpty())
             return ItemStack.EMPTY;
