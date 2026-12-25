@@ -41,6 +41,6 @@
 		"fabric-api": "*",
 		"architectury": ">=${architectury_version}",
 		"forgeconfigapiport": "*",
-		"genshinstrument": ">=${genshinstrument_version}"
+		"genshinstrument": "${genshinstrument_fabric_version_range}"
 	}
 }

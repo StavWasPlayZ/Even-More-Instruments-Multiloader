@@ -139,7 +139,8 @@ processResources {
             'forgeconfigapiport_version'   : forgeconfigapiport_version,
             'architectury_version'         : architectury_version,
             'genshinstrument_version'      : genshinstrument_version,
-            'genshinstrument_version_range': genshinstrument_version_range
+            'genshinstrument_version_range': genshinstrument_version_range,
+            'genshinstrument_fabric_version_range': genshinstrument_fabric_version_range
     ]
 
     var jsonExpandProps = expandProps.collectEntries {

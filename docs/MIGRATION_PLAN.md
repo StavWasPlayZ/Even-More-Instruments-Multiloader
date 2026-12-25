@@ -547,3 +547,14 @@ and keeps the open range like GI: bump both once Architectury ships a fix.
 `ContextChain.executeAll`, which still throws the command's error as the dispatcher did. `tools/test-driver`
 builds against 26.4: `suggest` goes through `ClientPacketListener.commandSuggestions()`, `AbstractWidget.visible`
 is read through `isVisible()`, and `KeyEvent` takes a `repeat` flag.
+
+### 26.4.1 (same branch)
+
+On 2026-12-25 the branch moved to Minecraft 26.4.1 (a hotfix release), matching GI 26.4.1 5.2.2 (GI branch `26.4` @
+`2825e90`): `minecraft_version` 26.4.1, NeoForm 26.4.1-1, Fabric API 0.170.1+26.4.1, GI artifacts
+`genshinstrument-<loader>-26.4.1` 5.2.2. No code changed. Goal (Stav): one jar per loader for 26.4 and 26.4.1, so
+every minimum stays at 26.4's: `minecraft_version_range` `[26.4, 26.5)` (Fabric `~26.4`), Fabric Loader `>=0.20.0`,
+`fabric-api` `*`, Architectury `>=23.0.1`, NeoForge `[26.4.0.5-beta,)`, and GI `>=5.2` (decision: Fabric's
+`genshinstrument` dependency read `>=${genshinstrument_version}`, which would have become `>=5.2.2` and refused
+GI 5.2 on 26.4; it now reads the new `genshinstrument_fabric_version_range`). The jars are named `...-26.4.1-...`.
+NeoForge stays on 26.4.0.5-beta, so its jar runs on MC 26.4 only (as GI's).

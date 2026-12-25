@@ -13,9 +13,10 @@ number (6.2), not the major. `docs/MIGRATION_PLAN.md` records how the port was d
 
 ## Commands
 
-This branch targets Minecraft 26.4, on Fabric and NeoForge (pinned to 26.4.0.5-beta: Architectury 23.0.1 breaks on
-later NeoForge builds, see `docs/MIGRATION_PLAN.md`). The game runs on Java 25 (`java_version` in
-`gradle.properties`; 1.21.x is on 21, 1.20.1 on 17); builds here use `JAVA_HOME=$HOME/.jdks/temurin-25`.
+This branch targets Minecraft 26.4 and 26.4.1 (one jar per loader, built against 26.4.1), on Fabric and NeoForge
+(pinned to 26.4.0.5-beta, so MC 26.4 only: Architectury 23.0.1 breaks on later NeoForge builds, see
+`docs/MIGRATION_PLAN.md`). The game runs on Java 25 (`java_version` in `gradle.properties`; 1.21.x is on 21, 1.20.1
+on 17); builds here use `JAVA_HOME=$HOME/.jdks/temurin-25`.
 26.x is unobfuscated: no Parchment, and Loom no longer remaps (plain `implementation`, the shipped jar is `jar`).
 
 ```sh
