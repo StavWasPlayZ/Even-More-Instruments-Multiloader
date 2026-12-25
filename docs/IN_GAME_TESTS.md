@@ -499,6 +499,29 @@ Findings:
    `burn ` list the server's saved record. Fabric: the same lines, unchanged. GameTests: 89 passed. 26.3 is not
    affected: its NeoForge merges the server's own nodes, whose commands (`saveRecord`, `removeRecord`) differ.
 
+### 26.4.1 results
+
+Run 2026-12-25 (automated, no human) after the branch moved to 26.4.1 (see `MIGRATION_PLAN.md`, "26.4.1"). A hotfix
+release with no code change, so only boot and compatibility were checked: the one EMI jar per loader against both
+26.4 and 26.4.1. Production jars on `nogui` dedicated servers in fresh dirs, with GI 26.4.1 5.2.2 from Maven local,
+Forge Config API Port 26.4.4, Fabric Loader 0.20.1 and Java 25; other jars from Modrinth and Fabric/NeoForged Maven.
+
+Built jars' dependencies: Fabric `minecraft ~26.4`, `fabricloader >=0.20.0`, `fabric-api *`, `architectury >=23.0.1`,
+`forgeconfigapiport *`, `genshinstrument >=5.2`; NeoForge `neoforge [26.4.0.5-beta,)`, `architectury [23.0.1,)`,
+`minecraft [26.4, 26.5)`, `genshinstrument [5.2,)`. None refuses 26.4 or GI 5.2.
+
+| Check | Result |
+|---|---|
+| Fabric server, MC 26.4, Fabric API 0.169.4+26.4, Architectury 23.2.3 | PASS - EMI 6.2.1 and GI 5.2.2 load, burned records load, `Done`, no EMI error, no `Parsing error` |
+| Fabric server, MC 26.4.1, Fabric API 0.170.1+26.4.1, Architectury 23.3.6 | PASS - same |
+| NeoForge server, 26.4.0.5-beta (MC 26.4), Architectury 23.0.1 | PASS - same; one netty kqueue probe exception in log4j's debug appender, not EMI's |
+| Fabric dev client (26.4.1, workspace 9): world, creative tab, E2.1/E2.4 | PASS - Music Production tab has its 8 items; the guitar opens `GuitarScreen` (21 notes) and a key and a mouse press play `guitar_note_0`/`guitar_note_10`; the harp note block instrument opens `NoteBlockInstrumentScreen` (24 notes) and plays `minecraft:block.note_block.harp`; no `Parsing error`, no EMI error |
+| GameTests | PASS - 93 passed |
+
+Both Fabric servers on a superflat world log vanilla's `No key layers in MapLike[{}]` (from `level-type=flat` with
+empty generator settings; a default world on 26.4.1 doesn't). Skipped: every other row (no data, network or API
+change). HUMAN: none new beyond the 26.4 list; a NeoForge 26.4.1 jar waits for a NeoForge build Architectury runs on.
+
 ### Findings from the agentic run
 
 Run 2026-12-05 (automated, no human) with `tools/test-driver` on Fabric and Forge 47.2.30 (dev runs), keyboard
